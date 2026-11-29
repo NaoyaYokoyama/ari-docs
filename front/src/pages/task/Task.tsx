@@ -33,6 +33,7 @@ import Input from "@/components/common/Input";
 import Spinner from "@/components/common/Spinner";
 import { ariLinkLabel } from "@/lib/ariLink";
 import { errorMessage } from "@/lib/format";
+import CalendarView from "@/pages/task/CalendarView";
 import TaskDialog from "@/pages/task/TaskDialog";
 import {
   compareForList,
@@ -53,13 +54,13 @@ import { SHORTCUT, shortcutLabel } from "@/shortcut/shortcut";
 import { usePageShortcuts } from "@/shortcut/usePageShortcuts";
 import type { Task as TaskItem, TaskInput, TaskPriority, TaskStatus } from "@/types/task";
 
-type View = "board" | "list" | "wbs";
+type View = "board" | "list" | "wbs" | "calendar";
 const VIEW_KEY = "task-view";
 
 function readView(): View {
   try {
     const value = localStorage.getItem(VIEW_KEY);
-    return value === "list" || value === "wbs" ? value : "board";
+    return value === "list" || value === "wbs" || value === "calendar" ? value : "board";
   } catch {
     return "board";
   }
@@ -80,7 +81,7 @@ function readSort(): ListSort {
   return DEFAULT_LIST_SORT;
 }
 
-// 個人のタスク（FN0602）。優先度（高・中・低）と期限を付け、カンバン（未着手・進行中・完了）か一覧で見る
+// 個人のタスク（FN0602）。優先度（高・中・低）と期限を付け、カンバン（未着手・進行中・完了）・一覧・WBS・カレンダー（BR15）で見る
 export default function Task() {
   const { showMessage, showConfirm } = useApp();
   const [tasks, setTasks] = useState<TaskItem[] | null>(null);
@@ -328,6 +329,7 @@ export default function Task() {
               ["board", "ボード", Columns3],
               ["list", "一覧", List],
               ["wbs", "WBS", ListTree],
+              ["calendar", "カレンダー", CalendarDays],
             ] as const
           ).filter(([value]) => value !== "wbs" || taskWbs).map(([value, label, Icon]) => (
             <button
@@ -404,6 +406,18 @@ export default function Task() {
           <Spinner />
         ) : view === "wbs" ? (
           <WbsView tasks={tasks} onOpen={setEditing} onStatus={setStatus} onMove={moveWbs} onAdd={addChild} />
+        ) : view === "calendar" ? (
+          <CalendarView
+            tasks={tasks}
+            hideDone={hideDone}
+            onHideDoneChange={setHideDone}
+            onOpen={setEditing}
+            onDates={(task, dates) => void save(task, dates)}
+            onPickDay={(date) => {
+              setDueDate(date);
+              titleRef.current?.focus();
+            }}
+          />
         ) : view === "board" ? (
           <Board tasks={tasks} onOpen={setEditing} onMove={(id, status, index) => void move(id, status, index)} onRemoveDone={() => void removeDone()} />
         ) : (
