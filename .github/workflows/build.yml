@@ -247,7 +247,7 @@ jobs:
               echo "::warning::説明書の $pdf がありません（Releases に説明書を載せません）"
               continue
             fi
-            mv "$pdf" "ari-docs_${pair##*:}_${version}.pdf"
+            mv "$pdf" "${pair##*:}_${version}.pdf"
           done
 
       # 下書きで作り、latest.json を載せてから公開する（latest.json の無い間に、アプリが更新を調べて失敗しないように）。
@@ -287,7 +287,7 @@ jobs:
         run: |
           version="${TAG#v}"
           for pair in "利用の手引き:00_ari-docs_user-guide" "導入と運用の手引き:01_ari-docs_admin-guide"; do
-            src="dist/ari-docs_${pair##*:}_${version}.pdf"
+            src="dist/${pair##*:}_${version}.pdf"
             if [ ! -f "$src" ]; then
               echo "::warning::$src がありません（トップの説明書を置き換えません）"
               continue
