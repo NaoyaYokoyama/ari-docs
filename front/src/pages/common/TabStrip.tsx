@@ -65,7 +65,7 @@ export function useTabList() {
   return list;
 }
 
-// タブの帯（FN0301-BR42）。タブが 2 つ以上のときだけ、ヘッダーの上に出す。
+// タブの帯（FN0301-BR42）。デスクトップアプリでは、タブが 1 つでもヘッダーの上にいつも出す（ブラウザと同じ）。
 // クリックで選ぶ、中ボタン・× で閉じる、ドラッグで並べ替え、右クリックでメニュー、＋ で新しいタブ
 export default function TabStrip() {
   const list = useTabList();
@@ -73,7 +73,7 @@ export default function TabStrip() {
   const [menu, setMenu] = useState<{ x: number; y: number; label: string } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
 
-  if (!list || list.tabs.length < 2) {
+  if (!list) {
     return null;
   }
   const labels = list.tabs.map((tab) => tab.label);
