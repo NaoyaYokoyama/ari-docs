@@ -53,8 +53,15 @@ const baseGroups = (navigation: NavigationItem[]): { title: string; rows: Row[] 
             { keys: ["Ctrl", "-"], description: "縮小（デスクトップアプリ）" },
             { keys: ["Ctrl", "0"], description: "拡大・縮小を 100% に戻す（デスクトップアプリ）" },
             { keys: ["Ctrl", "ホイール"], description: "拡大・縮小（デスクトップアプリ）" },
+            { keys: ["Ctrl", "T"], description: "新しいタブ（デスクトップアプリ）" },
+            { keys: ["Ctrl", "W"], description: "タブを閉じる（デスクトップアプリ）" },
+            { keys: ["Ctrl", "Shift", "T"], description: "閉じたタブを開き直す（デスクトップアプリ）" },
+            { keys: ["Ctrl", "Tab"], description: "右のタブへ（Ctrl+Shift+Tab で左。デスクトップアプリ）" },
+            { keys: ["Ctrl", "1〜8"], description: "その番目のタブへ（Ctrl+9 で一番右。デスクトップアプリ）" },
           ]
         : []),
+      { keys: ["Ctrl", "クリック"], description: "新しいタブで開く（中ボタンのクリックも。Shift も押すと開いたタブへ移る）" },
+      { keys: ["Shift", "クリック"], description: "新しいウィンドウで開く" },
     ],
   },
   {

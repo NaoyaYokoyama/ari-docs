@@ -1,24 +1,9 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
-
 import { setCurrentPlace } from "@/app/places";
+import { openNewWindow } from "@/app/tabs";
 
 // 新しいウィンドウ（FN0301-BR36）。デスクトップアプリでは同じアプリの窓を増やし、ブラウザでは新しいタブで開く。
-// 窓は同じ場所（自分の PC・共有サーバー）・同じ画面で開く。画面に渡すもの（location.state）は state で渡す
-export async function openNewWindow(page: string, state: unknown, placeId: string | undefined) {
-  const params = new URLSearchParams({ page });
-  if (state !== undefined && state !== null) {
-    params.set("state", JSON.stringify(state));
-  }
-  if (placeId) {
-    params.set("place", placeId);
-  }
-  const url = `/?${params.toString()}`;
-  if (isTauri()) {
-    await invoke("open_window", { url });
-  } else {
-    window.open(url, "_blank");
-  }
-}
+// 窓は同じ場所（自分の PC・共有サーバー）・同じ画面で開く。画面に渡すもの（location.state）は state で渡す（app/tabs.ts）
+export { openNewWindow };
 
 // 新しいウィンドウで開いたとき: 画面を描く前に、渡された場所と画面にする（start.tsx）
 export function applyWindowStart() {

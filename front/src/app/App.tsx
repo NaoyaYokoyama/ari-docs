@@ -1,5 +1,5 @@
-import { isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 
 import { AppContext } from "@/app/AppContext";
@@ -69,40 +69,39 @@ export default function App() {
     };
   }, [shared]);
 
-  // アプリを閉じる前に、保存していない変更と、共有サーバーから開いたファイル（閉じると見張りが終わる）を確かめる（FN0001-BR11）
+  // ウィンドウ・タブを閉じる前に、保存していない変更と、共有サーバーから開いたファイル（閉じると見張りが終わる）を確かめる
+  // （FN0001-BR11・FN0301-BR42）。閉じるときはデスクトップアプリ（tabs.rs）がタブごとに理由を聞き、
+  // 理由があれば選んでいるタブに確かめさせる（無ければ確かめずに閉じる。新しいウィンドウも同じ。FN0301-BR36）
   const closeState = useRef({ isDirty, showConfirm });
   closeState.current = { isDirty, showConfirm };
   useEffect(() => {
     if (!isTauri()) {
       return;
     }
-    let stop: (() => void) | undefined;
-    let cancelled = false;
-    void getCurrentWindow()
-      .onCloseRequested(async (event) => {
-        const { isDirty, showConfirm } = closeState.current;
-        // 途中の作業があるときだけ確かめる（無ければ確かめずに閉じる。新しいウィンドウも同じ。FN0301-BR36）
-        const reasons = [
-          ...runningTasks(),
-          ...(isDirty ? ["保存していない変更があります。"] : []),
-          ...(hasOpenedFiles()
-            ? ["共有サーバーから開いたファイルがあります。閉じたあとに保存しても、サーバーには戻りません。"]
-            : []),
-        ];
-        if (reasons.length > 0 && !(await showConfirm(`${reasons.join("")}このウィンドウを閉じますか？`))) {
-          event.preventDefault();
-        }
-      })
-      .then((unlisten) => {
-        if (cancelled) {
-          unlisten();
-        } else {
-          stop = unlisten;
-        }
-      });
+    const reasons = () => [
+      ...runningTasks(),
+      ...(closeState.current.isDirty ? ["保存していない変更があります。"] : []),
+      ...(hasOpenedFiles()
+        ? ["共有サーバーから開いたファイルがあります。閉じたあとに保存しても、サーバーには戻りません。"]
+        : []),
+    ];
+    const stops = [
+      listen<{ id: number }>("ari-docs://close-check", (event) => {
+        void invoke("close_check_reply", { id: event.payload.id, reasons: reasons() }).catch(console.error);
+      }),
+      listen<{ reasons: string[] }>("ari-docs://confirm-close", (event) => {
+        void closeState.current
+          .showConfirm(`${event.payload.reasons.join("")}このウィンドウを閉じますか？`)
+          .then((ok) => ok && invoke("close_window"))
+          .catch(console.error);
+      }),
+      // タブを選んだとき: 窓に戻ってきたときと同じに扱う（一覧を読み直すなど。windows.ts の onNodesChanged）
+      listen("ari-docs://tab-activated", () => window.dispatchEvent(new Event("focus"))),
+    ];
     return () => {
-      cancelled = true;
-      stop?.();
+      for (const stop of stops) {
+        void stop.then((unlisten) => unlisten());
+      }
     };
   }, []);
 

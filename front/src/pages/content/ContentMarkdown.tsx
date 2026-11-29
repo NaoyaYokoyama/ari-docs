@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import remarkBreaks from "remark-breaks";
 
 import { CONTENT_IMAGE_PREFIX, contentImageUrl } from "@/api/contentImage";
+import { linkHandlers } from "@/app/tabs";
 import { useOpenAriLink } from "@/app/useAriLink";
 import ContextMenu from "@/components/common/ContextMenu";
 import { MermaidPre } from "@/components/common/Mermaid";
@@ -125,11 +126,11 @@ function ContentLink({ href, children, ...props }: AnchorProps) {
     <a
       {...rest}
       href={href}
-      title="ari-docs の中で開く"
-      onClick={(event) => {
+      title="ari-docs の中で開く（Ctrl+クリック・中ボタンで新しいタブ）"
+      {...linkHandlers((event) => {
         event.preventDefault();
-        openAriLink(link);
-      }}
+        openAriLink(link, event);
+      })}
     >
       {children}
     </a>

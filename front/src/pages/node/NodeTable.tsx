@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { useApp } from "@/app/AppContext";
+import { middleClickHandlers } from "@/app/tabs";
 import EmptyState from "@/components/common/EmptyState";
 import IconButton from "@/components/common/IconButton";
 import SelectBox from "@/components/common/SelectBox";
@@ -51,6 +52,8 @@ type Props = {
   onRenameEnd: (node: Node, newName: string | null) => void;
   // フォルダは中を開き、ファイルは OS のアプリで開く
   onOpen: (node: Node) => void;
+  // フォルダを新しいタブで開く（中ボタンのクリック。FN0301-BR42）。active なら開いたタブを選ぶ（Shift）
+  onOpenInNewTab?: (node: Node, active: boolean) => void;
   // プレビュー（Space と同じ）
   onPreview: (node: Node) => void;
   // 行（node）か空いているところ（null）の右クリック・「︙」
@@ -92,6 +95,7 @@ function NodeTable({
   renamingPath,
   onRenameEnd,
   onOpen,
+  onOpenInNewTab,
   onPreview,
   onMenu,
   onDropFiles,
@@ -687,6 +691,9 @@ function NodeTable({
                       onOpen(node);
                     }
                   }}
+                  {...(folder && onOpenInNewTab
+                    ? middleClickHandlers((event) => onOpenInNewTab(node, event.shiftKey))
+                    : {})}
                   onContextMenu={(event) => {
                     event.preventDefault();
                     event.stopPropagation();

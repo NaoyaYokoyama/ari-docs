@@ -11,6 +11,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+mod tabs;
+
 // バックエンドの待ち受けポート（フロントは http://localhost:8080 を呼ぶ）
 const API_PORT: u16 = 8080;
 // 8080 をほかのアプリが使っているときに代わりに使うポート（自分の PC だけ。公開している PC は 8080 のまま。FN0002-BR22）
@@ -1099,9 +1101,6 @@ async fn check_endpoint(app: &AppHandle, endpoint: tauri::Url) -> Result<Option<
     .map_err(|e| e.to_string())
 }
 
-// 新しいウィンドウの名前（label）に付ける番号
-static NEXT_WINDOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-
 // OS の通知を出す（タスクの期限。FN0602-BR13）。画面から権限なしで呼べるよう、プラグインの JS ではなくこのコマンドを通す
 #[tauri::command]
 fn notify(title: String, body: String, app: AppHandle) -> Result<(), String> {
@@ -1113,45 +1112,6 @@ fn notify(title: String, body: String, app: AppHandle) -> Result<(), String> {
     .body(body)
     .show()
     .map_err(|error| format!("通知を出せませんでした: {error}"))
-}
-
-// 新しいウィンドウを開く（FN0301-BR36）。url は画面の中のパス（例: "/?page=%2Ffolder&place=local"。app/windows.ts）。
-// 窓は同じアプリの画面で、同じバックエンド・設定を使う。Windows で窓を作るときは非同期のコマンドにする（同期だと止まる）
-#[tauri::command]
-async fn open_window(url: String, app: AppHandle) -> Result<(), String> {
-  if !url.starts_with('/') || url.starts_with("//") {
-    return Err("開く画面が正しくありません".into());
-  }
-  let label = format!(
-    "win-{}",
-    NEXT_WINDOW.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-  );
-  let mut builder =
-    tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::App(PathBuf::from(url)))
-      .title("ari-docs")
-      .inner_size(1200.0, 800.0)
-      .resizable(true)
-      // OS のファイルのドロップを画面に届ける（tauri.conf.json の dragDropEnabled: false と同じ）
-      .disable_drag_drop_handler();
-  // 今の窓から少しずらして開く（重なって見分けにくくならないように）
-  if let Some(position) = app
-    .webview_windows()
-    .values()
-    .find(|window| window.is_focused().unwrap_or(false))
-    .and_then(|window| {
-      let scale = window.scale_factor().ok()?;
-      Some(window.outer_position().ok()?.to_logical::<f64>(scale))
-    })
-  {
-    builder = builder.position(position.x + 32.0, position.y + 32.0);
-  }
-  builder.build().map(|_| ()).map_err(|e| format!("新しいウィンドウを開けません: {e}"))
-}
-
-// 呼んだウィンドウのほかに開いているウィンドウの数（更新で再起動する前に確かめる。FN0301-BR36）
-#[tauri::command]
-fn other_window_count(app: AppHandle) -> usize {
-  app.webview_windows().len().saturating_sub(1)
 }
 
 // 新しい版を調べる。共有サーバーは、サーバーに置いた更新ファイル（API0911）が無ければ、
@@ -1230,6 +1190,7 @@ pub fn run() {
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_notification::init())
     .setup(|app| {
+      app.manage(tabs::Tabs::default());
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()
@@ -1276,6 +1237,9 @@ pub fn run() {
       app.manage(PendingUpdate::default());
       start_watcher(app.handle().clone());
       std::thread::spawn(|| remove_old_downloads(&std::env::temp_dir().join("ari-docs"), WATCH_LIMIT));
+      // 最初のウィンドウ（タブを持てる窓。tabs.rs）。画面が呼ぶ状態をすべて用意してから作る。
+      // tauri.conf.json の windows は作らない（create: false）
+      tabs::create_main_window(app.handle())?;
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
@@ -1294,10 +1258,32 @@ pub fn run() {
       read_watched,
       check_update,
       install_update,
-      open_window,
-      other_window_count,
+      tabs::open_window,
+      tabs::other_window_count,
+      tabs::open_tab,
+      tabs::tab_list,
+      tabs::activate_tab,
+      tabs::step_tab,
+      tabs::select_tab,
+      tabs::set_tab_title,
+      tabs::move_tab,
+      tabs::tab_close_reasons,
+      tabs::close_tabs,
+      tabs::close_check_reply,
+      tabs::close_window,
+      tabs::reopen_tab,
+      tabs::is_primary_tab,
       notify
     ])
+    // ウィンドウの × は、タブに保存していない変更などが無いか確かめてから閉じる（FN0001-BR11・FN0301-BR42）
+    .on_window_event(|window, event| match event {
+      tauri::WindowEvent::CloseRequested { api, .. } => {
+        api.prevent_close();
+        tabs::request_close_window(window.app_handle(), window.label());
+      }
+      tauri::WindowEvent::Destroyed => tabs::forget_window(window.app_handle(), window.label()),
+      _ => {}
+    })
     .run(tauri::generate_context!())
     .expect("error while running tauri application");
 }

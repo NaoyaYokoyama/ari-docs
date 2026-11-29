@@ -1,4 +1,5 @@
 import {
+  AppWindow,
   ArrowDownAZ,
   CalendarCheck,
   CalendarClock,
@@ -12,6 +13,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SquarePlus,
   Trash2,
   X,
 } from "lucide-react";
@@ -19,6 +21,7 @@ import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { personalSettingsChanged } from "@/app/personalSettings";
+import { middleClickHandlers, openNewTab, openNewWindow } from "@/app/tabs";
 import { useCopyAriLink } from "@/app/useAriLink";
 import ContextMenu, { type ContextMenuItem } from "@/components/common/ContextMenu";
 import EmptyState from "@/components/common/EmptyState";
@@ -257,6 +260,10 @@ const ContentSidebar = forwardRef<HTMLElement, Props>(function ContentSidebar(
     );
   };
 
+  // 新しいタブ・ウィンドウで開く（FN0301-BR42）。一覧の Ctrl・Shift のクリックはまとめて選ぶのに使うので、中ボタンのクリックと右クリックから
+  const openTab = (id: string, active: boolean) =>
+    void openNewTab(`/${kind.kind}`, { [kind.stateKey]: id }, active).catch(console.error);
+
   const activate = (row: Row, index: number) => {
     setFocusedIndex(index);
     if (row.type === "folder") {
@@ -425,6 +432,14 @@ const ContentSidebar = forwardRef<HTMLElement, Props>(function ContentSidebar(
         },
         { label: "タスクにする", icon: ListPlus, onSelect: () => void makeTask({ kind: kind.kind, id: row.item.id }, row.item.title) },
         { label: "移動...", icon: FolderInput, onSelect: () => onMoveRequest(moveTarget(row)) },
+        "separator",
+        { label: "新しいタブで開く", icon: SquarePlus, onSelect: () => openTab(row.item.id, true) },
+        {
+          label: "新しいウィンドウで開く",
+          icon: AppWindow,
+          onSelect: () =>
+            void openNewWindow(`/${kind.kind}`, { [kind.stateKey]: row.item.id }).catch(console.error),
+        },
         "separator",
         { label: `新しい${kind.label}（同じ場所に）`, icon: Plus, onSelect: () => onCreate(row.folderId) },
       ];
@@ -638,6 +653,7 @@ const ContentSidebar = forwardRef<HTMLElement, Props>(function ContentSidebar(
                     }
                   }}
                   onContextMenu={openMenu}
+                  {...middleClickHandlers((event) => openTab(row.item.id, event.shiftKey))}
                   {...(filtering ? {} : dragProps(row))}
                   {...(filtering ? {} : dropProps(row.folderId))}
                   aria-selected={checked.has(row.item.id) || undefined}

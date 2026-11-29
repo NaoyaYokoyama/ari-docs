@@ -7,6 +7,7 @@ import { createExclusion } from "@/api/search";
 import { hasPermission, useApp } from "@/app/AppContext";
 import { useDesktop } from "@/app/DesktopContext";
 import { usePreferences } from "@/app/preferences";
+import { openElsewhere, openNewTab, openTargetOf, usePageTitle } from "@/app/tabs";
 import { useCopyAriLink, useOpenAriLink } from "@/app/useAriLink";
 import { notifyNodesChanged, onNodesChanged, openNewWindow, setWindowFolder } from "@/app/windows";
 import Button from "@/components/common/Button";
@@ -132,20 +133,29 @@ function Node() {
     [reload],
   );
 
+  // タブ・ウィンドウの題は開いているフォルダの名前（FN0301-BR42。一番上は「Folder」）
+  usePageTitle(trashOpen ? "ゴミ箱" : currentPath.split("/").pop());
+
   // 新しいウィンドウ（Ctrl+Shift+N）で今のフォルダを開くため
   useEffect(() => {
     setWindowFolder(currentPath);
     return () => setWindowFolder(null);
   }, [currentPath]);
 
-  const navigateTo = useCallback((next: string) => {
+  // フォルダへ移る。クリックが Ctrl・中ボタン・Shift なら、新しいタブ・ウィンドウで開く（FN0301-BR42）
+  const navigateTo = useCallback((next: string, event?: React.MouseEvent) => {
+    const elsewhere = openElsewhere(openTargetOf(event), "/folder", { nodePath: next }, desktop?.place.id);
+    if (elsewhere) {
+      void elsewhere.catch((error: unknown) => console.error(error));
+      return;
+    }
     setVisual(false);
     setTrashOpen(false);
     setPath(next);
     setSelected(new Set());
     setFilter("");
     setRenamingPath("");
-  }, []);
+  }, [desktop?.place.id]);
 
   // 場所の入力（FN0301-BR40）。ari:// のリンクか、folder からのパス（先頭の folder/ は無くてもよい）
   const [addressRequest, setAddressRequest] = useState(0);
@@ -346,6 +356,11 @@ function Node() {
       void openNewWindow("/folder", { nodePath: target }, desktop?.place.id).catch((e: unknown) => {
         console.error(e);
         showMessage("error", "新しいウィンドウを開けませんでした");
+      }),
+    openInNewTab: (target: string, active: boolean) =>
+      void openNewTab("/folder", { nodePath: target }, active, desktop?.place.id).catch((e: unknown) => {
+        console.error(e);
+        showMessage("error", "新しいタブを開けませんでした");
       }),
     copyLink: (targets: NodeItem[]) => copyNodeLinks(targets),
     copyFolderLink: () => copyFolderLink(),
@@ -582,6 +597,7 @@ function Node() {
                       void actions.rename(node, newName);
                     }}
                     onOpen={openNode}
+                    onOpenInNewTab={(node, active) => menuContext.openInNewTab(node.path, active)}
                     onPreview={setPreviewNode}
                     onMenu={openMenu}
                     onDropFiles={(files, destPath) => void upload(files, destPath)}

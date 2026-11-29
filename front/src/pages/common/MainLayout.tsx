@@ -1,17 +1,19 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { type ReactNode, useCallback, useEffect } from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "@/app/AppContext";
 import { useDesktop } from "@/app/DesktopContext";
 import { rememberLastPage, startPath, stepZoom } from "@/app/preferences";
+import { getTabList, openNewTab, reopenTab, selectTab, setBaseTitle, stepTab, tabKeyOf, tabsAvailable } from "@/app/tabs";
 import { startTaskNotice } from "@/app/taskNotice";
 import { hasPendingAriLink, useAriLinkPlace } from "@/app/useAriLink";
 import { openCurrentInNewWindow } from "@/app/windows";
 import { WHEEL_INTERVAL_MS, wheelZoomDirection, zoomDirection } from "@/app/zoomKeys";
 import Header from "@/pages/common/Header";
+import TabStrip, { useCloseTabs } from "@/pages/common/TabStrip";
 import UpdateNotice from "@/pages/common/UpdateNotice";
-import { isShortcut, SHORTCUT } from "@/shortcut/shortcut";
+import { isShortcut, navigationItems, SHORTCUT } from "@/shortcut/shortcut";
 import VimLayer from "@/vim/VimLayer";
 
 // 起動したときの画面へは 1 回だけ移る（あとで Home を開いたときは移らない）
@@ -55,6 +57,57 @@ function MainLayout({
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [openNewWindow]);
+  // タブのキー（デスクトップアプリ。ブラウザと同じで設定では変えない。入力中でも効く。FN0301-BR42）。
+  // Vim のエディタの中の Ctrl+W は単語の削除に使うので、タブを閉じない
+  const closeTabsChecked = useCloseTabs();
+  const closeRef = useRef(closeTabsChecked);
+  closeRef.current = closeTabsChecked;
+  useEffect(() => {
+    if (!tabsAvailable()) {
+      return;
+    }
+    const handleKey = (event: KeyboardEvent) => {
+      const key = tabKeyOf(event);
+      if (!key || event.isComposing) {
+        return;
+      }
+      const target = event.target instanceof Element ? event.target : null;
+      if (key.kind === "close" && event.key.toLowerCase() === "w" && target?.closest(".cm-editor")) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const run = async () => {
+        switch (key.kind) {
+          case "new":
+            return openNewTab("/", null, true);
+          case "reopen":
+            return reopenTab();
+          case "close": {
+            const list = await getTabList();
+            return list && closeRef.current([list.active]);
+          }
+          case "step":
+            return stepTab(key.step);
+          case "select":
+            return selectTab(key.index);
+        }
+      };
+      run().catch(console.error);
+    };
+    // ほかのキーの処理（画面の部品）より先に受ける
+    window.addEventListener("keydown", handleKey, true);
+    return () => window.removeEventListener("keydown", handleKey, true);
+  }, []);
+  // タブ・ウィンドウの題は、画面の名前（Note・Wiki・Folder の画面は開いているものの名前。usePageTitle）
+  const docsEnabled = !!user?.docsEnabled;
+  useEffect(() => {
+    const item = navigationItems(docsEnabled).find(
+      (menu) => location.pathname === menu.path || (menu.path !== "/" && location.pathname.startsWith(`${menu.path}/`)),
+    );
+    setBaseTitle(item?.label ?? (location.pathname === "/compare" ? "比べる" : ""));
+  }, [docsEnabled, location.pathname]);
+
   // 画面の拡大・縮小（デスクトップアプリ。画面共有のときなどに。FN0701-BR17）。ブラウザではブラウザの拡大に任せる
   useEffect(() => {
     if (!isTauri()) {
@@ -99,7 +152,6 @@ function MainLayout({
   }, [showMessage]);
   // タスクの期限の通知（デスクトップアプリ。FN0602-BR13）
   useEffect(() => startTaskNotice(), []);
-  const docsEnabled = !!user?.docsEnabled;
   // リンクに入れる今の場所と、場所を切り替えて開くリンク（FN0004-BR07）
   useAriLinkPlace();
 
@@ -136,6 +188,7 @@ function MainLayout({
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
+      <TabStrip />
       <Header
         displayName={displayName}
         onLogout={onLogout}

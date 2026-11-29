@@ -3,13 +3,15 @@ import { useEffect, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { getNodes } from "@/api/node";
+import { linkHandlers } from "@/app/tabs";
 import PageSidebar from "@/components/common/PageSidebar";
 import type { Node } from "@/types/node";
 import { NodeType } from "@/types/nodeType";
 
 type Props = {
   currentPath: string;
-  onNavigate: (path: string) => void;
+  // クリックを渡す（Ctrl・中ボタン・Shift なら新しいタブ・ウィンドウで開く。FN0301-BR42）
+  onNavigate: (path: string, event?: React.MouseEvent) => void;
   // ゴミ箱を表示している
   trashOpen: boolean;
   onOpenTrash: () => void;
@@ -21,7 +23,8 @@ type TreeProps = {
   path: string;
   depth: number;
   currentPath: string;
-  onNavigate: (path: string) => void;
+  // クリックを渡す（Ctrl・中ボタン・Shift なら新しいタブ・ウィンドウで開く。FN0301-BR42）
+  onNavigate: (path: string, event?: React.MouseEvent) => void;
   version: number;
 };
 
@@ -86,7 +89,7 @@ function Tree({ path, depth, currentPath, onNavigate, version }: TreeProps) {
               <button
                 type="button"
                 className="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-2 text-left"
-                onClick={() => onNavigate(node.path)}
+                {...linkHandlers((event) => onNavigate(node.path, event))}
                 title={node.path}
                 data-vim-item
                 data-vim-depth={depth + 1}
@@ -124,7 +127,7 @@ function Sidebar({ currentPath, onNavigate, trashOpen, onOpenTrash, version }: P
         <div className="min-h-0 flex-1">
           <button
             type="button"
-            onClick={() => onNavigate("")}
+            {...linkHandlers((event) => onNavigate("", event))}
             data-vim-item
             data-vim-depth={0}
             data-vim-selected={shownPath === "" || undefined}

@@ -1,10 +1,11 @@
 import { CalendarDays, ChevronRight, ListTodo } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
 
 import { getTasks, notifyTasksChanged, onTasksChanged, updateTask } from "@/api/task";
 import { useApp } from "@/app/AppContext";
+import { linkHandlers } from "@/app/tabs";
+import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import { errorMessage } from "@/lib/format";
 import { compareForList, DUE_CLASS, dueInfo, priorityOf, today } from "@/pages/task/taskView";
 import type { Task } from "@/types/task";
@@ -22,7 +23,8 @@ function daysFromToday(date: string) {
 
 // ホームの「やること」（FN0602-BR08）。期限切れ・7 日以内・進行中の未完了のタスクを、期限の近い順に出す
 export default function HomeTasks() {
-  const navigate = useNavigate();
+  // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
+  const navigate = useGuardedNavigate();
   const { showMessage } = useApp();
   const [tasks, setTasks] = useState<Task[] | null>(null);
 
@@ -70,7 +72,7 @@ export default function HomeTasks() {
         <span className="flex-1" />
         <button
           type="button"
-          onClick={() => navigate("/task")}
+          {...linkHandlers((event) => void navigate("/task", undefined, event))}
           className="flex items-center gap-0.5 font-normal hover:text-foreground"
         >
           すべて見る（{open.length}）
@@ -93,7 +95,7 @@ export default function HomeTasks() {
               />
               <button
                 type="button"
-                onClick={() => navigate("/task", { state: { taskId: task.taskId } })}
+                {...linkHandlers((event) => void navigate("/task", { state: { taskId: task.taskId } }, event))}
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none"
               >
                 <span className={twMerge("shrink-0 rounded px-1.5 py-0.5 text-xs", priority.className)}>{priority.label}</span>

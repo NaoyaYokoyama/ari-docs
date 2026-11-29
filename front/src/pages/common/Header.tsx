@@ -22,6 +22,7 @@ import { twMerge } from "tailwind-merge";
 
 import { useApp } from "@/app/AppContext";
 import { stepZoom, usePreferences } from "@/app/preferences";
+import { linkHandlers } from "@/app/tabs";
 import { type ThemePreference, useTheme } from "@/app/theme";
 import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import IconButton from "@/components/common/IconButton";
@@ -76,7 +77,7 @@ export default function Header({
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-3">
       <button
         type="button"
-        onClick={() => void navigate("/")}
+        {...linkHandlers((event) => void navigate("/", undefined, event))}
         className="mr-4 flex items-center gap-2 rounded-md px-1.5 py-1 font-semibold tracking-tight"
       >
         <span className="flex size-7 items-center justify-center rounded-md bg-brand text-brand-foreground">
@@ -97,7 +98,7 @@ export default function Header({
             <button
               key={menu.page}
               type="button"
-              onClick={() => void navigate(menu.path)}
+              {...linkHandlers((event) => void navigate(menu.path, undefined, event))}
               title={`${menu.label}（${shortcutLabel(menu.shortcut)}）`}
               aria-current={active ? "page" : undefined}
               className={twMerge(

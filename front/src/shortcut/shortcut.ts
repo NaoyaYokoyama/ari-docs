@@ -1,6 +1,8 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 
 import { personalSettingsChanged } from "@/app/personalSettings";
+import { tabKeyOf } from "@/app/tabs";
 
 export type ShortcutPage =
   | "dashboard"
@@ -347,6 +349,14 @@ export function conflictOf(id: CustomShortcutId, combo: KeyCombo, docsEnabled: b
   if (!target) {
     return null;
   }
+  // タブのキー（Ctrl+T・Ctrl+W・Ctrl+Tab・Ctrl+数字など。デスクトップアプリ。FN0301-BR42）は変えられないので使わせない
+  const digit = /^[1-9]$/.test(combo.key) ? `Digit${combo.key}` : "";
+  if (
+    isTauri() &&
+    tabKeyOf({ ctrlKey: !!combo.ctrl, metaKey: false, altKey: !!combo.alt, shiftKey: !!combo.shift, key: combo.key, code: digit })
+  ) {
+    return TAB_KEYS;
+  }
   const candidates = [...customShortcuts(docsEnabled).filter((item) => item.id !== id).map((item) => item.shortcut), SHORTCUT.HELP];
   return (
     candidates.find(
@@ -356,6 +366,14 @@ export function conflictOf(id: CustomShortcutId, combo: KeyCombo, docsEnabled: b
     ) ?? null
   );
 }
+
+// タブのキー（変えられないキーとして、ぶつかったときに名前を出す）
+const TAB_KEYS: Shortcut = {
+  ctrl: true,
+  key: "t",
+  pages: ALL_PAGES,
+  description: "タブの操作（Ctrl+T・Ctrl+W・Ctrl+Tab・Ctrl+数字など）",
+};
 
 // キーを変える。null なら元のキーに戻す
 export function setShortcutKey(id: CustomShortcutId, combo: KeyCombo | null) {

@@ -23,6 +23,7 @@ import {
   Pencil,
   RefreshCw,
   Scissors,
+  SquarePlus,
   Star,
   Trash2,
   Upload,
@@ -60,6 +61,8 @@ type MenuContext = {
   refresh: () => void;
   // 新しいウィンドウでフォルダを開く（FN0301-BR36）
   openInNewWindow: (path: string) => void;
+  // 新しいタブで開く（FN0301-BR42）。active なら開いたタブを選ぶ
+  openInNewTab: (path: string, active: boolean) => void;
   // ファイルのロック（FN0301-BR38。共有モードだけ）。管理者はほかの人のロックも外せる
   isAdmin: boolean;
   lock: (node: Node) => void;
@@ -167,6 +170,7 @@ export function backgroundMenu(context: MenuContext): ContextMenuItem[] {
     "separator",
     pasteItem(context, context.currentPath),
     { label: "このフォルダのリンクをコピー", icon: Link2, shortcut: shortcutLabel(SHORTCUT.FOLDER_COPY_LINK), onSelect: context.copyFolderLink },
+    { label: "新しいタブで開く", icon: SquarePlus, onSelect: () => context.openInNewTab(context.currentPath, true) },
     { label: "新しいウィンドウで開く", icon: PanelsTopLeft, shortcut: shortcutLabel(SHORTCUT.NEW_WINDOW), onSelect: () => context.openInNewWindow(context.currentPath) },
     ...(context.currentPath ? excludeItems(context, context.currentPath, "このフォルダを検索の対象から外す") : []),
     "separator",
@@ -189,7 +193,10 @@ export function nodeMenu(context: MenuContext): ContextMenuItem[] {
       onSelect: () => context.open(node),
     });
     if (folder) {
-      items.push({ label: "新しいウィンドウで開く", icon: PanelsTopLeft, onSelect: () => context.openInNewWindow(node.path) });
+      items.push(
+        { label: "新しいタブで開く", icon: SquarePlus, onSelect: () => context.openInNewTab(node.path, true) },
+        { label: "新しいウィンドウで開く", icon: PanelsTopLeft, onSelect: () => context.openInNewWindow(node.path) },
+      );
     }
     if (!folder) {
       items.push(

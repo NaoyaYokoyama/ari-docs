@@ -1,0 +1,194 @@
+import { Plus, RotateCcw, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { twMerge } from "tailwind-merge";
+
+import { useApp } from "@/app/AppContext";
+import {
+  activateTab,
+  closeTabs,
+  getTabList,
+  moveTab,
+  onTabsChanged,
+  openNewTab,
+  reopenTab,
+  tabCloseReasons,
+  type TabList,
+  tabsAvailable,
+} from "@/app/tabs";
+import ContextMenu, { type ContextMenuItem } from "@/components/common/ContextMenu";
+
+// タブを閉じる。保存していない変更などがあれば確かめる（どのタブの分もまとめて）
+export function useCloseTabs() {
+  const { showConfirm, showMessage } = useApp();
+  return async (labels: string[]) => {
+    if (labels.length === 0) {
+      return;
+    }
+    try {
+      const reasons = await tabCloseReasons(labels);
+      const what = labels.length === 1 ? "タブ" : `${labels.length} 個のタブ`;
+      if (reasons.length > 0 && !(await showConfirm(`${reasons.join("")}${what}を閉じますか？`))) {
+        return;
+      }
+      await closeTabs(labels);
+    } catch (error) {
+      console.error(error);
+      showMessage("error", "タブを閉じられませんでした");
+    }
+  };
+}
+
+// 今のウィンドウのタブの並び（デスクトップアプリだけ。ブラウザでは null）
+export function useTabList() {
+  const [list, setList] = useState<TabList | null>(null);
+  useEffect(() => {
+    if (!tabsAvailable()) {
+      return;
+    }
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void onTabsChanged(setList).then((unlisten) => {
+      if (cancelled) {
+        unlisten();
+      } else {
+        stop = unlisten;
+      }
+    });
+    getTabList()
+      .then((current) => !cancelled && current && setList(current))
+      .catch(console.error);
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+  return list;
+}
+
+// タブの帯（FN0301-BR42）。タブが 2 つ以上のときだけ、ヘッダーの上に出す。
+// クリックで選ぶ、中ボタン・× で閉じる、ドラッグで並べ替え、右クリックでメニュー、＋ で新しいタブ
+export default function TabStrip() {
+  const list = useTabList();
+  const closeTabsChecked = useCloseTabs();
+  const [menu, setMenu] = useState<{ x: number; y: number; label: string } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+
+  if (!list || list.tabs.length < 2) {
+    return null;
+  }
+  const labels = list.tabs.map((tab) => tab.label);
+
+  const menuItems: ContextMenuItem[] = menu
+    ? [
+        { label: "新しいタブ", icon: Plus, shortcut: "Ctrl+T", onSelect: () => void openNewTab("/", null, true) },
+        {
+          label: "閉じたタブを開き直す",
+          icon: RotateCcw,
+          shortcut: "Ctrl+Shift+T",
+          disabled: !list.canReopen,
+          onSelect: () => void reopenTab(),
+        },
+        "separator",
+        { label: "閉じる", icon: X, shortcut: "Ctrl+W", onSelect: () => void closeTabsChecked([menu.label]) },
+        {
+          label: "ほかのタブを閉じる",
+          onSelect: () => void closeTabsChecked(labels.filter((label) => label !== menu.label)),
+        },
+        {
+          label: "右側のタブを閉じる",
+          disabled: labels.indexOf(menu.label) === labels.length - 1,
+          onSelect: () => void closeTabsChecked(labels.slice(labels.indexOf(menu.label) + 1)),
+        },
+      ]
+    : [];
+
+  return (
+    <div
+      role="tablist"
+      aria-label="タブ"
+      className="flex h-9 shrink-0 items-end gap-0.5 overflow-x-auto border-b border-border bg-muted/60 px-2 pt-1"
+    >
+      {list.tabs.map((tab, index) => {
+        const active = tab.label === list.active;
+        const title = tab.title || "読み込み中…";
+        return (
+          <div
+            key={tab.label}
+            role="tab"
+            aria-selected={active}
+            title={title}
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/x-ari-tab", tab.label);
+              setDragging(tab.label);
+            }}
+            onDragEnd={() => setDragging(null)}
+            onDragOver={(event) => {
+              if (dragging) {
+                event.preventDefault();
+              }
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (dragging && dragging !== tab.label) {
+                void moveTab(dragging, index);
+              }
+              setDragging(null);
+            }}
+            onClick={() => !active && void activateTab(tab.label)}
+            onMouseDown={(event) => {
+              if (event.button === 1) {
+                event.preventDefault();
+              }
+            }}
+            onAuxClick={(event) => {
+              if (event.button === 1) {
+                event.preventDefault();
+                void closeTabsChecked([tab.label]);
+              }
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMenu({ x: event.clientX, y: event.clientY, label: tab.label });
+            }}
+            className={twMerge(
+              "group flex h-8 max-w-56 min-w-24 shrink cursor-default items-center gap-1 rounded-t-md border border-b-0 pr-1 pl-3 text-xs select-none",
+              active
+                ? "border-border bg-background font-medium text-foreground"
+                : "border-transparent text-muted-foreground hover:bg-background/60 hover:text-foreground",
+              dragging === tab.label && "opacity-50",
+            )}
+          >
+            <span className="min-w-0 flex-1 truncate">{title}</span>
+            <button
+              type="button"
+              aria-label={`「${title}」を閉じる`}
+              title="閉じる（Ctrl+W）"
+              onClick={(event) => {
+                event.stopPropagation();
+                void closeTabsChecked([tab.label]);
+              }}
+              className={twMerge(
+                "flex size-5 shrink-0 items-center justify-center rounded hover:bg-accent",
+                active ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+              )}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        aria-label="新しいタブ"
+        title="新しいタブ（Ctrl+T）"
+        onClick={() => void openNewTab("/", null, true)}
+        className="mb-0.5 ml-1 flex size-7 shrink-0 items-center justify-center self-center rounded text-muted-foreground hover:bg-background/60 hover:text-foreground"
+      >
+        <Plus size={14} />
+      </button>
+      <ContextMenu position={menu} items={menuItems} onClose={() => setMenu(null)} />
+    </div>
+  );
+}

@@ -88,10 +88,11 @@ export function useOpenAriLink() {
   const desktop = useDesktop();
   const { showMessage } = useApp();
   return useCallback(
-    (link: AriLink) => {
+    // event: リンクのクリック。Ctrl・中ボタン・Shift なら新しいタブ・ウィンドウで開く（今の場所のリンクだけ。FN0301-BR42）
+    (link: AriLink, event?: React.MouseEvent | null) => {
       const open = () => {
         const target = ariLinkTarget(link);
-        void navigate(target.path, { state: target.state });
+        void navigate(target.path, { state: target.state }, event);
       };
       const current = getLinkServer();
       // 場所の無いリンク（前の版で作ったもの）・今の場所のリンク・今の場所が分からないときは、そのまま開く

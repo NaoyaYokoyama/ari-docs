@@ -1,5 +1,4 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { getPlaceScope } from "@/api/client";
 import { getTasks } from "@/api/task";
@@ -62,6 +61,10 @@ async function check(startup: boolean) {
   if (readNotified() === day || (!startup && new Date().getHours() < MORNING_HOUR)) {
     return;
   }
+  // 通知はアプリで 1 つのタブ（最初のウィンドウの一番左。tabs.rs の is_primary_tab）だけが出す
+  if (!(await invoke<boolean>("is_primary_tab"))) {
+    return;
+  }
   const text = taskNoticeText(await getTasks(), day);
   writeNotified(day);
   if (text) {
@@ -71,7 +74,7 @@ async function check(startup: boolean) {
 
 // ログインしたあとに呼ぶ。止めるための関数を返す
 export function startTaskNotice() {
-  if (!isTauri() || getCurrentWindow().label !== "main") {
+  if (!isTauri()) {
     return () => {};
   }
   const run = (startup: boolean) => void check(startup).catch(console.error);

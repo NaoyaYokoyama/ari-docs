@@ -1,7 +1,8 @@
 import { BookOpen, FileText, Folder, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
+import { linkHandlers } from "@/app/tabs";
+import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import EmptyState from "@/components/common/EmptyState";
 import { splitPath, targetOf } from "@/pages/home/openTarget";
 import type { SearchItem } from "@/types/searchItem";
@@ -36,7 +37,8 @@ function topFolder(path: string) {
 }
 
 function SearchResult({ keyword, period, items }: Props) {
-  const navigate = useNavigate();
+  // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
+  const navigate = useGuardedNavigate();
   // ファイル・フォルダを場所（一番上のフォルダ）で絞り込む（FN0201-BR08）。null はすべて
   const [place, setPlace] = useState<string | null>(null);
   const places = useMemo(
@@ -111,7 +113,7 @@ function SearchResult({ keyword, period, items }: Props) {
                   <li key={`${item.viewType}-${item.nodeId}-${item.noteId}-${item.wikiId}-${item.name}`}>
                     <button
                       type="button"
-                      onClick={() => target && navigate(...target)}
+                      {...linkHandlers((event) => target && void navigate(target[0], target[1], event))}
                       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                     >
                       <Icon size={18} className="shrink-0 text-muted-foreground" />

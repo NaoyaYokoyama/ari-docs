@@ -1,9 +1,11 @@
 import { BookOpen, Clock, FileText } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { type NavigateOptions, useNavigate } from "react-router-dom";
+import type { NavigateOptions } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
 
 import { getRecent, type RecentResponse } from "@/api/home";
+import { linkHandlers } from "@/app/tabs";
+import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import { fileKind } from "@/lib/fileType";
 import { formatRelative } from "@/lib/format";
 import { splitPath } from "@/pages/home/openTarget";
@@ -19,7 +21,8 @@ type Row = {
 
 // ホームの「最近更新されたもの」（FN0201-BR07）。共有モードでほかの人の変更に気づけるようにする
 export default function RecentUpdates() {
-  const navigate = useNavigate();
+  // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
+  const navigate = useGuardedNavigate();
   const [recent, setRecent] = useState<RecentResponse | null>(null);
 
   useEffect(() => {
@@ -98,7 +101,7 @@ export default function RecentUpdates() {
                 <li key={row.key}>
                   <button
                     type="button"
-                    onClick={() => navigate(...row.to)}
+                    {...linkHandlers((event) => void navigate(row.to[0], row.to[1], event))}
                     className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   >
                     <span className="shrink-0">{row.icon}</span>

@@ -1,11 +1,12 @@
 import { BookOpen, FileText, Folder, Star } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
 
 import { updateFavoriteOrder } from "@/api/favorite";
 import { getFavorites } from "@/api/home";
 import { useApp } from "@/app/AppContext";
+import { linkHandlers } from "@/app/tabs";
+import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import EmptyState from "@/components/common/EmptyState";
 import PageSidebar from "@/components/common/PageSidebar";
 import Spinner from "@/components/common/Spinner";
@@ -34,7 +35,8 @@ function moved<T>(list: T[], from: number, to: number) {
 
 function FavoriteSidebar() {
   const [favorites, setFavorites] = useState<Favorite[] | null>(null);
-  const navigate = useNavigate();
+  // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
+  const navigate = useGuardedNavigate();
   const { showMessage } = useApp();
   // ドラッグしている行と、落とす先の行（FN0601-BR08）
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -65,10 +67,10 @@ function FavoriteSidebar() {
     });
   };
 
-  const open = (favorite: Favorite) => {
+  const open = (favorite: Favorite, event?: React.MouseEvent) => {
     const target = targetOf(favorite);
     if (target) {
-      navigate(...target);
+      void navigate(target[0], target[1], event);
     }
   };
 
@@ -132,7 +134,7 @@ function FavoriteSidebar() {
               >
                 <button
                   type="button"
-                  onClick={() => open(favorite)}
+                  {...linkHandlers((event) => open(favorite, event))}
                   // Alt+↑・↓ でも並べ替える（キーボードだけで使えるように）
                   onKeyDown={(event) => {
                     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {

@@ -12,6 +12,7 @@ import { getNote } from "@/api/note";
 import { getWiki } from "@/api/wiki";
 import { useApp } from "@/app/AppContext";
 import { type EditorMode, getEditorMode, setEditorMode } from "@/app/preferences";
+import { usePageTitle } from "@/app/tabs";
 import { useTheme } from "@/app/theme";
 import { useCopyAriLink } from "@/app/useAriLink";
 import Button from "@/components/common/Button";
@@ -198,6 +199,9 @@ export default function ContentPage({ kind }: Props) {
     }
     // location.key が変わったとき（別の画面から開き直したとき）だけ動かす
   }, [location.key]);
+
+  // タブ・ウィンドウの題（FN0301-BR42）
+  usePageTitle(selected?.title);
 
   // 探して開く（FN0003）の「最近開いたもの」に残す。場所は入っているフォルダの名前を "/" でつないだもの
   const placeOf = (id: string) => folderPath(folders.tree, folders.tree.folderOf.get(id) ?? "", "/");
