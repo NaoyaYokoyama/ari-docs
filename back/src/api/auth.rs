@@ -53,6 +53,8 @@ pub struct LoginResponse {
     pub image_compress: bool,
     pub image_quality: i64,
     pub image_max_side: i64,
+    // この日数より前に更新した Wiki に「古いかも」を出す（0 は出さない。サーバーの設定。FN0501-BR13）
+    pub wiki_stale_days: i64,
     // ログイン・管理者の登録のときだけ返す。デスクトップアプリは Authorization: Bearer で送る
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
@@ -73,6 +75,7 @@ impl LoginResponse {
             image_compress: settings.image_compress,
             image_quality: settings.image_quality,
             image_max_side: settings.image_max_side,
+            wiki_stale_days: settings.wiki_stale_days,
             token: None,
         }
     }
@@ -298,5 +301,19 @@ pub async fn setup_admin(
     )
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     setup_code::clear(&state.config);
+    // 変更の記録（FN0905）。最初の管理者の登録と接続元
+    let detail = format!("最初の管理者（接続元 {}）", addr.ip());
+    crate::service::audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        crate::service::audit::USER_CREATE,
+        crate::service::audit::Change {
+            target: &user.user_id,
+            target_name: &user.display_name,
+            detail: &detail,
+            ..Default::default()
+        },
+    );
     start_session(&state, &headers, &request.client, &user)
 }

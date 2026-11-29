@@ -68,6 +68,7 @@
 - 変更の記録（監査ログ。docs の FN0905）: 共有モードで、ファイル・フォルダ・ゴミ箱・Wiki・ユーザー・管理者の PC・設定・バックアップ・ログイン・サーバーの更新の操作を `audit_log` に残す（`service/audit.rs` の `record`。ローカルモードは記録しない。Note・タスクは記録しない）。共有のものを変える API を足したら `audit::record` も呼ぶ。見るのは管理者だけ（設定の「変更の記録」・`/api/audit-log`）。残す日数はサーバーの設定 `auditKeepDays`（既定 365）。復元しても今の記録を残す（`backup.rs` の `KEEP_TABLES`）
 - 見張り（docs の FN0603。共有モード）: Wiki（画面の 👁）・フォルダ（右クリック）を見張ると、ほかの人の変更を変更の記録から拾い（`service/watch.rs`）、ホームの「見張っているものの変更」と OS の通知（個人の設定 `watchNotify`。`app/watches.ts`）で知らせる。どこまで見たかは `watch_seen`。フォルダを移したら見張りも移す（`node.rs` の `update_node_paths`）
 - このページへのリンク（docs の FN0404-BR10）: 本文に ari:// でそのページを書いた Note（本人）・Wiki を本文の下に出す（`/api/backlinks`・`pages/content/Backlinks.tsx`）
+- 古い Wiki の印（FN0501-BR13）: サーバーの設定 `wikiStaleDays`（既定 180、0 は出さない。`/api/me` で画面へ）。フォルダのひな形（FN0301-BR43）: 一番上の「ひな形」フォルダの中のフォルダを写す（`pages/node/FolderTemplateDialog.tsx`）。検索の結果はお気に入り・最近開いたものを先に（FN0201-BR12。`SearchResult.tsx`）
 - ページの中を探す（docs の FN0701-BR18）: Ctrl+F（Folder は絞り込みのまま）で画面の中身の文字に色を付ける（`pages/common/FindBar.tsx`。CSS のハイライトで、DOM は変えない）
 - エラーのログ（docs の OP0009）: `crate::elog!`（`common/error_log.rs`）が標準エラーと `<データのフォルダ>/logs/error.log` に書く（エラーだけ。1 MB×5 個まで）。サーバーのエラーは `eprintln!` でなく `elog!` で出す
 - 配色はライト・ダーク・OS に合わせる。ブラウザの `localStorage` に保存する（`front/src/app/theme.ts`）。色は Tailwind の `slate-*` などを直接書かず、`global.css` の変数（`bg-background`・`text-muted-foreground`・`border-border`・`bg-brand` など）を使う

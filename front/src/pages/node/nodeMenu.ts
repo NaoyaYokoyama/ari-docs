@@ -15,6 +15,7 @@ import {
   GitCompare,
   History,
   Info,
+  LayoutTemplate,
   Link2,
   ListChecks,
   ListPlus,
@@ -56,6 +57,8 @@ type MenuContext = {
   openDetails: (node: Node) => void;
   remove: (nodes: Node[]) => void;
   create: (type: NodeType) => void;
+  // フォルダのひな形から作る（FN0301-BR43）
+  createFromTemplate: () => void;
   uploadFiles: () => void;
   uploadFolder: () => void;
   selectAll: () => void;
@@ -183,6 +186,7 @@ export function backgroundMenu(context: MenuContext): ContextMenuItem[] {
   return [
     { label: "新しいフォルダ", icon: FolderPlus, shortcut: shortcutLabel(SHORTCUT.CREATE), onSelect: () => context.create(NodeType.Folder) },
     { label: "新しいファイル", icon: FilePlus, onSelect: () => context.create(NodeType.File) },
+    { label: "ひな形から作る...", icon: LayoutTemplate, onSelect: context.createFromTemplate },
     { label: "ファイルをアップロード", icon: Upload, onSelect: context.uploadFiles },
     { label: "フォルダをアップロード", icon: FolderUp, onSelect: context.uploadFolder },
     "separator",

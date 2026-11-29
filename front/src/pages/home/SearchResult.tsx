@@ -1,10 +1,13 @@
-import { BookOpen, FileText, Folder, SearchX } from "lucide-react";
-import { useMemo, useState } from "react";
+import { BookOpen, FileText, Folder, SearchX, Star } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
+import { getFavorites } from "@/api/home";
+import { useApp } from "@/app/AppContext";
 import { linkHandlers } from "@/app/tabs";
 import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import EmptyState from "@/components/common/EmptyState";
 import { splitPath, targetOf } from "@/pages/home/openTarget";
+import { readRecent, recentKey } from "@/quickOpen/recent";
 import type { SearchItem } from "@/types/searchItem";
 
 type Props = {
@@ -36,7 +39,55 @@ function topFolder(path: string) {
   return index === -1 ? "" : path.slice(0, index);
 }
 
+// お気に入り・最近開いたものを先に出す（FN0201-BR12）。0 お気に入り、1 最近開いた、2 そのほか
+type Boost = { favorites: Set<string>; recent: Set<string> };
+
+function itemKey(item: SearchItem) {
+  if (item.viewType === "note") {
+    return `note:${item.noteId}`;
+  }
+  if (item.viewType === "wiki") {
+    return `wiki:${item.wikiId}`;
+  }
+  return `node:${item.name}`;
+}
+
+function rankOf(item: SearchItem, boost: Boost) {
+  const key = itemKey(item);
+  const favorite =
+    (item.viewType === "note" && boost.favorites.has(`note:${item.noteId}`)) ||
+    (item.viewType === "wiki" && boost.favorites.has(`wiki:${item.wikiId}`)) ||
+    (item.viewType === "node" && boost.favorites.has(`nodeId:${item.nodeId}`));
+  return favorite ? 0 : boost.recent.has(key) ? 1 : 2;
+}
+
+function useBoost(): Boost {
+  const { user } = useApp();
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    getFavorites()
+      .then((response) =>
+        setFavorites(
+          new Set(
+            response.favoriteList.flatMap((favorite) => [
+              ...(favorite.noteId ? [`note:${favorite.noteId}`] : []),
+              ...(favorite.wikiId ? [`wiki:${favorite.wikiId}`] : []),
+              ...(favorite.nodeId ? [`nodeId:${favorite.nodeId}`] : []),
+            ]),
+          ),
+        ),
+      )
+      .catch((error: unknown) => console.error(error));
+  }, []);
+  const recent = useMemo(
+    () => new Set(user ? readRecent(user.userId).map((entry) => recentKey(entry)) : []),
+    [user],
+  );
+  return { favorites, recent };
+}
+
 function SearchResult({ keyword, period, items }: Props) {
+  const boost = useBoost();
   // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
   const navigate = useGuardedNavigate();
   // ファイル・フォルダを場所（一番上のフォルダ）で絞り込む（FN0201-BR08）。null はすべて
@@ -91,7 +142,12 @@ function SearchResult({ keyword, period, items }: Props) {
       )}
 
       {GROUPS.map((group) => {
-        const groupItems = shown.filter((item) => item.viewType === group.viewType);
+        // 同じ種類の中で、お気に入り・最近開いたものを先に（そのほかはサーバーの並びのまま）
+        const groupItems = shown
+          .filter((item) => item.viewType === group.viewType)
+          .map((item, index) => ({ item, index, rank: rankOf(item, boost) }))
+          .sort((a, b) => a.rank - b.rank || a.index - b.index)
+          .map(({ item }) => item);
         if (groupItems.length === 0) {
           return null;
         }
@@ -120,6 +176,14 @@ function SearchResult({ keyword, period, items }: Props) {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="truncate font-medium">{name}</span>
+                          {rankOf(item, boost) === 0 && (
+                            <Star size={12} className="shrink-0 fill-warning text-warning" aria-label="お気に入り" />
+                          )}
+                          {rankOf(item, boost) === 1 && (
+                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
+                              最近開いた
+                            </span>
+                          )}
                           {item.matchType === "content" && (
                             <span className="shrink-0 rounded bg-brand/10 px-1.5 py-0.5 text-[0.6875rem] text-brand">
                               中身に一致

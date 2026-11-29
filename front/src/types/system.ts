@@ -20,6 +20,8 @@ export interface ServerSettings {
   imageMaxSide: number;
   // 変更の記録を残す日数（30〜3650、既定 365。FN0905）
   auditKeepDays: number;
+  // この日数より前に更新した Wiki に「古いかも」を出す（0〜3650、既定 180、0 は出さない。FN0501-BR13）
+  wikiStaleDays: number;
 }
 
 // アプリの情報（FN0903）

@@ -20,6 +20,7 @@ import { NODES_CHANGED_EVENT } from "@/lib/editSync";
 import { errorMessage } from "@/lib/format";
 import { compareUrl, setCompareBase, useCompareBase } from "@/pages/compare/compareBase";
 import CreateNodeDialog from "@/pages/node/CreateNodeDialog";
+import FolderTemplateDialog from "@/pages/node/FolderTemplateDialog";
 import LockDialog from "@/pages/node/LockDialog";
 import NodeDialog from "@/pages/node/NodeDialog";
 import { backgroundMenu, nodeMenu } from "@/pages/node/nodeMenu";
@@ -66,6 +67,8 @@ function Node() {
   const filesHere = !shared;
 
   const [createOpen, setCreateOpen] = useState(false);
+  // フォルダのひな形から作る（FN0301-BR43）
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [nodeOpen, setNodeOpen] = useState(false);
   const [path, setPath] = useState(parentPath(initialNodePath));
   const [defaultType, setDefaultType] = useState<NodeType>(NodeType.Folder);
@@ -348,6 +351,7 @@ function Node() {
     openDetails,
     remove: (targets: NodeItem[]) => void actions.remove(targets),
     create: openCreate,
+    createFromTemplate: () => setTemplateOpen(true),
     uploadFiles: () => fileInputRef.current?.click(),
     uploadFolder: () => folderInputRef.current?.click(),
     selectAll,
@@ -685,6 +689,17 @@ function Node() {
           onClose={() => setLockTarget(null)}
           onLocked={() => {
             setLockTarget(null);
+            void refresh();
+          }}
+        />
+
+        <FolderTemplateDialog
+          open={templateOpen}
+          currentPath={currentPath}
+          onClose={() => setTemplateOpen(false)}
+          onCreated={(name) => {
+            setTemplateOpen(false);
+            setSelected(new Set([joinPath(currentPath, name)]));
             void refresh();
           }}
         />

@@ -27,6 +27,21 @@ export function formatDateTime(value: string) {
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// 今日まで何日たったか（読めなければ 0）
+export function daysSince(value: string, now = new Date()) {
+  const date = parseDateTime(value);
+  return date ? Math.floor((now.getTime() - date.getTime()) / 86_400_000) : 0;
+}
+
+// Wiki が古いかも（FN0501-BR13）。更新から limit 日より多くたっていれば、たった日数。limit が 0（出さない）か新しければ 0
+export function staleDays(updatedAt: string, limit: number | undefined) {
+  if (!limit) {
+    return 0;
+  }
+  const days = daysSince(updatedAt);
+  return days > limit ? days : 0;
+}
+
 // 一覧向けの短い表示。例: たった今・5 分前・3 時間前・昨日・10/12・2025/12/01
 export function formatRelative(value: string, now = new Date()) {
   const date = parseDateTime(value);

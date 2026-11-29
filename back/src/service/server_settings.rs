@@ -30,6 +30,8 @@ pub struct ServerSettings {
     pub image_max_side: i64,
     // 変更の記録（FN0905）を残す日数。既定 365 日、30〜3650 日
     pub audit_keep_days: i64,
+    // この日数より前に更新した Wiki に「古いかも」を出す（FN0501-BR13）。既定 180 日、0 は出さない、3650 日まで
+    pub wiki_stale_days: i64,
 }
 
 impl Default for ServerSettings {
@@ -48,6 +50,7 @@ impl Default for ServerSettings {
             image_quality: 85,
             image_max_side: 1920,
             audit_keep_days: 365,
+            wiki_stale_days: 180,
         }
     }
 }
@@ -116,6 +119,12 @@ pub fn save(conn: &Connection, settings: &ServerSettings) -> Result<(), String> 
             30,
             3650,
             "変更の記録を残す日数は 30〜3650 日",
+        ),
+        (
+            settings.wiki_stale_days,
+            0,
+            3650,
+            "Wiki を古いとする日数は 0〜3650 日",
         ),
     ];
     for (value, min, max, label) in ranges {

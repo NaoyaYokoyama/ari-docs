@@ -23,6 +23,7 @@ const DEFAULTS: ServerSettings = {
   imageQuality: 85,
   imageMaxSide: 1920,
   auditKeepDays: 365,
+  wikiStaleDays: 180,
 };
 
 // オン・オフで決める設定
@@ -124,6 +125,16 @@ const STORAGE_ITEMS: Item[] = [
   },
 ];
 
+// Wiki の古さの印（FN0501-BR13）
+const WIKI_STALE_ITEM: Item = {
+  key: "wikiStaleDays",
+  label: "Wiki を古いとする日数",
+  description: "この日数より前に更新した Wiki に「古いかも」の印を出し、見直しを促します。0 にすると出しません",
+  unit: "日",
+  min: 0,
+  max: 3650,
+};
+
 const IMAGE_ITEMS: Item[] = [
   {
     key: "imageQuality",
@@ -178,7 +189,7 @@ export default function ServerSetting() {
     ) as Record<NumberKey, number>),
     ...flags,
   } satisfies ServerSettings;
-  const items = [...LOGIN_ITEMS, ...STORAGE_ITEMS, ...IMAGE_ITEMS];
+  const items = [...LOGIN_ITEMS, ...STORAGE_ITEMS, ...IMAGE_ITEMS, WIKI_STALE_ITEM];
   const invalid = items.find((item) => {
     const value = values[item.key];
     return !Number.isInteger(value) || value < item.min || value > item.max;
@@ -298,6 +309,7 @@ export default function ServerSetting() {
               "Wiki を書いている間はロックする",
               "だれかが Wiki を書き始めたら、保存するまで（止まって 10 分たつまで）ほかの人は読むだけにします。オフにすると、ほかの人も書け、保存のときに上書きするかを確かめます（初期値 オン）",
             )}
+          {row(WIKI_STALE_ITEM)}
           {flagRow(
             "docsEnabled",
             "Docs（Markdown ビューア）を使う",
@@ -341,6 +353,7 @@ function toForm(settings: ServerSettings): NumberForm {
     imageQuality: String(settings.imageQuality ?? DEFAULTS.imageQuality),
     imageMaxSide: String(settings.imageMaxSide ?? DEFAULTS.imageMaxSide),
     auditKeepDays: String(settings.auditKeepDays ?? DEFAULTS.auditKeepDays),
+    wikiStaleDays: String(settings.wikiStaleDays ?? DEFAULTS.wikiStaleDays),
   };
 }
 

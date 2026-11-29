@@ -1,5 +1,5 @@
 import MDEditor from "@uiw/react-md-editor";
-import { CircleCheck, Eye, EyeOff, FileCode, FileDown, History, LayoutTemplate, Link2, Lock, Plus, Printer, Save, Star, Trash2, Users } from "lucide-react";
+import { CircleCheck, Clock, Eye, EyeOff, FileCode, FileDown, History, LayoutTemplate, Link2, Lock, Plus, Printer, Save, Star, Trash2, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
@@ -26,7 +26,7 @@ import Spinner from "@/components/common/Spinner";
 import { type AriLink, ariLinkLabel, parseAriLink, toAriLink } from "@/lib/ariLink";
 import { openBlob, saveBlob } from "@/lib/download";
 import { formatSize } from "@/lib/fileType";
-import { errorMessage, formatDateTime } from "@/lib/format";
+import { errorMessage, formatDateTime, staleDays } from "@/lib/format";
 import { compressImage, DEFAULT_COMPRESS } from "@/lib/imageCompress";
 import Backlinks from "@/pages/content/Backlinks";
 import { buildHtml, exportFileName, htmlBlob, saveAsMarkdown } from "@/pages/content/contentExport";
@@ -697,6 +697,16 @@ export default function ContentPage({ kind }: Props) {
                     更新: {formatDateTime(selected.updatedAt)}
                     {selected.updatedBy && `（${selected.updatedBy}）`}
                   </span>
+                  {/* 長く更新していない Wiki（FN0501-BR13） */}
+                  {kind.kind === "wiki" && staleDays(selected.updatedAt, user?.wikiStaleDays) > 0 && (
+                    <span
+                      className="flex items-center gap-1 rounded bg-warning/15 px-1.5 text-amber-700 dark:text-amber-300"
+                      title="長く更新されていません。内容が今も正しいか見直してください"
+                    >
+                      <Clock size={12} />
+                      古いかも（{staleDays(selected.updatedAt, user?.wikiStaleDays)} 日更新なし）
+                    </span>
+                  )}
                 </div>
               </div>
 

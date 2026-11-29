@@ -20,6 +20,7 @@ import {
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
+import { useApp } from "@/app/AppContext";
 import { personalSettingsChanged } from "@/app/personalSettings";
 import { middleClickHandlers, openNewTab, openNewWindow } from "@/app/tabs";
 import { useCopyAriLink } from "@/app/useAriLink";
@@ -28,7 +29,7 @@ import EmptyState from "@/components/common/EmptyState";
 import IconButton from "@/components/common/IconButton";
 import PageSidebar from "@/components/common/PageSidebar";
 import Spinner from "@/components/common/Spinner";
-import { formatDateTime, formatRelative, normalizeText } from "@/lib/format";
+import { formatDateTime, formatRelative, normalizeText, staleDays } from "@/lib/format";
 import type { ContentItem, ContentKind } from "@/pages/content/contentKinds";
 import {
   ancestors,
@@ -407,6 +408,8 @@ const ContentSidebar = forwardRef<HTMLElement, Props>(function ContentSidebar(
   // ari-docs の中のリンク（FN0004）
   const copyAriLink = useCopyAriLink();
   const makeTask = useMakeTask();
+  // Wiki を古いとする日数（FN0501-BR13）
+  const staleLimit = useApp().user?.wikiStaleDays;
 
   const menuItems = (row: Row | null): ContextMenuItem[] => {
     if (!row) {
@@ -691,6 +694,15 @@ const ContentSidebar = forwardRef<HTMLElement, Props>(function ContentSidebar(
                       ? `${folderPath(tree, row.folderId)} ・ ${formatRelative(row.item.updatedAt)}`
                       : formatRelative(row.item.updatedAt)}
                   </span>
+                  {/* 長く更新していない Wiki（FN0501-BR13） */}
+                  {kind.kind === "wiki" && staleDays(row.item.updatedAt, staleLimit) > 0 && (
+                    <span
+                      className="shrink-0 rounded bg-warning/15 px-1 text-[0.625rem] text-amber-700 dark:text-amber-300"
+                      title={`${staleDays(row.item.updatedAt, staleLimit)} 日更新されていません`}
+                    >
+                      古い
+                    </span>
+                  )}
                 </button>
               </li>
             );
