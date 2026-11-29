@@ -79,6 +79,9 @@ const LASSO_EDGE = 32;
 
 type Lasso = { x0: number; y0: number; x1: number; y1: number };
 
+// 多い一覧で、一度に描く行の数（下までスクロールすると続きを描く）
+const ROW_PAGE = 300;
+
 // 一覧が狭いとき（右のプレビューを出したとき・ウィンドウが狭いとき）に出さない列。名前の幅を残すため。
 // 説明はプレビュー・詳細でも見られる。幅は一覧（@container）の幅で決める
 const NARROW_HIDDEN: Record<string, string> = {
@@ -296,6 +299,31 @@ function NodeTable({
   const rows = table.getRowModel().rows;
   const orderedPaths = rows.map((row) => row.original.path);
 
+  // 多い一覧（数千件）は、まず ROW_PAGE 行だけを描き、下までスクロールしたら続きを描く（すべてを一度に描くと数秒かかるため）。
+  // 選んでいる行（キーで動かした先・検索から開いたもの）までは必ず描く。すべて選ぶ・範囲選択はデータで行うので、描いていない行も選べる
+  const [shownCount, setShownCount] = useState(ROW_PAGE);
+  const folderKey = rows[0] ? rows[0].original.path.slice(0, rows[0].original.path.lastIndexOf("/") + 1) : "";
+  useEffect(() => setShownCount(ROW_PAGE), [folderKey]);
+  const lastSelected = [...selected].pop();
+  const focusIndex = lastSelected ? orderedPaths.indexOf(lastSelected) : -1;
+  const renameIndex = renamingPath ? orderedPaths.indexOf(renamingPath) : -1;
+  const visibleCount = Math.max(shownCount, focusIndex + 50, renameIndex + 50);
+  const visibleRows = rows.length > visibleCount ? rows.slice(0, visibleCount) : rows;
+  const moreRef = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    const target = moreRef.current;
+    if (!target) {
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setShownCount((count) => count + ROW_PAGE);
+      }
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [visibleRows.length, rows.length]);
+
   // クリック: そのものだけ、Ctrl（macOS は ⌘）: 足す・外す、Shift: 起点からの範囲
   const select = (node: Node, event: React.MouseEvent) => {
     if (event.shiftKey && anchor.current && orderedPaths.includes(anchor.current)) {
@@ -361,7 +389,10 @@ function NodeTable({
       anchor.current = next;
       change(new Set([next]));
     }
-    document.querySelector(`[data-path="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest" });
+    // まだ描いていない行のときは、描いてから見える所へ
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-path="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest" }),
+    );
   };
   const moveRef = useRef(moveSelection);
   moveRef.current = moveSelection;
@@ -665,7 +696,7 @@ function NodeTable({
           </thead>
 
           <tbody>
-            {rows.map((row) => {
+            {visibleRows.map((row) => {
               const node = row.original;
               const isSelected = selected.has(node.path);
               const folder = node.nodeType === NodeType.Folder;
@@ -752,6 +783,20 @@ function NodeTable({
                 </tr>
               );
             })}
+            {visibleRows.length < rows.length && (
+              <tr ref={moreRef}>
+                <td colSpan={table.getVisibleLeafColumns().length} className="px-3 py-3 text-center text-xs text-muted-foreground">
+                  ほか {rows.length - visibleRows.length} 件を読み込んでいます…
+                  <button
+                    type="button"
+                    onClick={() => setShownCount(rows.length)}
+                    className="ml-2 text-brand hover:underline"
+                  >
+                    すべて表示
+                  </button>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       )}
