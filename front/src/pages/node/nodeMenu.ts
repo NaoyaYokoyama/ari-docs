@@ -24,6 +24,7 @@ import {
   PanelsTopLeft,
   Pencil,
   RefreshCw,
+  RotateCcw,
   Scissors,
   SquarePlus,
   Star,
@@ -56,6 +57,9 @@ type MenuContext = {
   toggleFavorite: (node: Node) => void;
   openDetails: (node: Node) => void;
   remove: (nodes: Node[]) => void;
+  // 元に戻す（FN0301-BR46）。label は戻す操作の名前（無ければ空）
+  undo: () => void;
+  undoLabel: string;
   create: (type: NodeType) => void;
   // フォルダのひな形から作る（FN0301-BR43）
   createFromTemplate: () => void;
@@ -190,6 +194,13 @@ export function backgroundMenu(context: MenuContext): ContextMenuItem[] {
     { label: "ファイルをアップロード", icon: Upload, onSelect: context.uploadFiles },
     { label: "フォルダをアップロード", icon: FolderUp, onSelect: context.uploadFolder },
     "separator",
+    {
+      label: context.undoLabel ? `元に戻す（${context.undoLabel}）` : "元に戻す",
+      icon: RotateCcw,
+      shortcut: shortcutLabel(SHORTCUT.FOLDER_UNDO),
+      disabled: !context.undoLabel,
+      onSelect: context.undo,
+    },
     pasteItem(context, context.currentPath),
     { label: "このフォルダのリンクをコピー", icon: Link2, shortcut: shortcutLabel(SHORTCUT.FOLDER_COPY_LINK), onSelect: context.copyFolderLink },
     { label: "新しいタブで開く", icon: SquarePlus, onSelect: () => context.openInNewTab(context.currentPath, true) },

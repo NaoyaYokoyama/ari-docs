@@ -30,7 +30,8 @@ fn db_error(e: rusqlite::Error) -> io::Error {
     io::Error::other(e)
 }
 
-// 削除（FN0302-BR01）。ファイル・フォルダをゴミ箱へ移し、node の行とお気に入りを消す（FN0301-BR15）
+// 削除（FN0302-BR01）。ファイル・フォルダをゴミ箱へ移し、node の行とお気に入りを消す（FN0301-BR15）。
+// ゴミ箱の ID を返す（画面の「元に戻す」（Ctrl+Z）がゴミ箱から戻すのに使う。FN0301-BR46）
 pub fn move_to_trash(
     conn: &Connection,
     config: &AppConfig,
@@ -38,7 +39,7 @@ pub fn move_to_trash(
     node_type: &str,
     name: &str,
     user_id: &str,
-) -> io::Result<()> {
+) -> io::Result<String> {
     // name が空や ".." だと親フォルダ以上を消してしまうため弾く
     validate_name(name)?;
     let full_path = resolve(&config.folder_root, parent_path)?.join(name);
@@ -79,7 +80,7 @@ pub fn move_to_trash(
             crate::elog!("move_to_trash cleanup error: {:?}", e);
         }
     }
-    Ok(())
+    Ok(trash_id)
 }
 
 // 元のフォルダ（folder/ からの相対パス。一番上は空）

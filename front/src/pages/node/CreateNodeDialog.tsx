@@ -8,6 +8,8 @@ import Button from "@/components/common/Button";
 import Dialog from "@/components/common/Dialog";
 import Input from "@/components/common/Input";
 import { errorMessage } from "@/lib/format";
+import { joinPath } from "@/pages/node/nodePath";
+import { pushUndo } from "@/pages/node/nodeUndo";
 import { NodeType } from "@/types/nodeType";
 
 type Props = {
@@ -63,6 +65,7 @@ function CreateNodeDialog({ open, defaultType, currentPath, onClose, onCreated }
     setSaving(true);
     try {
       await createNode(currentPath, nodeType, name);
+      pushUndo({ kind: "created", what: "create", paths: [joinPath(currentPath, name)] });
       showMessage("info", `「${name}」を作成しました`);
       onCreated(name);
     } catch (e) {

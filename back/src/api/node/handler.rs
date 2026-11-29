@@ -133,7 +133,7 @@ pub async fn delete_node(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(request): Json<CreateNodeRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Json<DeleteNodeResponse>, ApiError> {
     let conn = connection::connect();
     let user = auth::get_login_user(&conn, &state, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
     // ほかの人がロックしているもの（フォルダなら中のもの）は消せない（FN0301-BR38）
@@ -144,7 +144,7 @@ pub async fn delete_node(
     )
     .map_err(to_api_error)?;
     // すぐに消さず、ゴミ箱へ移す（FN0302-BR01）
-    trash::move_to_trash(
+    let trash_id = trash::move_to_trash(
         &conn,
         &state.config,
         &request.parent_path,
@@ -173,7 +173,14 @@ pub async fn delete_node(
             ..Default::default()
         },
     );
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(DeleteNodeResponse { trash_id }))
+}
+
+// 削除の結果。ゴミ箱の ID（画面の「元に戻す」で使う。FN0301-BR46）
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteNodeResponse {
+    pub trash_id: String,
 }
 
 // ファイルを開く

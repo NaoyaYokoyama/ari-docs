@@ -38,12 +38,13 @@ export function uploadNode(
   return postFormWithProgress("/api/nodes/upload", formData, onProgress);
 }
 
+// ゴミ箱へ移す。ゴミ箱の ID を返す（元に戻す（Ctrl+Z）に使う。FN0301-BR46）
 export function deleteNode(
   parentPath: string,
   nodeType: NodeType,
   name: string,
 ) {
-  return post("/api/nodes/delete", {
+  return post<{ trashId: string }>("/api/nodes/delete", {
     parentPath,
     nodeType,
     name,
