@@ -129,8 +129,14 @@ export function selectTab(index: number) {
   return invoke("select_tab", { index });
 }
 
+// 並べ替える。ほかのウィンドウのタブなら、このウィンドウの index の位置へ移す
 export function moveTab(label: string, index: number) {
   return invoke("move_tab", { label, index });
+}
+
+// 帯の外へ落とした（ほかのウィンドウへ移す・新しいウィンドウにする。tabs.rs の tab_dropped_outside）
+export function tabDroppedOutside(label: string) {
+  return invoke("tab_dropped_outside", { label });
 }
 
 export function reopenTab() {

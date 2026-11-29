@@ -290,27 +290,113 @@ pub fn create_window<R: Runtime>(
   url: &str,
 ) -> Result<(), String> {
   check_url(url)?;
-  let label = label
-    .map(str::to_string)
-    .unwrap_or_else(|| format!("win-{}", NEXT_WINDOW.fetch_add(1, Ordering::Relaxed)));
-  let mut builder = WindowBuilder::new(app, &label)
-    .title("ari-docs")
-    .inner_size(1200.0, 800.0)
-    .resizable(true);
   // 今の窓から少しずらして開く（重なって見分けにくくならないように）
-  if let Some(position) = app
+  let position = app
     .windows()
     .values()
     .find(|window| window.is_focused().unwrap_or(false))
     .and_then(|window| {
       let scale = window.scale_factor().ok()?;
-      Some(window.outer_position().ok()?.to_logical::<f64>(scale))
-    })
-  {
-    builder = builder.position(position.x + 32.0, position.y + 32.0);
-  }
-  let window = builder.build().map_err(|e| format!("新しいウィンドウを開けません: {e}"))?;
+      let position = window.outer_position().ok()?.to_logical::<f64>(scale);
+      Some(LogicalPosition::new(position.x + 32.0, position.y + 32.0))
+    });
+  let window = build_window(app, label, position, LogicalSize::new(1200.0, 800.0))?;
   add_tab(app, &window, url, None, true).map(|_| ())
+}
+
+// 中身の無いウィンドウを作る。label を渡さなければ win-<番号>
+fn build_window<R: Runtime>(
+  app: &AppHandle<R>,
+  label: Option<&str>,
+  position: Option<LogicalPosition<f64>>,
+  size: LogicalSize<f64>,
+) -> Result<Window<R>, String> {
+  let label = label
+    .map(str::to_string)
+    .unwrap_or_else(|| format!("win-{}", NEXT_WINDOW.fetch_add(1, Ordering::Relaxed)));
+  let mut builder = WindowBuilder::new(app, &label)
+    .title("ari-docs")
+    .inner_size(size.width, size.height)
+    .resizable(true);
+  if let Some(position) = position {
+    builder = builder.position(position.x, position.y);
+  }
+  builder.build().map_err(|e| format!("新しいウィンドウを開けません: {e}"))
+}
+
+// タブを別のウィンドウへ移す（帯のドラッグ。ブラウザと同じ）。画面（webview）をそのまま移すので、
+// 保存していない変更・開いたファイルの見張りもそのまま。index が無ければ一番右。元のウィンドウのタブが無くなれば閉じる
+fn transfer_tab<R: Runtime>(
+  app: &AppHandle<R>,
+  label: &str,
+  to: &Window<R>,
+  index: Option<usize>,
+) -> Result<(), String> {
+  let tabs = app.state::<Tabs>();
+  let Some(from_label) = window_of_tab(&tabs, label) else {
+    return Ok(());
+  };
+  if from_label == to.label() {
+    return Ok(());
+  }
+  let webview = app.get_webview(label).ok_or_else(|| "タブが見つかりません".to_string())?;
+  webview.reparent(to).map_err(|e| format!("タブを移せません: {e}"))?;
+  if let Ok(size) = to.inner_size().and_then(|size| Ok(size.to_logical::<f64>(to.scale_factor()?))) {
+    let _ = webview.set_position(LogicalPosition::new(0.0, 0.0));
+    let _ = webview.set_size(LogicalSize::new(size.width, size.height));
+  }
+  let emptied = {
+    let mut windows = lock(&tabs.windows);
+    let title = windows
+      .get(&from_label)
+      .and_then(|state| state.tabs.iter().find(|tab| tab.label == label))
+      .map(|tab| tab.title.clone())
+      .unwrap_or_default();
+    let emptied = match windows.get_mut(&from_label) {
+      Some(state) => {
+        remove_tab(state, label);
+        state.tabs.is_empty()
+      }
+      None => true,
+    };
+    let state = windows.entry(to.label().to_string()).or_default();
+    let index = index.unwrap_or(state.tabs.len()).min(state.tabs.len());
+    state.tabs.insert(
+      index,
+      Tab {
+        label: label.to_string(),
+        title,
+        opener: None,
+      },
+    );
+    state.active = label.to_string();
+    emptied
+  };
+  show_only(app, to.label(), label);
+  publish(app, to.label());
+  let _ = to.set_focus();
+  if emptied {
+    if let Some(window) = app.get_window(&from_label) {
+      let _ = window.destroy();
+    }
+  } else {
+    let active = lock(&tabs.windows)
+      .get(&from_label)
+      .map(|state| state.active.clone())
+      .unwrap_or_default();
+    show_only(app, &from_label, &active);
+    publish(app, &from_label);
+  }
+  Ok(())
+}
+
+// 点（画面の座標）がウィンドウの中か
+fn window_contains<R: Runtime>(window: &Window<R>, x: f64, y: f64) -> bool {
+  let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+    return false;
+  };
+  let (left, top) = (position.x as f64, position.y as f64);
+  x >= left && y >= top && x < left + size.width as f64 && y < top + size.height as f64
 }
 
 // ウィンドウが閉じたら、そのタブを忘れる
@@ -537,11 +623,16 @@ pub fn set_tab_title(title: String, webview: Webview, app: AppHandle) {
 
 // タブを並べ替える（帯でドラッグ）
 #[tauri::command]
-pub fn move_tab(label: String, index: usize, app: AppHandle) {
+pub fn move_tab(label: String, index: usize, webview: Webview, app: AppHandle) -> Result<(), String> {
   let tabs = app.state::<Tabs>();
   let Some(window_label) = window_of_tab(&tabs, &label) else {
-    return;
+    return Ok(());
   };
+  // ほかのウィンドウの帯へ落としたら、そのウィンドウへ移す
+  let target = webview.window();
+  if target.label() != window_label {
+    return transfer_tab(&app, &label, &target, Some(index));
+  }
   if let Some(state) = lock(&tabs.windows).get_mut(&window_label) {
     if let Some(from) = state.tabs.iter().position(|tab| tab.label == label) {
       let mut tab = state.tabs.remove(from);
@@ -551,6 +642,48 @@ pub fn move_tab(label: String, index: usize, app: AppHandle) {
     }
   }
   publish(&app, &window_label);
+  Ok(())
+}
+
+// タブを帯の外へ落としたとき（ブラウザと同じ）。ほかのウィンドウの上ならそのウィンドウへ移し、
+// どのウィンドウの外なら新しいウィンドウにする（タブが 1 つだけなら、そのウィンドウを動かす）。自分のウィンドウの中なら何もしない
+#[tauri::command]
+pub async fn tab_dropped_outside(label: String, app: AppHandle) -> Result<(), String> {
+  let tabs = app.state::<Tabs>();
+  let Some(from_label) = window_of_tab(&tabs, &label) else {
+    return Ok(());
+  };
+  let Some(from) = app.get_window(&from_label) else {
+    return Ok(());
+  };
+  let cursor = app.cursor_position().map_err(|e| e.to_string())?;
+  if window_contains(&from, cursor.x, cursor.y) {
+    return Ok(());
+  }
+  let labels: Vec<String> = lock(&tabs.windows).keys().cloned().collect();
+  if let Some(target) = labels
+    .iter()
+    .filter(|other| **other != from_label)
+    .filter_map(|other| app.get_window(other))
+    .find(|window| window_contains(window, cursor.x, cursor.y))
+  {
+    return transfer_tab(&app, &label, &target, None);
+  }
+  let scale = from.scale_factor().map_err(|e| e.to_string())?;
+  // 帯をつかんだあたりが指したところに来るよう、少し左上から開く
+  let position = tauri::PhysicalPosition::new(cursor.x, cursor.y).to_logical::<f64>(scale);
+  let position = LogicalPosition::new(position.x - 80.0, position.y - 16.0);
+  let only = lock(&tabs.windows).get(&from_label).is_some_and(|state| state.tabs.len() <= 1);
+  if only {
+    let _ = from.set_position(position);
+    return Ok(());
+  }
+  let size = from
+    .inner_size()
+    .map(|size| size.to_logical::<f64>(scale))
+    .unwrap_or(LogicalSize::new(1200.0, 800.0));
+  let window = build_window(&app, None, Some(position), size)?;
+  transfer_tab(&app, &label, &window, None)
 }
 
 // 閉じる前に確かめること（保存していない変更など）。無ければ空

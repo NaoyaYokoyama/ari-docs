@@ -12,6 +12,7 @@ import {
   openNewTab,
   reopenTab,
   tabCloseReasons,
+  tabDroppedOutside,
   type TabList,
   tabsAvailable,
 } from "@/app/tabs";
@@ -65,6 +66,13 @@ export function useTabList() {
   return list;
 }
 
+// 帯で運ぶタブのデータの種類。ほかのウィンドウの帯へ落とすと、そのウィンドウへ移す
+const TAB_DRAG_TYPE = "text/x-ari-tab";
+
+function isTabDrag(event: React.DragEvent) {
+  return event.dataTransfer.types.includes(TAB_DRAG_TYPE);
+}
+
 // タブの帯（FN0301-BR42）。デスクトップアプリでは、タブが 1 つでもヘッダーの上にいつも出す（ブラウザと同じ）。
 // クリックで選ぶ、中ボタン・× で閉じる、ドラッグで並べ替え、右クリックでメニュー、＋ で新しいタブ
 export default function TabStrip() {
@@ -107,6 +115,21 @@ export default function TabStrip() {
       role="tablist"
       aria-label="タブ"
       className="flex h-9 shrink-0 items-end gap-0.5 overflow-x-auto border-b border-border bg-muted/60 px-2 pt-1"
+      // 帯の空いているところへ落としたら一番右へ（ほかのウィンドウのタブなら、このウィンドウへ移す）
+      onDragOver={(event) => {
+        if (isTabDrag(event)) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+        }
+      }}
+      onDrop={(event) => {
+        const label = event.dataTransfer.getData(TAB_DRAG_TYPE);
+        if (label) {
+          event.preventDefault();
+          void moveTab(label, list.tabs.length);
+        }
+        setDragging(null);
+      }}
     >
       {list.tabs.map((tab, index) => {
         const active = tab.label === list.active;
@@ -120,19 +143,30 @@ export default function TabStrip() {
             draggable
             onDragStart={(event) => {
               event.dataTransfer.effectAllowed = "move";
-              event.dataTransfer.setData("text/x-ari-tab", tab.label);
+              event.dataTransfer.setData(TAB_DRAG_TYPE, tab.label);
               setDragging(tab.label);
             }}
-            onDragEnd={() => setDragging(null)}
+            onDragEnd={(event) => {
+              setDragging(null);
+              // どの帯にも落とさなかった: ほかのウィンドウの上ならそこへ移し、外なら新しいウィンドウにする（ブラウザと同じ）
+              if (event.dataTransfer.dropEffect === "none") {
+                tabDroppedOutside(tab.label).catch(console.error);
+              }
+            }}
             onDragOver={(event) => {
-              if (dragging) {
+              if (isTabDrag(event)) {
                 event.preventDefault();
+                event.stopPropagation();
+                event.dataTransfer.dropEffect = "move";
               }
             }}
             onDrop={(event) => {
               event.preventDefault();
-              if (dragging && dragging !== tab.label) {
-                void moveTab(dragging, index);
+              event.stopPropagation();
+              // ほかのウィンドウのタブも受ける（そのウィンドウからこのウィンドウへ移す）
+              const label = event.dataTransfer.getData(TAB_DRAG_TYPE);
+              if (label && label !== tab.label) {
+                void moveTab(label, index);
               }
               setDragging(null);
             }}
