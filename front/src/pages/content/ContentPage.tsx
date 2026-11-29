@@ -27,6 +27,7 @@ import { openBlob, saveBlob } from "@/lib/download";
 import { formatSize } from "@/lib/fileType";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import { compressImage, DEFAULT_COMPRESS } from "@/lib/imageCompress";
+import Backlinks from "@/pages/content/Backlinks";
 import { buildHtml, exportFileName, htmlBlob, saveAsMarkdown } from "@/pages/content/contentExport";
 import type { ContentDetail, ContentItem, ContentKind } from "@/pages/content/contentKinds";
 import ContentMarkdown, { contentMarkdownOptions, ImageResizeContext } from "@/pages/content/ContentMarkdown";
@@ -936,6 +937,7 @@ export default function ContentPage({ kind }: Props) {
               )}
               </ImageResizeContext.Provider>
             </div>
+            <Backlinks kind={kind.kind} id={selected.id} />
           </>
         ) : loadingId ? (
           <Spinner className="flex-1" />

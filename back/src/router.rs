@@ -236,6 +236,8 @@ pub fn create_router() -> Router<AppState> {
         )
         // Note・Wiki の 1 つの版（FN0402）
         .route("/api/history/{history_id}", get(history::get_version))
+        // このページへのリンク（FN0404-BR10）
+        .route("/api/backlinks", post(crate::api::backlink::get_backlinks))
         // Setting
         .route(
             "/api/setting/update/display-name",

@@ -1,6 +1,7 @@
 pub mod admin_device;
 pub mod app_update;
 pub mod auth;
+pub mod backlink;
 pub mod backup;
 pub mod compare;
 pub mod content_folder;
