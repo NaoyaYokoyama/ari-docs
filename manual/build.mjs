@@ -69,6 +69,8 @@ async function withChrome(run) {
     "--no-first-run",
     "--no-default-browser-check",
     "--remote-debugging-port=0",
+    // GitHub Actions の Ubuntu 24.04 は、Chrome のサンドボックスが使えない（説明書の HTML は自分で作ったものだけを開く）
+    ...(process.env.CI ? ["--no-sandbox"] : []),
     `--user-data-dir=${profile}`,
     "about:blank",
   ]);

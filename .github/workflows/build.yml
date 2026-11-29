@@ -66,6 +66,8 @@ jobs:
       # 共有サーバー一式に入れ、Releases にも載せる（ダウンロードする前に読めるように。docs の OP0002）
       - name: 説明書の PDF（Linux）
         if: runner.os == 'Linux'
+        # 作れなくても配布物は出す（Releases に説明書が載らないだけ）
+        continue-on-error: true
         run: |
           export CHROME="$(command -v google-chrome || command -v chromium)"
           node manual/build.mjs
@@ -137,7 +139,7 @@ jobs:
           cp licenses/THIRD_PARTY_NOTICES.txt ../dist-server/pkg/
           cp ../LICENSE ../dist-server/pkg/LICENSE.txt
           mkdir -p ../dist-server/pkg/manual
-          cp ../manual/pdf/*.pdf ../dist-server/pkg/manual/
+          cp ../manual/pdf/*.pdf ../dist-server/pkg/manual/ || echo "::warning::説明書の PDF がありません"
           archive="../dist-server/ari-docs-server_${version}_linux-x86_64.tar.gz"
           tar -czf "$archive" -C ../dist-server/pkg .
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
@@ -241,8 +243,8 @@ jobs:
           for pair in "利用の手引き:user-guide" "導入と運用の手引き:admin-guide"; do
             pdf="ari-docs_${pair%%:*}.pdf"
             if [ ! -f "$pdf" ]; then
-              echo "::error::説明書の $pdf がありません"
-              exit 1
+              echo "::warning::説明書の $pdf がありません（Releases に説明書を載せません）"
+              continue
             fi
             mv "$pdf" "ari-docs_${pair##*:}_${version}.pdf"
           done
