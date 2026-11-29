@@ -168,31 +168,19 @@ fn window_of_tab(tabs: &Tabs, label: &str) -> Option<String> {
     .map(|(window, _)| window.clone())
 }
 
-// ウィンドウのタブすべてに今の並びを送り、ウィンドウの題を選んでいるタブの題にする
+// ウィンドウのタブすべてに今の並びを送る。ウィンドウの題はいつも「ari-docs」（画面の名前はタブに出ているため。
+// 2026-11-30 のユーザーの判断）
 fn publish<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
-  let (list, title) = {
+  let list = {
     let tabs = app.state::<Tabs>();
     let windows = lock(&tabs.windows);
     let Some(state) = windows.get(window_label) else {
       return;
     };
-    let title = state
-      .tabs
-      .iter()
-      .find(|tab| tab.label == state.active)
-      .map(|tab| tab.title.clone())
-      .unwrap_or_default();
-    (list_of(state), title)
+    list_of(state)
   };
   for tab in &list.tabs {
     let _ = app.emit_to(EventTarget::webview(&tab.label), TABS_EVENT, list.clone());
-  }
-  if let Some(window) = app.get_window(window_label) {
-    let _ = window.set_title(&if title.is_empty() {
-      "ari-docs".to_string()
-    } else {
-      format!("{title} - ari-docs")
-    });
   }
 }
 

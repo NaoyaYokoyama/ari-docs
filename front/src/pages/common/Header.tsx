@@ -5,7 +5,6 @@ import {
   FileText,
   Folder,
   Home,
-  LibraryBig,
   ListTodo,
   LogOut,
   type LucideIcon,
@@ -75,17 +74,6 @@ export default function Header({
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-3">
-      <button
-        type="button"
-        {...linkHandlers((event) => void navigate("/", undefined, event))}
-        className="mr-4 flex items-center gap-2 rounded-md px-1.5 py-1 font-semibold tracking-tight"
-      >
-        <span className="flex size-7 items-center justify-center rounded-md bg-brand text-brand-foreground">
-          <LibraryBig size={16} />
-        </span>
-        <span className="hidden sm:inline">ari-docs</span>
-      </button>
-
       {/* 場所（デスクトップアプリだけ。FN0002-BR20） */}
       <PlaceSwitcher />
 
