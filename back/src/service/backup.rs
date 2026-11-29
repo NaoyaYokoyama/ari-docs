@@ -265,13 +265,15 @@ pub fn backup_file(conn: &Connection, backup_id: &str) -> Result<(PathBuf, Strin
 
 // 復元しても今のものを残す表（バックアップの記録・設定・ゴミ箱はバックアップの外にある実体と結びつくため。
 // セッションは復元した人がログインしたままでいられるように）
-const KEEP_TABLES: [&str; 6] = [
+// 変更の記録（FN0905）も、復元で消えたり戻ったりしないように今のものを残す（だれが復元したかも残る）
+const KEEP_TABLES: [&str; 7] = [
     "backup",
     "system_setting",
     "trash",
     "trash_favorite",
     "trash_description",
     "session",
+    "audit_log",
 ];
 
 // 復元（FN0901-BR05）。先に今の状態をバックアップし（before_restore）、folder/ の中身と DB を入れ替える

@@ -168,6 +168,7 @@ export function BehaviorSetting() {
     "buttonHints",
     "taskNotify",
     "taskWbs",
+    "watchNotify",
   ];
   return (
     <SettingPanel title="操作" description={PC_ONLY} plain>
@@ -286,6 +287,20 @@ export function BehaviorSetting() {
               label="期限を通知で知らせる"
               checked={preferences.taskNotify}
               onChange={(value) => setPreference("taskNotify", value)}
+            />
+          </SettingRow>
+        )}
+        {isTauri() && user?.mode === "shared" && (
+          <SettingRow
+            label="見張っているものの変更を通知で知らせる"
+            description="見張っている Wiki・フォルダを、ほかの人が変えたときに OS の通知に出します（数分ごとに確かめます）"
+            htmlFor="watch-notify"
+          >
+            <Toggle
+              id="watch-notify"
+              label="見張っているものの変更を通知で知らせる"
+              checked={preferences.watchNotify}
+              onChange={(value) => setPreference("watchNotify", value)}
             />
           </SettingRow>
         )}

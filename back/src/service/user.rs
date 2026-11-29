@@ -95,6 +95,8 @@ pub fn delete_user(conn: &Connection, login_user_id: &str, user_id: &str) -> Res
         return Err(UserError::NotFound);
     }
     let _ = session_repo::delete_by_user(conn, user_id);
+    // 見張り（FN0603）はその人だけのもの
+    let _ = crate::repository::watch::delete_user(conn, user_id);
     Ok(())
 }
 

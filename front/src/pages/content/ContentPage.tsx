@@ -1,5 +1,5 @@
 import MDEditor from "@uiw/react-md-editor";
-import { CircleCheck, FileCode, FileDown, History, LayoutTemplate, Link2, Lock, Plus, Printer, Save, Star, Trash2, Users } from "lucide-react";
+import { CircleCheck, Eye, EyeOff, FileCode, FileDown, History, LayoutTemplate, Link2, Lock, Plus, Printer, Save, Star, Trash2, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
@@ -15,6 +15,7 @@ import { type EditorMode, getEditorMode, setEditorMode } from "@/app/preferences
 import { usePageTitle } from "@/app/tabs";
 import { useTheme } from "@/app/theme";
 import { useCopyAriLink } from "@/app/useAriLink";
+import { isWatching, toggleWatch, useWatches } from "@/app/watches";
 import Button from "@/components/common/Button";
 import ContextMenu from "@/components/common/ContextMenu";
 import EmptyState from "@/components/common/EmptyState";
@@ -200,6 +201,10 @@ export default function ContentPage({ kind }: Props) {
     }
     // location.key が変わったとき（別の画面から開き直したとき）だけ動かす
   }, [location.key]);
+
+  // 見張っているか（FN0603）
+  const watches = useWatches(user?.mode === "shared" && kind.kind === "wiki");
+  const watching = !!selected && isWatching(watches, "wiki", selected.id);
 
   // タブ・ウィンドウの題（FN0301-BR42）
   usePageTitle(selected?.title);
@@ -728,6 +733,25 @@ export default function ContentPage({ kind }: Props) {
                     className={selected.favoriteId ? "fill-warning text-warning" : undefined}
                   />
                 </IconButton>
+                {/* 見張る（FN0603。共有サーバーの Wiki だけ） */}
+                {kind.kind === "wiki" && user?.mode === "shared" && (
+                  <IconButton
+                    label={watching ? "見張りをやめる" : "見張る"}
+                    active={watching}
+                    hint={
+                      watching
+                        ? "見張りをやめます"
+                        : "ほかの人がこの Wiki を変えたら、ホームと通知で知らせます"
+                    }
+                    onClick={() =>
+                      void toggleWatch("wiki", selected.id, !watching)
+                        .then(() => showMessage("info", watching ? "見張りをやめました" : "この Wiki を見張ります。ほかの人が変えたらホームと通知で知らせます"))
+                        .catch((error: unknown) => showMessage("error", errorMessage(error, "見張りを変えられませんでした")))
+                    }
+                  >
+                    {watching ? <Eye size={17} className="text-brand" /> : <EyeOff size={17} />}
+                  </IconButton>
+                )}
                 <IconButton
                   label={`保存（${shortcutLabel(SHORTCUT.SAVE)}）`}
                   hint="変更を保存します。保存するたびに版が変更履歴に残ります"

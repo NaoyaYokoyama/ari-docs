@@ -28,6 +28,8 @@ pub struct ServerSettings {
     pub image_compress: bool,
     pub image_quality: i64,
     pub image_max_side: i64,
+    // 変更の記録（FN0905）を残す日数。既定 365 日、30〜3650 日
+    pub audit_keep_days: i64,
 }
 
 impl Default for ServerSettings {
@@ -45,6 +47,7 @@ impl Default for ServerSettings {
             image_compress: true,
             image_quality: 85,
             image_max_side: 1920,
+            audit_keep_days: 365,
         }
     }
 }
@@ -107,6 +110,12 @@ pub fn save(conn: &Connection, settings: &ServerSettings) -> Result<(), String> 
             800,
             4096,
             "画像の長い辺の上限は 800〜4096 画素",
+        ),
+        (
+            settings.audit_keep_days,
+            30,
+            3650,
+            "変更の記録を残す日数は 30〜3650 日",
         ),
     ];
     for (value, min, max, label) in ranges {

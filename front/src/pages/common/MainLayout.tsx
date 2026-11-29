@@ -8,6 +8,7 @@ import { rememberLastPage, startPath, stepZoom } from "@/app/preferences";
 import { getTabList, openNewTab, reopenTab, selectTab, setBaseTitle, stepTab, tabKeyOf, tabsAvailable } from "@/app/tabs";
 import { startTaskNotice } from "@/app/taskNotice";
 import { hasPendingAriLink, useAriLinkPlace } from "@/app/useAriLink";
+import { startWatchNotice } from "@/app/watches";
 import { openCurrentInNewWindow } from "@/app/windows";
 import { WHEEL_INTERVAL_MS, wheelZoomDirection, zoomDirection } from "@/app/zoomKeys";
 import FindBar from "@/pages/common/FindBar";
@@ -175,6 +176,9 @@ function MainLayout({
 
   // タスクの期限の通知（デスクトップアプリ。FN0602-BR13）
   useEffect(() => startTaskNotice(), []);
+  // 見張っているものの変更の通知（デスクトップアプリ・共有サーバー。FN0603）
+  const shared = user?.mode === "shared";
+  useEffect(() => startWatchNotice(shared), [shared]);
   // リンクに入れる今の場所と、場所を切り替えて開くリンク（FN0004-BR07）
   useAriLinkPlace();
 

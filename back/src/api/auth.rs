@@ -167,8 +167,17 @@ pub async fn login(
     Json(request): Json<LoginRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let conn = connection::connect();
+    // 変更の記録（FN0905）。ログインの成功・失敗と接続元
+    let from = format!("接続元 {}", addr.ip());
+    let login_id: String = request.user_id.trim().chars().take(64).collect();
+    let record = |ok: bool, name: &str| {
+        crate::service::audit::record_login(&conn, &state.config.mode, &login_id, name, ok, &from)
+    };
 
-    auth::login(&conn, &state, &request.user_id, &request.password).map_err(|e| match e {
+    auth::login(&conn, &state, &request.user_id, &request.password).map_err(|e| {
+        record(false, "");
+        e
+    }).map_err(|e| match e {
         auth::LoginError::Invalid => ApiError::new(
             StatusCode::UNAUTHORIZED,
             "ユーザーIDまたはパスワードが違います",
@@ -183,6 +192,7 @@ pub async fn login(
     })?;
     let mut user = user_repo::find_by_user_id(&conn, &request.user_id)
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    record(true, &user.display_name);
     // 管理者の PC（FN0102-BR12）。サーバーの PC の中で、まだ 1 台も登録していなければこの PC を登録する
     if !state.config.mode.is_local() {
         admin_device::register_if_first_on_server(

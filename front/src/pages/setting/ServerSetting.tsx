@@ -22,6 +22,7 @@ const DEFAULTS: ServerSettings = {
   imageCompress: true,
   imageQuality: 85,
   imageMaxSide: 1920,
+  auditKeepDays: 365,
 };
 
 // オン・オフで決める設定
@@ -110,6 +111,15 @@ const STORAGE_ITEMS: Item[] = [
     unit: "日",
     min: 1,
     max: 365,
+    sharedOnly: true,
+  },
+  {
+    key: "auditKeepDays",
+    label: "変更の記録を残す日数",
+    description: "だれが・いつ・何を変えたかの記録（設定の「変更の記録」）を残す日数です。過ぎたものは自動で消えます",
+    unit: "日",
+    min: 30,
+    max: 3650,
     sharedOnly: true,
   },
 ];
@@ -330,6 +340,7 @@ function toForm(settings: ServerSettings): NumberForm {
     fileVersionKeep: String(settings.fileVersionKeep ?? 10),
     imageQuality: String(settings.imageQuality ?? DEFAULTS.imageQuality),
     imageMaxSide: String(settings.imageMaxSide ?? DEFAULTS.imageMaxSide),
+    auditKeepDays: String(settings.auditKeepDays ?? DEFAULTS.auditKeepDays),
   };
 }
 

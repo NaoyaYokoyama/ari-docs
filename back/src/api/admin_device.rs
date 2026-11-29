@@ -159,6 +159,18 @@ pub async fn register_device(
         &request.code,
         if client.is_empty() { "PC" } else { client },
     )?;
+    let detail = format!("接続元 {}", addr.ip());
+    crate::service::audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        crate::service::audit::DEVICE_REGISTER,
+        crate::service::audit::Change {
+            target_name: if client.is_empty() { "PC" } else { client },
+            detail: &detail,
+            ..Default::default()
+        },
+    );
     Ok(Json(ApiResponse {
         message: Some("この PC を管理者の PC にしました".to_string()),
         data: None,
@@ -170,10 +182,20 @@ pub async fn delete_device(
     headers: HeaderMap,
     Json(request): Json<DeviceIdRequest>,
 ) -> Result<Json<ApiResponse<()>>, ApiError> {
-    let (conn, _) = require_admin(&state, &headers)?;
+    let (conn, admin) = require_admin(&state, &headers)?;
     if device_repo::delete(&conn, &request.device_id).map_err(db_error)? == 0 {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "PC が見つかりません"));
     }
+    crate::service::audit::record(
+        &conn,
+        &state.config.mode,
+        &admin,
+        crate::service::audit::DEVICE_DELETE,
+        crate::service::audit::Change {
+            target: &request.device_id.to_string(),
+            ..Default::default()
+        },
+    );
     Ok(Json(ApiResponse {
         message: Some("管理者の PC から外しました".to_string()),
         data: None,

@@ -12,7 +12,7 @@ use crate::{
     database::connection,
     model::user::User,
     repository::trash as trash_repo,
-    service::{auth, backup, trash},
+    service::{audit, auth, backup, trash},
 };
 
 #[derive(Serialize)]
@@ -116,11 +116,35 @@ pub async fn restore(
     headers: HeaderMap,
     Json(request): Json<RestoreRequest>,
 ) -> Result<Json<ApiResponse<Vec<String>>>, ApiError> {
-    let (conn, _) = login(&state, &headers)?;
+    let (conn, user) = login(&state, &headers)?;
     let destination = request.destination.as_deref();
     let mut paths = Vec::new();
     for trash_id in &request.trash_ids {
-        paths.push(trash::restore(&conn, &state.config, trash_id, destination).map_err(io_error)?);
+        let original = trash_repo::find_by_id(&conn, trash_id)
+            .ok()
+            .flatten()
+            .map(|item| item.original_path)
+            .unwrap_or_default();
+        let restored =
+            trash::restore(&conn, &state.config, trash_id, destination).map_err(io_error)?;
+        let detail = if restored == original {
+            String::new()
+        } else {
+            format!("元は folder/{original}")
+        };
+        audit::record(
+            &conn,
+            &state.config.mode,
+            &user,
+            audit::TRASH_RESTORE,
+            audit::Change {
+                target: &restored,
+                target_name: restored.rsplit('/').next().unwrap_or_default(),
+                detail: &detail,
+                ..Default::default()
+            },
+        );
+        paths.push(restored);
     }
     Ok(Json(ApiResponse {
         message: Some(if destination.is_some() {
@@ -137,9 +161,23 @@ pub async fn delete(
     headers: HeaderMap,
     Json(request): Json<TrashIdsRequest>,
 ) -> Result<Json<ApiResponse<()>>, ApiError> {
-    let (conn, _) = login(&state, &headers)?;
+    let (conn, user) = login(&state, &headers)?;
     for trash_id in &request.trash_ids {
+        let item = trash_repo::find_by_id(&conn, trash_id).ok().flatten();
         trash::delete_permanently(&conn, &state.config, trash_id).map_err(io_error)?;
+        if let Some(item) = item {
+            audit::record(
+                &conn,
+                &state.config.mode,
+                &user,
+                audit::TRASH_DELETE,
+                audit::Change {
+                    target: &item.original_path,
+                    target_name: &item.name,
+                    ..Default::default()
+                },
+            );
+        }
     }
     Ok(Json(ApiResponse {
         message: Some(format!(
@@ -154,8 +192,19 @@ pub async fn empty(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<ApiResponse<()>>, ApiError> {
-    let (conn, _) = login(&state, &headers)?;
+    let (conn, user) = login(&state, &headers)?;
     let count = trash::empty(&conn, &state.config).map_err(io_error)?;
+    let detail = format!("{count} 件");
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::TRASH_EMPTY,
+        audit::Change {
+            detail: &detail,
+            ..Default::default()
+        },
+    );
     Ok(Json(ApiResponse {
         message: Some(format!("ゴミ箱を空にしました（{count} 件）")),
         data: None,

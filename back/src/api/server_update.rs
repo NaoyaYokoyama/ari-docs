@@ -44,7 +44,10 @@ pub struct AppliedResponse {
     pub version: String,
 }
 
-fn require_admin(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
+fn require_admin(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<crate::model::user::User, ApiError> {
     let conn = connection::connect();
     let user = auth::get_login_user(&conn, state, headers).ok_or(StatusCode::UNAUTHORIZED)?;
     if state.config.mode.is_local() || !auth::is_admin(&user) {
@@ -53,7 +56,22 @@ fn require_admin(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> 
             "サーバーの更新は、登録した PC の管理者だけができます",
         ));
     }
-    Ok(())
+    Ok(user)
+}
+
+// 変更の記録（FN0905）。入れ替えた版
+fn record(state: &AppState, user: &crate::model::user::User, version: &semver::Version, how: &str) {
+    let detail = format!("{version} に入れ替え（{how}）");
+    crate::service::audit::record(
+        &connection::connect(),
+        &state.config.mode,
+        user,
+        crate::service::audit::SERVER_UPDATE,
+        crate::service::audit::Change {
+            detail: &detail,
+            ..Default::default()
+        },
+    );
 }
 
 fn update_error(message: String) -> ApiError {
@@ -104,12 +122,13 @@ pub async fn apply(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<ApiResponse<AppliedResponse>>, ApiError> {
-    require_admin(&state, &headers)?;
+    let user = require_admin(&state, &headers)?;
     let config = state.config.clone();
     let version = tokio::task::spawn_blocking(move || server_update::apply_from_github(&config))
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .map_err(update_error)?;
+    record(&state, &user, &version, "GitHub から");
     Ok(applied(version))
 }
 
@@ -119,7 +138,7 @@ pub async fn upload(
     headers: HeaderMap,
     mut multipart: Multipart,
 ) -> Result<Json<ApiResponse<AppliedResponse>>, ApiError> {
-    require_admin(&state, &headers)?;
+    let user = require_admin(&state, &headers)?;
     if let Some(reason) = server_update::unsupported_reason() {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, reason));
     }
@@ -181,5 +200,8 @@ pub async fn upload(
         )),
     };
     let _ = tokio::fs::remove_dir_all(&dir).await;
+    if let Ok(version) = &outcome {
+        record(&state, &user, version, "ファイルから");
+    }
     outcome.map(applied)
 }

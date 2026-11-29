@@ -9,6 +9,7 @@ import { useDesktop } from "@/app/DesktopContext";
 import { usePreferences } from "@/app/preferences";
 import { openElsewhere, openNewTab, openTargetOf, usePageTitle } from "@/app/tabs";
 import { useCopyAriLink, useOpenAriLink } from "@/app/useAriLink";
+import { isWatching, toggleWatch, useWatches } from "@/app/watches";
 import { notifyNodesChanged, onNodesChanged, openNewWindow, setWindowFolder } from "@/app/windows";
 import Button from "@/components/common/Button";
 import ContextMenu from "@/components/common/ContextMenu";
@@ -132,6 +133,9 @@ function Node() {
       }),
     [reload],
   );
+
+  // 見張り（FN0603。共有サーバーだけ）
+  const watches = useWatches(shared);
 
   // タブ・ウィンドウの題は開いているフォルダの名前（FN0301-BR42。一番上は「Folder」）
   usePageTitle(trashOpen ? "ゴミ箱" : currentPath.split("/").pop());
@@ -357,6 +361,22 @@ function Node() {
         console.error(e);
         showMessage("error", "新しいウィンドウを開けませんでした");
       }),
+    watch: shared
+      ? {
+          watching: (target: string) => isWatching(watches, "folder", target),
+          toggle: (target: string, on: boolean) =>
+            void toggleWatch("folder", target, on)
+              .then(() =>
+                showMessage(
+                  "info",
+                  on
+                    ? `「${target.split("/").pop() || "folder"}」を見張ります。ほかの人が中を変えたらホームと通知で知らせます`
+                    : "見張りをやめました",
+                ),
+              )
+              .catch((error: unknown) => showMessage("error", errorMessage(error, "見張りを変えられませんでした"))),
+        }
+      : undefined,
     openInNewTab: (target: string, active: boolean) =>
       void openNewTab("/folder", { nodePath: target }, active, desktop?.place.id).catch((e: unknown) => {
         console.error(e);

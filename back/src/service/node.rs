@@ -337,6 +337,10 @@ fn update_node_paths(conn: &Connection, folder_root: &str, from: &Path, to: &Pat
     if let Err(e) = node_repo::move_paths(conn, &old, &new) {
         crate::elog!("update node paths error: {:?}", e);
     }
+    // 見張っているフォルダ（FN0603）も移す
+    if let Err(e) = crate::repository::watch::move_paths(conn, &old, &new) {
+        crate::elog!("update watch paths error: {:?}", e);
+    }
 }
 
 // ダウンロードするファイル。フォルダは対象外

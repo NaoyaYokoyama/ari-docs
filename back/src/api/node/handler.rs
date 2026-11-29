@@ -2,7 +2,7 @@ use super::{request::*, response::*};
 use crate::{
     api::error::ApiError,
     database::connection,
-    service::{archive, auth, node, node_lock, node_version, trash},
+    service::{archive, audit, auth, node, node_lock, node_version, trash},
 };
 use axum::{
     Json,
@@ -97,13 +97,35 @@ pub async fn create_node(
         &request.name,
     )
     .map_err(to_api_error)?;
+    let path = join_path(&request.parent_path, &request.name);
     node::record_updates(
         &conn,
         &state.config.folder_root,
         &user.user_id,
-        &[join_path(&request.parent_path, &request.name)],
+        &[path.clone()],
+    );
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::FILE_CREATE,
+        audit::Change {
+            target: &path,
+            target_name: &request.name,
+            detail: kind_label(&request.node_type),
+            ..Default::default()
+        },
     );
     Ok(StatusCode::CREATED)
+}
+
+// 変更の記録に出す種類（FN0905）
+fn kind_label(node_type: &str) -> &'static str {
+    if node_type == "folder" {
+        "フォルダ"
+    } else {
+        "ファイル"
+    }
 }
 
 // ノードの削除
@@ -132,11 +154,24 @@ pub async fn delete_node(
     )
     .map_err(to_api_error)?;
     // 消したものの入っていたフォルダに、消した人を記録する（FN0301-BR34）
+    let path = join_path(&request.parent_path, &request.name);
     node::record_updates(
         &conn,
         &state.config.folder_root,
         &user.user_id,
-        &[join_path(&request.parent_path, &request.name)],
+        &[path.clone()],
+    );
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::FILE_DELETE,
+        audit::Change {
+            target: &path,
+            target_name: &request.name,
+            detail: kind_label(&request.node_type),
+            ..Default::default()
+        },
     );
     Ok(StatusCode::NO_CONTENT)
 }
@@ -275,9 +310,11 @@ pub async fn upload_node(
     // ほかの人がロックしているファイルは上書きしない（FN0301-BR38）
     node_lock::ensure_unlocked(&conn, &user.user_id, &relatives).map_err(to_api_error)?;
 
+    let mut overwritten = 0;
     for ((temp, file_path), relative) in targets.into_iter().zip(&relatives) {
         // 上書きする前の中身を以前の版として残す（FN0301-BR39）
         if file_path.is_file() {
+            overwritten += 1;
             node_version::keep_before_overwrite(
                 &conn,
                 &state.config,
@@ -299,8 +336,42 @@ pub async fn upload_node(
         }
     }
 
+    // 変更の記録は 1 回のアップロードで 1 つ（フォルダごと入れると数が多いため。名前は先頭の 5 つまで）
+    let names: Vec<&str> = paths
+        .iter()
+        .take(5)
+        .map(|path| path.trim_matches('/'))
+        .collect();
+    let detail = format!(
+        "{} 件{}: {}{}",
+        paths.len(),
+        if overwritten > 0 {
+            format!("（うち上書き {overwritten} 件）")
+        } else {
+            String::new()
+        },
+        names.join("、"),
+        if paths.len() > names.len() {
+            " ほか"
+        } else {
+            ""
+        },
+    );
+    let parent = parent_path.trim_matches('/').to_string();
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::FILE_UPLOAD,
+        audit::Change {
+            target: &parent,
+            target_name: parent.rsplit('/').next().unwrap_or_default(),
+            detail: &detail,
+            ..Default::default()
+        },
+    );
     // 入れたフォルダ（中のフォルダへ入れたときも）にも記録する
-    relatives.push(parent_path.trim_matches('/').to_string());
+    relatives.push(parent);
     node::record_updates(&conn, &state.config.folder_root, &user.user_id, &relatives);
     Ok(StatusCode::OK)
 }
@@ -346,11 +417,26 @@ pub async fn rename_node(
         request.new_name.trim(),
     )
     .map_err(to_api_error)?;
+    let path = join_path(&request.parent_path, request.new_name.trim());
     node::record_updates(
         &conn,
         &state.config.folder_root,
         &user.user_id,
-        &[join_path(&request.parent_path, request.new_name.trim())],
+        &[path.clone()],
+    );
+    let source = join_path(&request.parent_path, &request.name);
+    let detail = format!("「{}」から", request.name);
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::FILE_RENAME,
+        audit::Change {
+            target: &path,
+            target_name: request.new_name.trim(),
+            source: &source,
+            detail: &detail,
+        },
     );
     Ok(StatusCode::NO_CONTENT)
 }
@@ -397,7 +483,22 @@ pub async fn move_nodes(
             .rsplit('/')
             .next()
             .unwrap_or_default();
-        changed.push(join_path(&request.dest_path, name));
+        let moved = join_path(&request.dest_path, name);
+        let source = path.trim_matches('/');
+        let detail = format!("folder/{source} から");
+        audit::record(
+            &conn,
+            &state.config.mode,
+            &user,
+            audit::FILE_MOVE,
+            audit::Change {
+                target: &moved,
+                target_name: name,
+                source,
+                detail: &detail,
+            },
+        );
+        changed.push(moved);
     }
     node::record_updates(&conn, &state.config.folder_root, &user.user_id, &changed);
     Ok(StatusCode::NO_CONTENT)
@@ -421,6 +522,22 @@ pub async fn copy_nodes(
         .iter()
         .map(|name| join_path(&request.dest_path, name))
         .collect();
+    for ((path, name), source) in copied.iter().zip(&names).zip(&request.paths) {
+        let source = source.trim_matches('/');
+        let detail = format!("folder/{source} から");
+        audit::record(
+            &conn,
+            &state.config.mode,
+            &user,
+            audit::FILE_COPY,
+            audit::Change {
+                target: path,
+                target_name: name,
+                detail: &detail,
+                ..Default::default()
+            },
+        );
+    }
     node::record_updates(&conn, &state.config.folder_root, &user.user_id, &copied);
     Ok(Json(CopyNodesResponse { names }))
 }
@@ -672,6 +789,20 @@ pub async fn lock_node(
         expires_at,
     )
     .map_err(to_lock_error)?;
+    let path = request.path.trim_matches('/');
+    let detail = format!("期限 {}", request.expires_at);
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::FILE_LOCK,
+        audit::Change {
+            target: path,
+            target_name: path.rsplit('/').next().unwrap_or_default(),
+            detail: &detail,
+            ..Default::default()
+        },
+    );
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -686,6 +817,18 @@ pub async fn unlock_node(
     require_shared(&state)?;
     node_lock::unlock(&conn, &user.user_id, auth::is_admin(&user), &request.path)
         .map_err(to_lock_error)?;
+    let path = request.path.trim_matches('/');
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::FILE_UNLOCK,
+        audit::Change {
+            target: path,
+            target_name: path.rsplit('/').next().unwrap_or_default(),
+            ..Default::default()
+        },
+    );
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -783,11 +926,23 @@ pub async fn restore_version(
         &request.version_id,
     )
     .map_err(to_api_error)?;
+    let path = request.path.trim_matches('/').to_string();
     node::record_updates(
         &conn,
         &state.config.folder_root,
         &user.user_id,
-        &[request.path.trim_matches('/').to_string()],
+        &[path.clone()],
+    );
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::FILE_RESTORE_VERSION,
+        audit::Change {
+            target: &path,
+            target_name: path.rsplit('/').next().unwrap_or_default(),
+            ..Default::default()
+        },
     );
     Ok(StatusCode::NO_CONTENT)
 }

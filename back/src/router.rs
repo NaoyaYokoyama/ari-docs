@@ -236,6 +236,13 @@ pub fn create_router() -> Router<AppState> {
         )
         // Note・Wiki の 1 つの版（FN0402）
         .route("/api/history/{history_id}", get(history::get_version))
+        // 変更の記録（FN0905。共有モードの管理者だけ）
+        .route("/api/audit-log", post(crate::api::audit::get_audit_log))
+        // 見張り（FN0603。共有モードだけ）
+        .route("/api/watches", post(crate::api::watch::get_watches))
+        .route("/api/watches/set", post(crate::api::watch::set_watch))
+        .route("/api/watches/changes", post(crate::api::watch::get_changes))
+        .route("/api/watches/seen", post(crate::api::watch::set_seen))
         // このページへのリンク（FN0404-BR10）
         .route("/api/backlinks", post(crate::api::backlink::get_backlinks))
         // Setting

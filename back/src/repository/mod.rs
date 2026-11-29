@@ -1,4 +1,5 @@
 pub mod admin_device;
+pub mod audit_log;
 pub mod backup;
 pub mod content_folder;
 pub mod content_image;
@@ -15,4 +16,5 @@ pub mod system_setting;
 pub mod trash;
 pub mod user;
 pub mod user_permission;
+pub mod watch;
 pub mod wiki;

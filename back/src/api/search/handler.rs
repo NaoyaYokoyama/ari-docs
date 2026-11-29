@@ -6,7 +6,7 @@ use crate::{
     model::user::User,
     search::{extract, index, ocr},
     service::{
-        auth,
+        audit, auth,
         search::{self, DictionaryError},
         search_exclusion::{self, ExclusionError},
     },
@@ -71,6 +71,26 @@ pub async fn get_dictionary(
     Ok(Json(response))
 }
 
+// 変更の記録（FN0905）
+fn record_setting(
+    conn: &rusqlite::Connection,
+    state: &AppState,
+    user: &crate::model::user::User,
+    action: &str,
+    detail: &str,
+) {
+    audit::record(
+        conn,
+        &state.config.mode,
+        user,
+        action,
+        audit::Change {
+            detail,
+            ..Default::default()
+        },
+    );
+}
+
 pub async fn create_dictionary_word(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -79,6 +99,13 @@ pub async fn create_dictionary_word(
     let (conn, user) = login(&state, &headers)?;
     require_edit(&conn, &state, &user)?;
     let word = search::create_dictionary_word(&conn, &request.word, &user.user_id)?;
+    record_setting(
+        &conn,
+        &state,
+        &user,
+        audit::SETTINGS_DICTIONARY,
+        &format!("「{word}」を登録"),
+    );
     Ok(Json(ApiResponse {
         message: Some(format!(
             "「{word}」を登録しました。ファイルは順に取り込み直します"
@@ -95,6 +122,13 @@ pub async fn delete_dictionary_word(
     let (conn, user) = login(&state, &headers)?;
     require_edit(&conn, &state, &user)?;
     search::delete_dictionary_word(&conn, &request.word)?;
+    record_setting(
+        &conn,
+        &state,
+        &user,
+        audit::SETTINGS_DICTIONARY,
+        &format!("「{}」を削除", request.word),
+    );
     Ok(Json(ApiResponse {
         message: Some(format!(
             "「{}」を削除しました。ファイルは順に取り込み直します",
@@ -184,6 +218,16 @@ pub async fn create_exclusion(
         &request.value,
         can_edit_exclusion(&conn, &state, &user),
     )?;
+    // 全員の対象外だけを記録する（自分だけの対象外は本人のもの）
+    if for_all {
+        record_setting(
+            &conn,
+            &state,
+            &user,
+            audit::SETTINGS_EXCLUSION,
+            &format!("「{value}」を全員の対象外に"),
+        );
+    }
     let whom = if state.config.mode.is_local() {
         ""
     } else if for_all {
@@ -203,12 +247,26 @@ pub async fn delete_exclusion(
     Json(request): Json<ExclusionDeleteRequest>,
 ) -> Result<Json<ApiResponse<()>>, ApiError> {
     let (conn, user) = login(&state, &headers)?;
+    // 全員の対象外を戻したときだけ記録する
+    let shared = crate::repository::search_exclusion::find_owner(&conn, &request.exclusion_id)
+        .ok()
+        .flatten()
+        .is_some_and(|owner| owner.is_empty());
     search_exclusion::delete(
         &conn,
         &user.user_id,
         &request.exclusion_id,
         can_edit_exclusion(&conn, &state, &user),
     )?;
+    if shared {
+        record_setting(
+            &conn,
+            &state,
+            &user,
+            audit::SETTINGS_EXCLUSION,
+            "全員の対象外を 1 つ戻した",
+        );
+    }
     Ok(Json(ApiResponse {
         message: Some("検索の対象に戻しました。中身は順に取り込みます".to_string()),
         data: None,

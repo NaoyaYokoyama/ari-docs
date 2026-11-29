@@ -5,6 +5,7 @@ import {
   FolderCog,
   FolderX,
   Heart,
+  History,
   Info,
   Keyboard,
   KeyRound,
@@ -122,6 +123,14 @@ export const settingSections = [
     icon: Users,
     group: "管理",
     keywords: "ユーザー 登録 追加 削除 パスワード 再設定 管理者 権限",
+    adminOnly: true,
+  },
+  {
+    id: "auditLog",
+    label: "変更の記録",
+    icon: History,
+    group: "管理",
+    keywords: "変更の記録 監査ログ 操作の記録 履歴 だれが いつ 削除 移動 ログイン 失敗 セキュリティ",
     adminOnly: true,
   },
   {

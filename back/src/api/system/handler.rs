@@ -53,9 +53,23 @@ pub async fn update_settings(
     headers: HeaderMap,
     Json(request): Json<ServerSettings>,
 ) -> Result<Json<ApiResponse<ServerSettings>>, ApiError> {
-    let (conn, _) = require_manage(&state, &headers)?;
+    let (conn, user) = require_manage(&state, &headers)?;
+    let before = server_settings::get(&conn);
     server_settings::save(&conn, &request)
         .map_err(|message| ApiError::new(StatusCode::BAD_REQUEST, message))?;
+    let detail = crate::service::audit::changed_fields(&before, &request);
+    if !detail.is_empty() {
+        crate::service::audit::record(
+            &conn,
+            &state.config.mode,
+            &user,
+            crate::service::audit::SETTINGS_SERVER,
+            crate::service::audit::Change {
+                detail: &detail,
+                ..Default::default()
+            },
+        );
+    }
     Ok(Json(ApiResponse {
         message: Some("サーバーの設定を保存しました".to_string()),
         data: Some(request),

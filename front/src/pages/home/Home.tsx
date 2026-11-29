@@ -8,6 +8,7 @@ import Kbd from "@/components/common/Kbd";
 import { parseAriLink } from "@/lib/ariLink";
 import FavoriteSidebar from "@/pages/home/FavoriteSidebar";
 import HomeTasks from "@/pages/home/HomeTasks";
+import HomeWatches from "@/pages/home/HomeWatches";
 import RecentUpdates from "@/pages/home/RecentUpdates";
 import SearchBar from "@/pages/home/SearchBar";
 import SearchPeriodFilter, { NO_PERIOD, periodLabel, periodRange, type SearchPeriod } from "@/pages/home/SearchPeriodFilter";
@@ -133,6 +134,7 @@ function Home() {
               ))}
             </ul>
             <HomeTasks />
+            <HomeWatches />
             <RecentUpdates />
             </>
           )}

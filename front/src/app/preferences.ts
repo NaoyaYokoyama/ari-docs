@@ -51,6 +51,8 @@ export type Preferences = {
   taskNotify: boolean;
   // タスクの画面に WBS の表示を出す（FN0602-BR14）
   taskWbs: boolean;
+  // 見張っている Wiki・フォルダのほかの人の変更を OS の通知で知らせる（デスクトップアプリ・共有サーバーだけ。FN0603）
+  watchNotify: boolean;
   // 画面の拡大・縮小（%。デスクトップアプリだけ。Ctrl++・Ctrl+-・Ctrl+0。FN0701-BR17）
   zoom: number;
 };
@@ -68,6 +70,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   updateCheck: "ask",
   taskNotify: true,
   taskWbs: true,
+  watchNotify: true,
   zoom: 100,
 };
 
@@ -151,6 +154,7 @@ function sanitize(value: unknown): Preferences {
     updateCheck: pick("updateCheck", ["ask", "on", "off"]),
     searchNameOnly: pick("searchNameOnly", [true, false]),
     taskNotify: pick("taskNotify", [true, false]),
+    watchNotify: pick("watchNotify", [true, false]),
     taskWbs: pick("taskWbs", [true, false]),
     zoom: pick("zoom", ZOOM_LEVELS),
     // 知らない種類・重なりは除く。すべて選んでいれば「すべて」（空）と同じ

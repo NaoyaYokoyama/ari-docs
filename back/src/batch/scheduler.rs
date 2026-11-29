@@ -100,6 +100,8 @@ pub async fn start(config: AppConfig) {
                         content_image::purge_unused(&conn);
                         // 行き場の無くなったファイルの以前の版（FN0301-BR39）
                         crate::service::node_version::cleanup(&conn, &version_config);
+                        // 残す日数を過ぎた変更の記録（FN0905）
+                        crate::service::audit::cleanup(&conn);
                     })
                     .await;
                 })

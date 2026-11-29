@@ -4,6 +4,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
   FileArchive,
   FilePlus,
   FolderOpen,
@@ -63,6 +64,8 @@ type MenuContext = {
   openInNewWindow: (path: string) => void;
   // 新しいタブで開く（FN0301-BR42）。active なら開いたタブを選ぶ
   openInNewTab: (path: string, active: boolean) => void;
+  // 見張り（FN0603）。共有サーバーのときだけ
+  watch?: { watching: (path: string) => boolean; toggle: (path: string, on: boolean) => void };
   // ファイルのロック（FN0301-BR38。共有モードだけ）。管理者はほかの人のロックも外せる
   isAdmin: boolean;
   lock: (node: Node) => void;
@@ -160,6 +163,21 @@ function pasteItem(context: MenuContext, dest: string): ContextMenuItem {
   };
 }
 
+// フォルダを見張る・やめる（FN0603。共有サーバーだけ）
+function watchItem(context: MenuContext, path: string, what: string): ContextMenuItem[] {
+  if (!context.watch) {
+    return [];
+  }
+  const watching = context.watch.watching(path);
+  return [
+    {
+      label: watching ? `${what}の見張りをやめる` : `${what}を見張る`,
+      icon: watching ? EyeOff : Eye,
+      onSelect: () => context.watch?.toggle(path, !watching),
+    },
+  ];
+}
+
 // 空いているところの右クリックのメニュー（FN0301-BR24）。対象は表示中のフォルダ
 export function backgroundMenu(context: MenuContext): ContextMenuItem[] {
   return [
@@ -171,6 +189,7 @@ export function backgroundMenu(context: MenuContext): ContextMenuItem[] {
     pasteItem(context, context.currentPath),
     { label: "このフォルダのリンクをコピー", icon: Link2, shortcut: shortcutLabel(SHORTCUT.FOLDER_COPY_LINK), onSelect: context.copyFolderLink },
     { label: "新しいタブで開く", icon: SquarePlus, onSelect: () => context.openInNewTab(context.currentPath, true) },
+    ...watchItem(context, context.currentPath, "このフォルダ"),
     { label: "新しいウィンドウで開く", icon: PanelsTopLeft, shortcut: shortcutLabel(SHORTCUT.NEW_WINDOW), onSelect: () => context.openInNewWindow(context.currentPath) },
     ...(context.currentPath ? excludeItems(context, context.currentPath, "このフォルダを検索の対象から外す") : []),
     "separator",
@@ -196,6 +215,7 @@ export function nodeMenu(context: MenuContext): ContextMenuItem[] {
       items.push(
         { label: "新しいタブで開く", icon: SquarePlus, onSelect: () => context.openInNewTab(node.path, true) },
         { label: "新しいウィンドウで開く", icon: PanelsTopLeft, onSelect: () => context.openInNewWindow(node.path) },
+        ...watchItem(context, node.path, "このフォルダ"),
       );
     }
     if (!folder) {

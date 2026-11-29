@@ -18,6 +18,8 @@ export interface ServerSettings {
   imageCompress: boolean;
   imageQuality: number;
   imageMaxSide: number;
+  // 変更の記録を残す日数（30〜3650、既定 365。FN0905）
+  auditKeepDays: number;
 }
 
 // アプリの情報（FN0903）

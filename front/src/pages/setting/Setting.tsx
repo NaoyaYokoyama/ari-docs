@@ -16,6 +16,7 @@ import Spinner from "@/components/common/Spinner";
 import { errorMessage } from "@/lib/format";
 import { AboutSetting, TransferSetting } from "@/pages/setting/AboutSetting";
 import AdminDeviceSetting from "@/pages/setting/AdminDeviceSetting";
+import AuditLogSetting from "@/pages/setting/AuditLogSetting";
 import BackupSetting from "@/pages/setting/BackupSetting";
 import { CreditSetting } from "@/pages/setting/CreditSetting";
 import HostSetting from "@/pages/setting/HostSetting";
@@ -73,6 +74,7 @@ export default function Setting() {
           {section === "formats" && <SupportedFiles />}
           {section === "users" && <UserManagement />}
           {section === "locks" && <LockSetting />}
+          {section === "auditLog" && <AuditLogSetting />}
           {section === "adminDevices" && <AdminDeviceSetting />}
           {section === "server" && <ServerSetting />}
           {section === "backup" && <BackupSetting />}

@@ -1,6 +1,7 @@
 pub mod admin_device;
 pub mod app_update;
 pub mod archive;
+pub mod audit;
 pub mod auth;
 pub mod backup;
 pub mod compare;
@@ -28,4 +29,5 @@ pub mod setup_code;
 pub mod task;
 pub mod trash;
 pub mod user;
+pub mod watch;
 pub mod wiki;

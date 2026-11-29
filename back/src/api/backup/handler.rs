@@ -15,7 +15,7 @@ use crate::{
     model::user::User,
     repository::backup as backup_repo,
     service::{
-        auth,
+        audit, auth,
         backup::{self, BackupSettings},
     },
 };
@@ -107,8 +107,22 @@ pub async fn update_settings(
     headers: HeaderMap,
     Json(request): Json<BackupSettings>,
 ) -> Result<Json<ApiResponse<()>>, ApiError> {
-    let (conn, _) = require_backup(&state, &headers)?;
+    let (conn, user) = require_backup(&state, &headers)?;
+    let before = backup::settings(&conn).map_err(db_error)?;
     backup::save_settings(&conn, &request).map_err(bad_request)?;
+    let detail = audit::changed_fields(&before, &request);
+    if !detail.is_empty() {
+        audit::record(
+            &conn,
+            &state.config.mode,
+            &user,
+            audit::SETTINGS_BACKUP,
+            audit::Change {
+                detail: &detail,
+                ..Default::default()
+            },
+        );
+    }
     Ok(Json(ApiResponse {
         message: Some("バックアップの設定を保存しました".to_string()),
         data: None,
@@ -153,13 +167,24 @@ pub async fn create_backup(
 ) -> Result<Json<ApiResponse<()>>, ApiError> {
     let (_, user) = require_backup(&state, &headers)?;
     let config = state.config.clone();
+    let user_id = user.user_id.clone();
     let backup = tokio::task::spawn_blocking(move || {
         let conn = connection::connect();
-        backup::create_backup(&conn, &config, "manual", "", &user.user_id)
+        backup::create_backup(&conn, &config, "manual", "", &user_id)
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
     .map_err(bad_request)?;
+    audit::record(
+        &connection::connect(),
+        &state.config.mode,
+        &user,
+        audit::BACKUP_CREATE,
+        audit::Change {
+            target_name: &backup.file_name,
+            ..Default::default()
+        },
+    );
     Ok(Json(ApiResponse {
         message: Some(format!("バックアップを作りました（{}）", backup.file_name)),
         data: None,
@@ -171,12 +196,33 @@ pub async fn delete_backup(
     headers: HeaderMap,
     Json(request): Json<BackupIdRequest>,
 ) -> Result<Json<ApiResponse<()>>, ApiError> {
-    let (conn, _) = require_manage(&state, &headers)?;
+    let (conn, user) = require_manage(&state, &headers)?;
+    let name = backup_name(&conn, &request.backup_id);
     backup::delete_backup(&conn, &request.backup_id).map_err(bad_request)?;
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::BACKUP_DELETE,
+        audit::Change {
+            target: &request.backup_id,
+            target_name: &name,
+            ..Default::default()
+        },
+    );
     Ok(Json(ApiResponse {
         message: Some("バックアップを削除しました".to_string()),
         data: None,
     }))
+}
+
+// バックアップのファイルの名前（変更の記録に出す）
+fn backup_name(conn: &rusqlite::Connection, backup_id: &str) -> String {
+    backup_repo::find_all(conn)
+        .ok()
+        .and_then(|items| items.into_iter().find(|item| item.backup_id == backup_id))
+        .map(|item| item.file_name)
+        .unwrap_or_default()
 }
 
 // 復元（FN0901-BR05）
@@ -185,15 +231,31 @@ pub async fn restore_backup(
     headers: HeaderMap,
     Json(request): Json<BackupIdRequest>,
 ) -> Result<Json<ApiResponse<()>>, ApiError> {
-    let (_, user) = require_manage(&state, &headers)?;
+    let (conn, user) = require_manage(&state, &headers)?;
+    let name = backup_name(&conn, &request.backup_id);
+    drop(conn);
     let config = state.config.clone();
+    let user_id = user.user_id.clone();
+    let backup_id = request.backup_id.clone();
     tokio::task::spawn_blocking(move || {
         let mut conn = connection::connect();
-        backup::restore_backup(&mut conn, &config, &request.backup_id, &user.user_id)
+        backup::restore_backup(&mut conn, &config, &backup_id, &user_id)
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
     .map_err(bad_request)?;
+    // 変更の記録は復元しても今のものを残す（KEEP_TABLES）ので、復元したことを後に足す
+    audit::record(
+        &connection::connect(),
+        &state.config.mode,
+        &user,
+        audit::BACKUP_RESTORE,
+        audit::Change {
+            target: &request.backup_id,
+            target_name: &name,
+            ..Default::default()
+        },
+    );
     Ok(Json(ApiResponse {
         message: Some("バックアップから復元しました".to_string()),
         data: None,
