@@ -300,3 +300,31 @@ jobs:
           gh release create "$TAG" dist/* --repo "$RELEASE_REPO" --title "$TAG" --notes-file release-body.md --draft
           gh release upload "$TAG" latest.json --repo "$RELEASE_REPO"
           gh release edit "$TAG" --repo "$RELEASE_REPO" --draft=false
+
+      # 配布用のリポジトリのトップ（README・LICENSE と同じところ。「Code」の ZIP のダウンロードにも入る）に、
+      # この版の説明書を置く（落とす前に読めるように）。名前は日本語のまま（版は付けず、版を出すたびに置き換える）
+      - name: 配布用のリポジトリのトップに説明書を置く
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          for pair in "利用の手引き:user-guide" "導入と運用の手引き:admin-guide"; do
+            src="dist/ari-docs_${pair##*:}_${version}.pdf"
+            if [ ! -f "$src" ]; then
+              echo "::warning::$src がありません（トップの説明書を置き換えません）"
+              continue
+            fi
+            path="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "${pair%%:*}.pdf")"
+            sha="$(gh api "repos/$RELEASE_REPO/contents/$path" -q .sha 2>/dev/null || true)"
+            python3 - "$src" "$TAG" "$sha" > body.json <<'PY'
+          import base64, json, sys
+          src, tag, sha = sys.argv[1:4]
+          body = {"message": f"説明書を {tag} のものにする", "content": base64.b64encode(open(src, "rb").read()).decode()}
+          if sha:
+              body["sha"] = sha
+          print(json.dumps(body))
+          PY
+            gh api -X PUT "repos/$RELEASE_REPO/contents/$path" --input body.json -q .content.path
+          done
