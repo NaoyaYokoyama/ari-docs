@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+mod drag_out;
 mod tabs;
 
 // バックエンドの待ち受けポート（フロントは http://localhost:8080 を呼ぶ）
@@ -575,10 +576,9 @@ fn start(app_dir: &Path, models_dir: &Path) -> SetupStatus {
     .and_then(|_| choose_port(config.fixed_port()))
     .and_then(|port| {
       status.api_port = port;
-      tauri::async_runtime::block_on(ari_back::server::start(
-        apply_host(backend_config(&workspace, models_dir), &config),
-        port,
-      ))
+      let backend = apply_host(backend_config(&workspace, models_dir), &config);
+      drag_out::set_folder_root(&backend.folder_root);
+      tauri::async_runtime::block_on(ari_back::server::start(backend, port))
     });
   match result {
     Ok(()) => status.configured = true,
@@ -627,10 +627,9 @@ fn start_dev() -> SetupStatus {
   }
   let result = choose_port(config.fixed_port()).and_then(|port| {
     status.api_port = port;
-    tauri::async_runtime::block_on(ari_back::server::start(
-      apply_host(ari_back::load_dev_config(), &config),
-      port,
-    ))
+    let backend = apply_host(ari_back::load_dev_config(), &config);
+    drag_out::set_folder_root(&backend.folder_root);
+    tauri::async_runtime::block_on(ari_back::server::start(backend, port))
   });
   match result {
     Ok(()) => status.configured = true,
@@ -1258,6 +1257,8 @@ pub fn run() {
       load_preferences,
       save_preferences,
       save_download,
+      drag_out::stage_drag_file,
+      drag_out::start_drag_out,
       open_download,
       read_watched,
       check_update,

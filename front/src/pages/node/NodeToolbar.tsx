@@ -5,7 +5,7 @@ import Breadcrumb from "@/components/common/Breadcrumb";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import Input from "@/components/common/Input";
-import { canDropInto, draggedPaths, filesFromDrop, NODE_DRAG_TYPE } from "@/pages/node/nodeDrag";
+import { canDropInto, draggedPaths, filesFromDrop, isFileDrag, isNodeDrag } from "@/pages/node/nodeDrag";
 import { pickedFiles } from "@/pages/node/useNodeUpload";
 import { SHORTCUT, shortcutLabel } from "@/shortcut/shortcut";
 import { NodeType } from "@/types/nodeType";
@@ -194,12 +194,12 @@ export default function NodeToolbar({
             path={currentPath}
             onNavigate={onNavigate}
             canDrop={(target, event) =>
-              event.dataTransfer.types.includes(NODE_DRAG_TYPE)
+              isNodeDrag(event)
                 ? target !== currentPath && canDropInto([...selected], target)
-                : event.dataTransfer.types.includes("Files")
+                : isFileDrag(event)
             }
             onDrop={(target, event) => {
-              if (event.dataTransfer.types.includes(NODE_DRAG_TYPE)) {
+              if (isNodeDrag(event)) {
                 const paths = draggedPaths(event.dataTransfer);
                 if (paths.length > 0 && target !== currentPath && canDropInto(paths, target)) {
                   onTransfer(paths, target, event.ctrlKey || event.altKey);

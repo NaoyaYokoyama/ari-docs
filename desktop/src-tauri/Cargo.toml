@@ -33,6 +33,7 @@ toml = "1"
 back = { path = "../../back" }
 tauri-plugin-updater = "2"
 tauri-plugin-notification = "2"
+drag = "2.1.1"
 
 # 開発用のビルドでも外部の部品は最適化する（文字認識・PDF の描画・単語の区切りは、最適化しないと数倍遅いため）
 [profile.dev.package."*"]

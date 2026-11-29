@@ -17,10 +17,11 @@ import IconButton from "@/components/common/IconButton";
 import SelectBox from "@/components/common/SelectBox";
 import Spinner from "@/components/common/Spinner";
 import { fileKind, formatSize } from "@/lib/fileType";
-import { timeOf } from "@/lib/format";
+import { errorMessage, timeOf } from "@/lib/format";
 import { MAX_PREVIEW_BYTES } from "@/lib/previewFormats";
 import { previewKind } from "@/pages/node/FilePreview";
 import {
+  canDragOut,
   canDropInto,
   draggedPaths,
   endNodeDrag,
@@ -29,6 +30,8 @@ import {
   isFileDrag,
   isFromOtherPlace,
   isNodeDrag,
+  nodeDropEffect,
+  startDragOut,
   startNodeDrag,
   wantsCopy,
 } from "@/pages/node/nodeDrag";
@@ -626,7 +629,7 @@ function NodeTable({
             setDropTarget(null);
             return;
           }
-          event.dataTransfer.dropEffect = wantsCopy(event) ? "copy" : "move";
+          event.dataTransfer.dropEffect = nodeDropEffect(event);
           setDropKind("nodes");
           setDropTarget(currentPath);
           return;
@@ -740,6 +743,15 @@ function NodeTable({
                     if (!isSelected) {
                       onSelectionChange(new Set([node.path]));
                     }
+                    // デスクトップアプリは OS のドラッグにして、LINE などの外のアプリへも渡せるようにする（FN0301-BR45）
+                    const dragged = nodes.filter((item) => paths.includes(item.path));
+                    if (canDragOut(dragged)) {
+                      event.preventDefault();
+                      startDragOut(dragged, currentPath).catch((error: unknown) =>
+                        showMessage("error", errorMessage(error, "ファイルを運べませんでした")),
+                      );
+                      return;
+                    }
                     startNodeDrag(event.dataTransfer, paths, currentPath);
                   }}
                   onDragEnd={() => {
@@ -757,7 +769,7 @@ function NodeTable({
                     }
                     event.preventDefault();
                     event.stopPropagation();
-                    event.dataTransfer.dropEffect = isNodeDrag(event) && !wantsCopy(event) ? "move" : "copy";
+                    event.dataTransfer.dropEffect = isNodeDrag(event) ? nodeDropEffect(event) : "copy";
                     setDropTarget(node.path);
                   }}
                   onDrop={(event) => {
