@@ -59,6 +59,15 @@ export const SHORTCUT = {
     description: "今の画面を新しいウィンドウで開く",
   },
 
+  // お気に入りバーの出し入れ（FN0601-BR09。ブラウザのブックマークバーと同じキー）
+  FAVORITES_BAR: {
+    ctrl: true,
+    shift: true,
+    key: "b",
+    pages: ALL_PAGES,
+    description: "お気に入りバーを出す・隠す",
+  },
+
   // ページの中を探す（FN0701-BR18）。Folder の Ctrl+F は絞り込み（FOLDER_FILTER）なので Folder 以外
   FIND: {
     ctrl: true,

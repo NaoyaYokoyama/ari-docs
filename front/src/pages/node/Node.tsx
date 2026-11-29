@@ -6,6 +6,7 @@ import { unlockNode } from "@/api/node";
 import { createExclusion } from "@/api/search";
 import { hasPermission, useApp } from "@/app/AppContext";
 import { useDesktop } from "@/app/DesktopContext";
+import { onFavoritesChanged } from "@/app/favorites";
 import { usePreferences } from "@/app/preferences";
 import { openElsewhere, openNewTab, openTargetOf, usePageTitle } from "@/app/tabs";
 import { useCopyAriLink, useOpenAriLink } from "@/app/useAriLink";
@@ -100,6 +101,8 @@ function Node() {
   const filterRef = useRef<HTMLInputElement>(null);
 
   const { currentPath, nodes, loading, error, reload } = useNodes(path);
+  // お気に入りバーなどでお気に入りを変えたら、一覧の ☆ を映す（FN0601-BR09）
+  useEffect(() => onFavoritesChanged(() => void reload()), [reload]);
   const { showHidden, folderPreviewPane } = usePreferences();
   // 一覧の右のプレビュー（FN0301-BR31）。開いたときは設定に従い、ボタン・Alt+P で出し入れする（その間だけ）
   const [previewOpen, setPreviewOpen] = useState(folderPreviewPane);

@@ -4,13 +4,14 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "@/app/AppContext";
 import { useDesktop } from "@/app/DesktopContext";
-import { rememberLastPage, startPath, stepZoom } from "@/app/preferences";
+import { getPreferences, rememberLastPage, setPreference, startPath, stepZoom, usePreferences } from "@/app/preferences";
 import { getTabList, openNewTab, reopenTab, selectTab, setBaseTitle, stepTab, tabKeyOf, tabsAvailable } from "@/app/tabs";
 import { startTaskNotice } from "@/app/taskNotice";
 import { hasPendingAriLink, useAriLinkPlace } from "@/app/useAriLink";
 import { startWatchNotice } from "@/app/watches";
 import { openCurrentInNewWindow } from "@/app/windows";
 import { WHEEL_INTERVAL_MS, wheelZoomDirection, zoomDirection } from "@/app/zoomKeys";
+import FavoritesBar from "@/pages/common/FavoritesBar";
 import FindBar from "@/pages/common/FindBar";
 import Header from "@/pages/common/Header";
 import TabStrip, { useCloseTabs } from "@/pages/common/TabStrip";
@@ -39,6 +40,7 @@ function MainLayout({
   const { user, showMessage } = useApp();
   const desktop = useDesktop();
   const placeId = desktop?.place.id;
+  const { favoritesBar } = usePreferences();
 
   // 今の画面を新しいウィンドウで開く（FN0301-BR36）。ヘッダーの右上のボタンと Ctrl+Shift+N
   const openNewWindow = useCallback(() => {
@@ -54,6 +56,11 @@ function MainLayout({
       if (isShortcut(event, SHORTCUT.NEW_WINDOW) && !event.isComposing) {
         event.preventDefault();
         openNewWindow();
+      }
+      // お気に入りバーの出し入れ（FN0601-BR09）
+      if (isShortcut(event, SHORTCUT.FAVORITES_BAR) && !event.isComposing) {
+        event.preventDefault();
+        setPreference("favoritesBar", !getPreferences().favoritesBar);
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -221,6 +228,8 @@ function MainLayout({
         onLogout={onLogout}
         onNewWindow={openNewWindow}
       />
+
+      {favoritesBar && <FavoritesBar />}
 
       <UpdateNotice />
 

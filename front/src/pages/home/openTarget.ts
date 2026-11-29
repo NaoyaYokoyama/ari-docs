@@ -1,4 +1,19 @@
+import { BookOpen, FileText, Folder } from "lucide-react";
 import type { NavigateOptions } from "react-router-dom";
+
+import type { Favorite } from "@/types/favorite";
+
+// お気に入りの印（Wiki・Note・ファイル・フォルダ）
+export function favoriteIcon(favorite: Favorite) {
+  if (favorite.wikiId) {
+    return BookOpen;
+  }
+  if (favorite.noteId) {
+    return FileText;
+  }
+  // ノードのお気に入りは種類を返さないため、拡張子の有無で見分ける
+  return /\.[^/]+$/.test(favorite.name) ? FileText : Folder;
+}
 
 // お気に入り・検索結果から開く画面。ノードは Folder 画面で親フォルダを開き、対象を選ぶ
 export function targetOf(item: {

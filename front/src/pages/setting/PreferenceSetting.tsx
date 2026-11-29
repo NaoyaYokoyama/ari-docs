@@ -27,6 +27,7 @@ import {
   SettingRow,
   Toggle,
 } from "@/pages/setting/SettingPanel";
+import { SHORTCUT, shortcutLabel } from "@/shortcut/shortcut";
 
 const THEMES: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "ライト", icon: Sun },
@@ -166,6 +167,7 @@ export function BehaviorSetting() {
     "showHidden",
     "folderPreviewPane",
     "buttonHints",
+    "favoritesBar",
     "taskNotify",
     "taskWbs",
     "watchNotify",
@@ -220,6 +222,18 @@ export function BehaviorSetting() {
             label="ボタンの説明を出す"
             checked={preferences.buttonHints}
             onChange={(value) => setPreference("buttonHints", value)}
+          />
+        </SettingRow>
+        <SettingRow
+          label="お気に入りバーを出す"
+          description={`ヘッダーの下にお気に入りを並べます（ブラウザのブックマークバーと同じ。${shortcutLabel(SHORTCUT.FAVORITES_BAR)} でも出し入れできます）。ドラッグで並べ替え、Folder の行をドラッグして足せます`}
+          htmlFor="favorites-bar"
+        >
+          <Toggle
+            id="favorites-bar"
+            label="お気に入りバーを出す"
+            checked={preferences.favoritesBar}
+            onChange={(value) => setPreference("favoritesBar", value)}
           />
         </SettingRow>
       </SettingCard>

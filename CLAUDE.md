@@ -139,6 +139,7 @@
 - 画面に返すときは解除用の `favoriteId` を必ず含める
 - 同じユーザーが同じ対象を登録したら、新しく作らず既存の `favoriteId` を返す
 - 並びは利用者が決める（ホームでドラッグ・`Alt+↑↓`。`favorite.sort_order`、`/api/favorite/order`）。新しく登録したものは一番上（docs の FN0601-BR08）
+- お気に入りバー（FN0601-BR09）: ヘッダーの下（`pages/common/FavoritesBar.tsx`。個人の設定 `favoritesBar`・`Ctrl+Shift+B`）。お気に入りを変える API は `api/favorite.ts` を通す（変えたら `notifyFavoritesChanged` でバー・ホーム・Folder・ほかのタブが読み直す。`app/favorites.ts` の `useFavoriteList`）
 
 ### 設定画面（docs の FN0701・FN0902・FN0903）
 

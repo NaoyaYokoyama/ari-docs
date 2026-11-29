@@ -41,6 +41,8 @@ export type Preferences = {
   folderPreviewPane: boolean;
   // Note・Wiki の画面のボタンに、マウスを乗せたとき・キーで選んだときに一言の説明を出す
   buttonHints: boolean;
+  // ヘッダーの下にお気に入りバーを出す（ブラウザのブックマークバーと同じ。Ctrl+Shift+B。FN0601-BR09）
+  favoritesBar: boolean;
   // ホームの検索で探す種類。空ならすべて
   searchTypes: SearchType[];
   // ファイル名・フォルダ名だけで探す（FN0201-BR10）
@@ -65,6 +67,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showHidden: true,
   folderPreviewPane: true,
   buttonHints: true,
+  favoritesBar: false,
   searchTypes: [],
   searchNameOnly: false,
   updateCheck: "ask",
@@ -151,6 +154,7 @@ function sanitize(value: unknown): Preferences {
     showHidden: pick("showHidden", [true, false]),
     folderPreviewPane: pick("folderPreviewPane", [true, false]),
     buttonHints: pick("buttonHints", [true, false]),
+    favoritesBar: pick("favoritesBar", [true, false]),
     updateCheck: pick("updateCheck", ["ask", "on", "off"]),
     searchNameOnly: pick("searchNameOnly", [true, false]),
     taskNotify: pick("taskNotify", [true, false]),

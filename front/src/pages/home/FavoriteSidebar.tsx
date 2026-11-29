@@ -1,29 +1,18 @@
-import { BookOpen, FileText, Folder, Star } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Star } from "lucide-react";
+import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { updateFavoriteOrder } from "@/api/favorite";
-import { getFavorites } from "@/api/home";
 import { useApp } from "@/app/AppContext";
+import { useFavoriteList } from "@/app/favorites";
 import { linkHandlers } from "@/app/tabs";
 import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import EmptyState from "@/components/common/EmptyState";
 import PageSidebar from "@/components/common/PageSidebar";
 import Spinner from "@/components/common/Spinner";
 import { errorMessage } from "@/lib/format";
-import { splitPath, targetOf } from "@/pages/home/openTarget";
+import { favoriteIcon, splitPath, targetOf } from "@/pages/home/openTarget";
 import type { Favorite } from "@/types/favorite";
-
-function iconOf(favorite: Favorite) {
-  if (favorite.wikiId) {
-    return BookOpen;
-  }
-  if (favorite.noteId) {
-    return FileText;
-  }
-  // ノードのお気に入りは種類を返さないため、拡張子の有無で見分ける
-  return /\.[^/]+$/.test(favorite.name) ? FileText : Folder;
-}
 
 // 並びを変える。from の項目を to の位置へ
 function moved<T>(list: T[], from: number, to: number) {
@@ -34,25 +23,14 @@ function moved<T>(list: T[], from: number, to: number) {
 }
 
 function FavoriteSidebar() {
-  const [favorites, setFavorites] = useState<Favorite[] | null>(null);
+  // お気に入りバー・ほかのタブで変えたら読み直す（FN0601-BR09）
+  const { favorites, setFavorites, reload: load } = useFavoriteList();
   // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
   const navigate = useGuardedNavigate();
   const { showMessage } = useApp();
   // ドラッグしている行と、落とす先の行（FN0601-BR08）
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
-
-  const load = () =>
-    getFavorites()
-      .then((response) => setFavorites(response.favoriteList))
-      .catch((error) => {
-        console.error("お気に入りの取得に失敗しました", error);
-        setFavorites([]);
-      });
-
-  useEffect(() => {
-    void load();
-  }, []);
 
   // 並べ替えて、サーバーに覚えさせる。失敗したら読み直す
   const reorder = (from: number, to: number) => {
@@ -95,7 +73,7 @@ function FavoriteSidebar() {
       ) : (
         <ul className="space-y-0.5">
           {favorites.map((favorite, index) => {
-            const Icon = iconOf(favorite);
+            const Icon = favoriteIcon(favorite);
             const [name, parent] = favorite.nodeId
               ? splitPath(favorite.name)
               : [favorite.name, ""];
