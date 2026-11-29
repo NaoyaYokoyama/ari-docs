@@ -7,6 +7,7 @@ import { useOpenAriLink } from "@/app/useAriLink";
 import Kbd from "@/components/common/Kbd";
 import { parseAriLink } from "@/lib/ariLink";
 import FavoriteSidebar from "@/pages/home/FavoriteSidebar";
+import HomeGettingStarted from "@/pages/home/HomeGettingStarted";
 import HomeTasks from "@/pages/home/HomeTasks";
 import HomeWatches from "@/pages/home/HomeWatches";
 import RecentUpdates from "@/pages/home/RecentUpdates";
@@ -133,6 +134,7 @@ function Home() {
                 </li>
               ))}
             </ul>
+            <HomeGettingStarted />
             <HomeTasks />
             <HomeWatches />
             <RecentUpdates />
