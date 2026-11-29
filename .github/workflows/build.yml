@@ -239,8 +239,9 @@ jobs:
               exit 1
             fi
           done
-          # 説明書は Releases で名前の日本語が消えるため、英数字の名前にする（中身の説明は Releases の本文に書く）
-          for pair in "利用の手引き:user-guide" "導入と運用の手引き:admin-guide"; do
+          # 説明書は Releases で名前の日本語が消えるため、英数字の名前にする（中身の説明は Releases の本文に書く）。
+          # Releases のファイルは名前の順に並ぶので、数字で始めて一番上に出す（目につくように）
+          for pair in "利用の手引き:00_ari-docs_user-guide" "導入と運用の手引き:01_ari-docs_admin-guide"; do
             pdf="ari-docs_${pair%%:*}.pdf"
             if [ ! -f "$pdf" ]; then
               echo "::warning::説明書の $pdf がありません（Releases に説明書を載せません）"
@@ -275,34 +276,9 @@ jobs:
             }}' > ../latest.json
           cat ../latest.json
 
-      # Releases の本文は、はじめに配布物と説明書の案内、続けて変更点（latest.json の notes は変更点だけ）
-      - name: 配布用のリポジトリの Releases に載せる
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          version="${TAG#v}"
-          {
-            echo "## はじめに"
-            echo
-            echo "入れる前に、説明書（PDF）で ari-docs でできること・入れ方をご覧ください。"
-            echo
-            echo "| ファイル | 内容 |"
-            echo "|---|---|"
-            echo "| ari-docs_user-guide_${version}.pdf | 利用の手引き（使うすべての人に。画面の見方・探す・Folder・Note と Wiki・タスク・設定） |"
-            echo "| ari-docs_admin-guide_${version}.pdf | 導入と運用の手引き（導入の担当・管理者に。入れ方・ユーザー・バックアップ・更新・セキュリティ） |"
-            echo "| ari-docs_${version}_x64-setup.exe | Windows のアプリ（インストーラー） |"
-            echo "| ari-docs_${version}_amd64.AppImage | Linux のアプリ |"
-            echo "| ari-docs-server_${version}_linux-x86_64.tar.gz | Linux の共有サーバー一式（説明書も manual/ に入っています） |"
-            echo
-            cat notes.md
-          } > release-body.md
-          gh release create "$TAG" dist/* --repo "$RELEASE_REPO" --title "$TAG" --notes-file release-body.md --draft
-          gh release upload "$TAG" latest.json --repo "$RELEASE_REPO"
-          gh release edit "$TAG" --repo "$RELEASE_REPO" --draft=false
-
       # 配布用のリポジトリのトップ（README・LICENSE と同じところ。「Code」の ZIP のダウンロードにも入る）に、
-      # この版の説明書を置く（落とす前に読めるように）。名前は日本語のまま（版は付けず、版を出すたびに置き換える）
+      # この版の説明書を置く（落とす前に読めるように）。名前は日本語のまま（版は付けず、版を出すたびに置き換える）。
+      # Releases に載せる前に置く（タグはこのときのトップに付くので、Releases の「Source code」の ZIP にもこの版の説明書が入る）
       - name: 配布用のリポジトリのトップに説明書を置く
         continue-on-error: true
         env:
@@ -310,7 +286,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
-          for pair in "利用の手引き:user-guide" "導入と運用の手引き:admin-guide"; do
+          for pair in "利用の手引き:00_ari-docs_user-guide" "導入と運用の手引き:01_ari-docs_admin-guide"; do
             src="dist/ari-docs_${pair##*:}_${version}.pdf"
             if [ ! -f "$src" ]; then
               echo "::warning::$src がありません（トップの説明書を置き換えません）"
@@ -328,3 +304,33 @@ jobs:
           PY
             gh api -X PUT "repos/$RELEASE_REPO/contents/$path" --input body.json -q .content.path
           done
+
+      # Releases の本文は、はじめに配布物と説明書の案内、続けて変更点（latest.json の notes は変更点だけ）
+      - name: 配布用のリポジトリの Releases に載せる
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          {
+            echo "## はじめに"
+            echo
+            base="https://github.com/${RELEASE_REPO}/releases/download/${TAG}"
+            echo "入れる前に、説明書（PDF）で ari-docs でできること・入れ方をご覧ください。"
+            echo
+            echo "- 📘 [利用の手引き（PDF）]($base/00_ari-docs_user-guide_${version}.pdf)"
+            echo "- 📗 [導入と運用の手引き（PDF）]($base/01_ari-docs_admin-guide_${version}.pdf)"
+            echo
+            echo "| ファイル | 内容 |"
+            echo "|---|---|"
+            echo "| 00_ari-docs_user-guide_${version}.pdf | 利用の手引き（使うすべての人に。画面の見方・探す・Folder・Note と Wiki・タスク・設定） |"
+            echo "| 01_ari-docs_admin-guide_${version}.pdf | 導入と運用の手引き（導入の担当・管理者に。入れ方・ユーザー・バックアップ・更新・セキュリティ） |"
+            echo "| ari-docs_${version}_x64-setup.exe | Windows のアプリ（インストーラー） |"
+            echo "| ari-docs_${version}_amd64.AppImage | Linux のアプリ |"
+            echo "| ari-docs-server_${version}_linux-x86_64.tar.gz | Linux の共有サーバー一式（説明書も manual/ に入っています） |"
+            echo
+            cat notes.md
+          } > release-body.md
+          gh release create "$TAG" dist/* --repo "$RELEASE_REPO" --title "$TAG" --notes-file release-body.md --draft
+          gh release upload "$TAG" latest.json --repo "$RELEASE_REPO"
+          gh release edit "$TAG" --repo "$RELEASE_REPO" --draft=false
