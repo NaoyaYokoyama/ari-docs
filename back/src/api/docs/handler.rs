@@ -67,6 +67,9 @@ pub async fn get_doc(
 }
 
 // 本文の画像（FN0801-BR16）。path は指定フォルダからの相対パス
+// 画像を縮める処理を同時に動かす数（FN0902-BR09）
+static SHRINKING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
 pub async fn get_doc_image(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -88,6 +91,11 @@ pub async fn get_doc_image(
     // 共有モードでは、サーバーの設定の画質・大きさに縮めて送る（通信を軽くする。元のファイルは変えない。FN0902-BR09）
     let settings = server_settings::get(&conn);
     let (bytes, mime) = if !state.config.mode.is_local() && settings.image_compress {
+        // 縮めるのは重いので、同時に動かす数を絞る（多くの要求でサーバーの CPU・メモリを使い切らないように）
+        let _permit = SHRINKING
+            .acquire()
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         tokio::task::spawn_blocking(move || {
             crate::service::image_compress::shrink(
                 &bytes,

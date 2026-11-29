@@ -980,10 +980,14 @@ fn remove_old_downloads(root: &Path, limit: Duration) -> usize {
 
 // 開くと中身が実行されるファイルの拡張子。共有サーバーのファイルはだれでも置けるので、OS で直接は開かない（保存はできる）。
 // 一時フォルダに書いたファイルには「インターネットから来た」印が付かず、Windows の警告も出ないため
-const EXECUTABLE_EXTENSIONS: [&str; 34] = [
-  "exe", "com", "scr", "pif", "bat", "cmd", "ps1", "psm1", "ps1xml", "psc1", "vbs", "vbe", "js", "jse", "wsf",
-  "wsh", "hta", "msi", "msp", "msc", "cpl", "lnk", "url", "scf", "reg", "inf", "jar", "chm", "application",
-  "appimage", "sh", "run", "desktop", "iso",
+// ダブルクリックでプログラムが動く種類（Windows の既定の関連付け・よく入っているもの）。
+// Python（py・pyw）・アプリのパッケージ（msix・appx）・Excel のアドイン（xll）・スクリプトの部品（wsc・sct）なども含める
+const EXECUTABLE_EXTENSIONS: [&str; 56] = [
+  "exe", "com", "scr", "pif", "bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "psc1", "ps2", "ps2xml", "psc2",
+  "vb", "vbs", "vbe", "js", "jse", "wsf", "wsh", "wsc", "sct", "hta", "msi", "msp", "mst", "msc", "cpl", "lnk",
+  "url", "scf", "reg", "inf", "jar", "jnlp", "chm", "application", "appref-ms", "gadget", "diagcab",
+  "library-ms", "search-ms", "settingcontent-ms", "msix", "msixbundle", "appx", "appxbundle", "xll", "py",
+  "pyw", "appimage", "sh", "run", "desktop", "iso",
 ];
 
 fn is_executable(name: &str) -> bool {
@@ -1305,6 +1309,8 @@ mod tests {
     assert!(is_executable("run.bat"));
     assert!(is_executable("a.b.ps1"));
     assert!(is_executable("tool.AppImage"));
+    assert!(is_executable("script.PY"));
+    assert!(is_executable("addin.xll"));
     assert!(!is_executable("memo.xlsx"));
     assert!(!is_executable("readme"));
     assert!(!is_executable("exe"));

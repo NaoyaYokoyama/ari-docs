@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{
-  AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Runtime, Webview,
+  AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Runtime, Url, Webview,
   WebviewBuilder, WebviewUrl, Window, WindowBuilder,
 };
 
@@ -85,12 +85,36 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
   mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-// 画面の中のパスか（ほかのサイト・アプリの外を開かせない）
+// 画面の中のパスか（ほかのサイト・アプリの外を開かせない）。
+// URL の決まりでは「\」も「/」と同じに読まれる（「/\\example.com」は「//example.com」＝ほかのサイト）ので、「\」と制御文字も断る
 fn check_url(url: &str) -> Result<(), String> {
-  if !url.starts_with('/') || url.starts_with("//") {
+  if !url.starts_with('/') || url.starts_with("//") || url.contains('\\') || url.chars().any(char::is_control) {
     return Err("開く画面が正しくありません".into());
   }
   Ok(())
+}
+
+// アプリの画面（同梱の画面・開発時の Vite）か。PDF のプレビュー（blob:）と空のページも画面の中のもの
+fn is_app_url(url: &Url) -> bool {
+  match url.scheme() {
+    "tauri" => url.host_str() == Some("localhost"),
+    "http" | "https" => {
+      url.host_str() == Some("tauri.localhost")
+        || (cfg!(debug_assertions) && url.host_str() == Some("localhost") && url.port() == Some(5173))
+    }
+    "blob" | "about" => true,
+    _ => false,
+  }
+}
+
+// 本文などの外のリンク（http・https・mail）は、アプリの中では開かず OS の既定のブラウザ・メールで開く。
+// アプリの窓にはアドレスの欄が無いので、ほかのサイトを中で開くと ari-docs の画面と見分けられない（偽の入力画面でパスワードを聞くなど）
+fn open_outside(url: &Url) {
+  if matches!(url.scheme(), "http" | "https" | "mailto") {
+    if let Err(e) = open::that_detached(url.as_str()) {
+      log::warn!("外のリンクを開けませんでした: {e}");
+    }
+  }
 }
 
 // 新しいタブを入れる位置。開いたタブの右、そのタブから続けて開いたものの後ろ（ブラウザと同じ）。開いたタブが無ければ一番右
@@ -211,7 +235,20 @@ fn add_tab<R: Runtime>(
   let builder = WebviewBuilder::new(&label, WebviewUrl::App(url.into()))
     .auto_resize()
     // OS のファイルのドロップを画面に届ける（tauri.conf.json の dragDropEnabled: false と同じ）
-    .disable_drag_drop_handler();
+    .disable_drag_drop_handler()
+    // タブの中はアプリの画面だけ。外のリンクは OS のブラウザで開く（open_outside）
+    .on_navigation(|url| {
+      let inside = is_app_url(url);
+      if !inside {
+        open_outside(url);
+      }
+      inside
+    })
+    // target="_blank" のリンク・window.open で、アプリの外の窓（アドレスの欄の無い窓）を作らせない
+    .on_new_window(|url, _| {
+      open_outside(&url);
+      tauri::webview::NewWindowResponse::Deny
+    });
   window
     .add_child(
       builder,
@@ -631,5 +668,20 @@ mod tests {
     assert!(check_url("/?page=%2Ffolder").is_ok());
     assert!(check_url("//example.com").is_err());
     assert!(check_url("https://example.com").is_err());
+    assert!(check_url("/\\example.com").is_err());
+    assert!(check_url("/\nx").is_err());
+  }
+
+  #[test]
+  fn only_app_pages_stay_in_the_tab() {
+    let url = |text: &str| Url::parse(text).unwrap();
+    assert!(is_app_url(&url("tauri://localhost/note")));
+    assert!(is_app_url(&url("http://tauri.localhost/?page=%2Ffolder")));
+    assert!(is_app_url(&url("blob:http://tauri.localhost/1234")));
+    assert!(is_app_url(&url("about:blank")));
+    assert!(!is_app_url(&url("https://example.com/")));
+    assert!(!is_app_url(&url("http://tauri.localhost.example.com/")));
+    assert!(!is_app_url(&url("file:///C:/Windows/System32/calc.exe")));
+    assert!(!is_app_url(&url("http://192.168.0.10:8080/api/me")));
   }
 }

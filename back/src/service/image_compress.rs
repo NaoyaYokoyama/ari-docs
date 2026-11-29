@@ -3,9 +3,16 @@
 // 縮めたほうが大きければ元のまま。GIF（動き）・SVG（図）は縮めない
 use std::io::Cursor;
 
-use image::{DynamicImage, ImageFormat, codecs::jpeg::JpegEncoder, imageops::FilterType};
+use image::{
+    DynamicImage, ImageFormat, ImageReader, codecs::jpeg::JpegEncoder, imageops::FilterType,
+};
 
 const SHRINKABLE: [&str; 4] = ["image/png", "image/jpeg", "image/webp", "image/bmp"];
+
+// これより画素の多い画像は縮めずにそのまま送る（文字認識の search/ocr.rs と同じ上限）。
+// 小さなファイルでも、縦横を大きく書いた画像（画像の爆弾）は読み込むと数百 MB のメモリを使い、
+// 何度も読ませるとサーバーが止まるため、読み込む前に縦横だけを見る
+const MAX_PIXELS: u64 = 40_000_000;
 
 pub fn shrink(
     bytes: &[u8],
@@ -13,7 +20,25 @@ pub fn shrink(
     quality: i64,
     max_side: i64,
 ) -> Option<(Vec<u8>, &'static str)> {
+    shrink_within(bytes, mime, quality, max_side, MAX_PIXELS)
+}
+
+fn shrink_within(
+    bytes: &[u8],
+    mime: &str,
+    quality: i64,
+    max_side: i64,
+    max_pixels: u64,
+) -> Option<(Vec<u8>, &'static str)> {
     if !SHRINKABLE.contains(&mime) {
+        return None;
+    }
+    let (width, height) = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()?;
+    if u64::from(width) * u64::from(height) > max_pixels {
         return None;
     }
     let image = image::load_from_memory(bytes).ok()?;
@@ -77,6 +102,8 @@ mod tests {
         assert_eq!(image::load_from_memory(&out).unwrap().width(), 1200);
         assert!(shrink(b"<svg/>", "image/svg+xml", 85, 1920).is_none());
         assert!(shrink(b"GIF89a", "image/gif", 85, 1920).is_none());
+        // 画素の多すぎる画像は読み込まずに元のまま（画像の爆弾）
+        assert!(shrink_within(&bytes, "image/png", 85, 1200, 1000).is_none());
         // 小さな図は、縮めたほうが大きくなるので元のまま
         let small = png(DynamicImage::ImageRgb8(RgbImage::from_pixel(
             10,

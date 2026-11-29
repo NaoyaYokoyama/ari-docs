@@ -30,12 +30,19 @@ use crate::api::{
 // 受け取る大きさの上限（1 GB）。ファイルのアップロードはサーバーの設定の上限を使う（FN0902-BR07）
 pub const MAX_BODY_BYTES: usize = 1024 * 1024 * 1024;
 
-// 画面の置き場所（オリジン）。開発時の画面（Vite）と、デスクトップアプリの画面（Linux・macOS は tauri://localhost、Windows は http://tauri.localhost）
-const APP_ORIGINS: [&str; 3] = [
-    "http://localhost:5173",
-    "tauri://localhost",
-    "http://tauri.localhost",
-];
+// 画面の置き場所（オリジン）。デスクトップアプリの画面（Linux・macOS は tauri://localhost、Windows は http://tauri.localhost）
+const APP_ORIGINS: [&str; 2] = ["tauri://localhost", "http://tauri.localhost"];
+// 開発時の画面（Vite）。開発用のビルドだけで受ける（配布物のサーバーは、この PC の 5173 番で動くほかのページからの
+// ログインつきの要求を受けない）
+const DEV_ORIGIN: &str = "http://localhost:5173";
+
+fn app_origins() -> Vec<&'static str> {
+    let mut origins = APP_ORIGINS.to_vec();
+    if cfg!(debug_assertions) {
+        origins.push(DEV_ORIGIN);
+    }
+    origins
+}
 
 // ほかのサイトの画面から送られた書き換えの要求を断る（CSRF）。
 // ブラウザは別のサイトへの POST に Origin を付ける。ファイルのアップロード（multipart）は事前の確認（CORS）なしで送れてしまうため、ここで止める。
@@ -44,11 +51,14 @@ fn origin_allowed(method: &Method, origin: Option<&HeaderValue>) -> bool {
     if matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS) {
         return true;
     }
-    origin.is_none_or(|origin| APP_ORIGINS.iter().any(|allowed| origin == *allowed))
+    origin.is_none_or(|origin| app_origins().iter().any(|allowed| origin == *allowed))
 }
 
 pub fn create_router() -> Router<AppState> {
-    let origins = APP_ORIGINS.map(|origin| origin.parse::<HeaderValue>().unwrap());
+    let origins: Vec<HeaderValue> = app_origins()
+        .into_iter()
+        .map(|origin| origin.parse::<HeaderValue>().unwrap())
+        .collect();
     let cors = CorsLayer::new()
         .allow_origin(origins)
         .allow_methods([Method::GET, Method::POST])
