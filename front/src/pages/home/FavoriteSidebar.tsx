@@ -1,17 +1,20 @@
-import { Star } from "lucide-react";
+import { PanelTop, Star } from "lucide-react";
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { updateFavoriteOrder } from "@/api/favorite";
 import { useApp } from "@/app/AppContext";
 import { useFavoriteList } from "@/app/favorites";
+import { setPreference, usePreferences } from "@/app/preferences";
 import { linkHandlers } from "@/app/tabs";
 import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import EmptyState from "@/components/common/EmptyState";
+import IconButton from "@/components/common/IconButton";
 import PageSidebar from "@/components/common/PageSidebar";
 import Spinner from "@/components/common/Spinner";
 import { errorMessage } from "@/lib/format";
 import { favoriteIcon, splitPath, targetOf } from "@/pages/home/openTarget";
+import { SHORTCUT, shortcutLabel } from "@/shortcut/shortcut";
 import type { Favorite } from "@/types/favorite";
 
 // 並びを変える。from の項目を to の位置へ
@@ -25,6 +28,7 @@ function moved<T>(list: T[], from: number, to: number) {
 function FavoriteSidebar() {
   // お気に入りバー・ほかのタブで変えたら読み直す（FN0601-BR09）
   const { favorites, setFavorites, reload: load } = useFavoriteList();
+  const { favoritesBar } = usePreferences();
   // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
   const navigate = useGuardedNavigate();
   const { showMessage } = useApp();
@@ -59,6 +63,17 @@ function FavoriteSidebar() {
           <Star size={15} className="fill-warning text-warning" />
           お気に入り
         </span>
+      }
+      // お気に入りバー（FN0601-BR09）の出し入れ。ホームからも変えられるように
+      actions={
+        <IconButton
+          label={`お気に入りバーを${favoritesBar ? "隠す" : "出す"}（${shortcutLabel(SHORTCUT.FAVORITES_BAR)}）`}
+          hint="ヘッダーの下にお気に入りを並べます（ブラウザのブックマークバーと同じ）"
+          active={favoritesBar}
+          onClick={() => setPreference("favoritesBar", !favoritesBar)}
+        >
+          <PanelTop size={15} />
+        </IconButton>
       }
     >
       {favorites === null ? (
