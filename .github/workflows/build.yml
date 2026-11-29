@@ -9,6 +9,9 @@ on:
   push:
     tags: ["v*"]
 
+# ほかの人が作った部品（actions）と tauri-cli は、中身の決まった版（コミットの番号・版）に固定する。
+# 名前（v5・master）のままだと、部品が乗っ取られたときに署名の鍵（Secrets）を盗まれ、偽の更新を配られうるため（2026-11-29）。
+# 上げるときは、上げる版のコミットの番号を確かめて書き換える（git ls-remote https://github.com/<部品> refs/tags/<版>）
 jobs:
   build:
     strategy:
@@ -22,7 +25,7 @@ jobs:
             bundle: appimage
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Linux のライブラリ（Tauri が使う WebKitGTK など）
         if: runner.os == 'Linux'
@@ -32,7 +35,7 @@ jobs:
           # 説明書の PDF（manual/build.mjs）に使う pandoc と日本語の字体。Chrome は Actions の Ubuntu に入っている
           sudo apt-get install -y pandoc fonts-noto-cjk
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -40,18 +43,18 @@ jobs:
 
       # Rust は版を決めておく。1.100 からビルドのフォルダの作りが変わり、ort-sys（文字認識）が Windows で
       # DLL を置く先を見つけられずに止まるため（2026-11-24）。上げるときは Windows でも通るかを確かめる
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master（2026-11-29）
         with:
           toolchain: "1.96.1"
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             back
             desktop/src-tauri
 
       - name: tauri-cli
-        run: cargo install tauri-cli --version "^2" --locked
+        run: cargo install tauri-cli --version "=2.11.4" --locked
 
       - name: 画面のビルド
         working-directory: front
@@ -142,7 +145,7 @@ jobs:
           fi
           rm -rf ../dist-server/pkg
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: ari-docs-${{ matrix.bundle }}
           path: |
@@ -180,12 +183,12 @@ jobs:
           gh repo view "$RELEASE_REPO" --json name -q .name
 
       # 変更点を前のタグからのコミットで作るため、履歴とタグもすべて取る
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
           path: repo
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           path: dist
           merge-multiple: true
