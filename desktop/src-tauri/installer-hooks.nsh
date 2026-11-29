@@ -116,4 +116,9 @@ FunctionEnd
     ${EndIf}
     FileClose $0
   ${EndIf}
+  ; アイコンを変えた版に上げても、タスクバー・スタートメニューは Windows が覚えている古い絵を出し続けるため、
+  ; 読み直しを頼む（SHCNE_ASSOCCHANGED と ie4uinit。できなくてもインストールは続ける）
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  nsExec::Exec 'ie4uinit.exe -show'
+  Pop $0
 !macroend
