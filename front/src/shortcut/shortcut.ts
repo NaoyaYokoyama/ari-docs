@@ -59,6 +59,14 @@ export const SHORTCUT = {
     description: "今の画面を新しいウィンドウで開く",
   },
 
+  // ページの中を探す（FN0701-BR18）。Folder の Ctrl+F は絞り込み（FOLDER_FILTER）なので Folder 以外
+  FIND: {
+    ctrl: true,
+    key: "f",
+    pages: ["dashboard", "note", "wiki", "task", "docs", "setting"],
+    description: "ページの中を探す",
+  },
+
   // "?" は配列によって Shift が要らないため、Shift の有無は見ない（isShortcut）
   HELP: {
     key: "?",

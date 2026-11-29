@@ -1,5 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "@/app/AppContext";
@@ -10,6 +10,7 @@ import { startTaskNotice } from "@/app/taskNotice";
 import { hasPendingAriLink, useAriLinkPlace } from "@/app/useAriLink";
 import { openCurrentInNewWindow } from "@/app/windows";
 import { WHEEL_INTERVAL_MS, wheelZoomDirection, zoomDirection } from "@/app/zoomKeys";
+import FindBar from "@/pages/common/FindBar";
 import Header from "@/pages/common/Header";
 import TabStrip, { useCloseTabs } from "@/pages/common/TabStrip";
 import UpdateNotice from "@/pages/common/UpdateNotice";
@@ -150,6 +151,28 @@ function MainLayout({
       window.removeEventListener("wheel", handleWheel);
     };
   }, [showMessage]);
+  // ページの中を探す（Ctrl+F。FN0701-BR18）。Folder の Ctrl+F は絞り込みなので、Folder では開かない
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [findRequest, setFindRequest] = useState(0);
+  const onFolder = location.pathname === "/folder" || location.pathname.startsWith("/folder/");
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (onFolder || event.isComposing || event.defaultPrevented || !isShortcut(event, SHORTCUT.FIND)) {
+        return;
+      }
+      // Vim のエディタの中の Ctrl+F は 1 画面下へ（Vim と同じ）
+      if (event.target instanceof Element && event.target.closest(".cm-editor")) {
+        return;
+      }
+      event.preventDefault();
+      setFindRequest((value) => value + 1);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [onFolder]);
+  // ほかの画面へ移ったら閉じる
+  useEffect(() => setFindRequest(0), [location.pathname]);
+
   // タスクの期限の通知（デスクトップアプリ。FN0602-BR13）
   useEffect(() => startTaskNotice(), []);
   // リンクに入れる今の場所と、場所を切り替えて開くリンク（FN0004-BR07）
@@ -197,9 +220,11 @@ function MainLayout({
 
       <UpdateNotice />
 
-      <div className="min-h-0 flex-1">
+      <div ref={contentRef} className="min-h-0 flex-1">
         {children}
       </div>
+
+      <FindBar root={contentRef} request={findRequest} onClose={() => setFindRequest(0)} />
 
       <VimLayer />
     </div>

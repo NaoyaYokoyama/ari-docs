@@ -246,3 +246,12 @@ html.vim-mode [data-vim-item]:focus {
   width: 800px;
   pointer-events: none;
 }
+
+/* ページの中を探す（FN0701-BR18。pages/common/FindBar.tsx）。合ったところと、今のもの */
+::highlight(ari-find) {
+  background-color: color-mix(in oklch, var(--warning) 35%, transparent);
+}
+::highlight(ari-find-current) {
+  background-color: var(--warning);
+  color: black;
+}

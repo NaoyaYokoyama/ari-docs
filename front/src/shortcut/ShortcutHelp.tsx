@@ -46,6 +46,7 @@ const baseGroups = (navigation: NavigationItem[]): { title: string; rows: Row[] 
       row("PLACE_SWITCH", SHORTCUT.PLACE_SWITCH),
       row("NEW_WINDOW", SHORTCUT.NEW_WINDOW),
       row("QUICK_OPEN", SHORTCUT.QUICK_OPEN),
+      row("FIND", SHORTCUT.FIND, "ページの中を探す（Folder では絞り込み）"),
       { keys: ["?"], description: SHORTCUT.HELP.description },
       ...(isTauri()
         ? [
