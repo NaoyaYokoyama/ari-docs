@@ -25,6 +25,7 @@ import {
   Pencil,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   Scissors,
   SquarePlus,
   Star,
@@ -60,6 +61,8 @@ type MenuContext = {
   // 元に戻す（FN0301-BR46）。label は戻す操作の名前（無ければ空）
   undo: () => void;
   undoLabel: string;
+  redo: () => void;
+  redoLabel: string;
   create: (type: NodeType) => void;
   // フォルダのひな形から作る（FN0301-BR43）
   createFromTemplate: () => void;
@@ -201,6 +204,16 @@ export function backgroundMenu(context: MenuContext): ContextMenuItem[] {
       disabled: !context.undoLabel,
       onSelect: context.undo,
     },
+    ...(context.redoLabel
+      ? [
+          {
+            label: `やり直し（${context.redoLabel}）`,
+            icon: RotateCw,
+            shortcut: shortcutLabel(SHORTCUT.FOLDER_REDO),
+            onSelect: context.redo,
+          },
+        ]
+      : []),
     pasteItem(context, context.currentPath),
     { label: "このフォルダのリンクをコピー", icon: Link2, shortcut: shortcutLabel(SHORTCUT.FOLDER_COPY_LINK), onSelect: context.copyFolderLink },
     { label: "新しいタブで開く", icon: SquarePlus, onSelect: () => context.openInNewTab(context.currentPath, true) },

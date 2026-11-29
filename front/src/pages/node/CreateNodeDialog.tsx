@@ -65,7 +65,7 @@ function CreateNodeDialog({ open, defaultType, currentPath, onClose, onCreated }
     setSaving(true);
     try {
       await createNode(currentPath, nodeType, name);
-      pushUndo({ kind: "created", what: "create", paths: [joinPath(currentPath, name)] });
+      pushUndo({ kind: "created", label: "作成", paths: [joinPath(currentPath, name)] });
       showMessage("info", `「${name}」を作成しました`);
       onCreated(name);
     } catch (e) {

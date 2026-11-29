@@ -19,7 +19,7 @@ import { errorMessage } from "@/lib/format";
 import { type Clipboard, useNodeClipboard } from "@/pages/node/nodeClipboard";
 import { canDropInto } from "@/pages/node/nodeDrag";
 import { baseName, joinPath, parentPath } from "@/pages/node/nodePath";
-import { movedItems, pushUndo, undoLast } from "@/pages/node/nodeUndo";
+import { movedItems, pushUndo, redoLast, undoLast } from "@/pages/node/nodeUndo";
 import { SHORTCUT, shortcutLabel } from "@/shortcut/shortcut";
 import type { Node } from "@/types/node";
 import { NodeType } from "@/types/nodeType";
@@ -75,7 +75,7 @@ export function useNodeActions({ currentPath, remote, setSelected, refresh, navi
       if (copy) {
         const { names } = await copyNodes(paths, destPath);
         if (names.length > 0) {
-          pushUndo({ kind: "created", what: "copy", paths: names.map((name) => joinPath(destPath, name)) });
+          pushUndo({ kind: "created", label: "コピー", paths: names.map((name) => joinPath(destPath, name)) });
         }
         showMessage("info", `${names.length} 件コピーしました（${shortcutLabel(SHORTCUT.FOLDER_UNDO)} で元に戻せます）`);
         if (destPath === currentPath) {
@@ -83,7 +83,7 @@ export function useNodeActions({ currentPath, remote, setSelected, refresh, navi
         }
       } else {
         await moveNodes(paths, destPath);
-        pushUndo({ kind: "move", items: movedItems(paths, destPath) });
+        pushUndo({ kind: "move", label: "移動", items: movedItems(paths, destPath) });
         showMessage("info", `「${baseName(destPath) || "folder"}」に ${paths.length} 件移動しました（${shortcutLabel(SHORTCUT.FOLDER_UNDO)} で元に戻せます）`);
         setSelected(new Set());
       }
@@ -149,7 +149,7 @@ export function useNodeActions({ currentPath, remote, setSelected, refresh, navi
       }
     }
     if (trashIds.length > 0) {
-      pushUndo({ kind: "trash", trashIds, names });
+      pushUndo({ kind: "trash", label: "削除", trashIds, names });
     }
     if (failed === 0) {
       showMessage(
@@ -171,7 +171,7 @@ export function useNodeActions({ currentPath, remote, setSelected, refresh, navi
       }
       try {
         await renameNode(parentPath(node.path), node.name, newName);
-        pushUndo({ kind: "rename", from: node.path, to: joinPath(parentPath(node.path), newName) });
+        pushUndo({ kind: "rename", label: "名前の変更", from: node.path, to: joinPath(parentPath(node.path), newName) });
         setSelected(new Set([joinPath(parentPath(node.path), newName)]));
         showMessage("info", `「${newName}」に変更しました`);
       } catch (e) {
@@ -235,7 +235,7 @@ export function useNodeActions({ currentPath, remote, setSelected, refresh, navi
     await refresh();
   };
 
-  // 直前の操作を元に戻す（Ctrl+Z。FN0301-BR46）
+  // 直前の操作を元に戻す（FN0301-BR46）
   const undo = async () => {
     try {
       const message = await undoLast();
@@ -247,8 +247,21 @@ export function useNodeActions({ currentPath, remote, setSelected, refresh, navi
     await refresh();
   };
 
+  // 元に戻した操作をやり直す（FN0301-BR46）
+  const redo = async () => {
+    try {
+      const message = await redoLast();
+      showMessage("info", message ?? "やり直す操作はありません");
+    } catch (e) {
+      showMessage("error", errorMessage(e, "やり直せませんでした"));
+    }
+    setSelected(new Set());
+    await refresh();
+  };
+
   return {
     undo,
+    redo,
     clipboard,
     clearCut: () => setClipboard((current) => (current?.mode === "cut" ? null : current)),
     open,

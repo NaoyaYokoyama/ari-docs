@@ -125,6 +125,7 @@ export const SHORTCUT = {
   FOLDER_CUT: { ctrl: true, key: "x", pages: ["folder"], description: "切り取り" },
   FOLDER_PASTE: { ctrl: true, key: "v", pages: ["folder"], description: "貼り付け" },
   FOLDER_UNDO: { ctrl: true, key: "z", pages: ["folder"], description: "元に戻す（移動・コピー・削除・名前の変更・作成）" },
+  FOLDER_REDO: { ctrl: true, key: "y", pages: ["folder"], description: "やり直し（元に戻した操作をもう一度）" },
   FOLDER_FILTER: { ctrl: true, key: "f", pages: ["folder"], description: "絞り込み" },
   FOLDER_ADDRESS: { ctrl: true, key: "l", pages: ["folder"], description: "場所を入力" },
   FOLDER_PARENT: { key: "Backspace", pages: ["folder"], description: "一つ上のフォルダへ" },

@@ -27,7 +27,7 @@ import { backgroundMenu, nodeMenu } from "@/pages/node/nodeMenu";
 import { baseName, joinPath, parentPath } from "@/pages/node/nodePath";
 import NodeTable from "@/pages/node/NodeTable";
 import NodeToolbar from "@/pages/node/NodeToolbar";
-import { useUndoLabel } from "@/pages/node/nodeUndo";
+import { useRedoLabel, useUndoLabel } from "@/pages/node/nodeUndo";
 import PreviewDialog from "@/pages/node/PreviewDialog";
 import PreviewPane from "@/pages/node/PreviewPane";
 import SelectionBar from "@/pages/node/SelectionBar";
@@ -335,6 +335,7 @@ function Node() {
   };
 
   const undoLabel = useUndoLabel();
+  const redoLabel = useRedoLabel();
   const menuContext = {
     currentPath,
     shared,
@@ -354,6 +355,8 @@ function Node() {
     remove: (targets: NodeItem[]) => void actions.remove(targets),
     undo: () => void actions.undo(),
     undoLabel,
+    redo: () => void actions.redo(),
+    redoLabel,
     create: openCreate,
     createFromTemplate: () => setTemplateOpen(true),
     uploadFiles: () => fileInputRef.current?.click(),
@@ -510,6 +513,7 @@ function Node() {
     { shortcut: SHORTCUT.FOLDER_CUT, handler: () => actions.copyToClipboard("cut", selectedNodes), enabled: listKeys },
     { shortcut: SHORTCUT.FOLDER_PASTE, handler: () => void actions.paste(currentPath), enabled: listKeys },
     { shortcut: SHORTCUT.FOLDER_UNDO, handler: () => void actions.undo(), enabled: listKeys },
+    { shortcut: SHORTCUT.FOLDER_REDO, handler: () => void actions.redo(), enabled: listKeys },
     {
       shortcut: SHORTCUT.FOLDER_FILTER,
       handler: () => filterRef.current?.focus(),
