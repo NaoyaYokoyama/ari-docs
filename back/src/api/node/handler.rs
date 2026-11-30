@@ -102,7 +102,7 @@ pub async fn create_node(
         &conn,
         &state.config.folder_root,
         &user.user_id,
-        &[path.clone()],
+        std::slice::from_ref(&path),
     );
     audit::record(
         &conn,
@@ -143,23 +143,28 @@ pub async fn delete_node(
         &[join_path(&request.parent_path, &request.name)],
     )
     .map_err(to_api_error)?;
-    // すぐに消さず、ゴミ箱へ移す（FN0302-BR01）
-    let trash_id = trash::move_to_trash(
-        &conn,
-        &state.config,
-        &request.parent_path,
-        &request.node_type,
-        &request.name,
-        &user.user_id,
-    )
-    .map_err(to_api_error)?;
+    // すぐに消さず、ゴミ箱へ移す（FN0302-BR01）。ゴミ箱が別のドライブにあると写すので、別のスレッドで行う
+    let config = state.config.clone();
+    let (parent_path, node_type, name, user_id) = (
+        request.parent_path.clone(),
+        request.node_type.clone(),
+        request.name.clone(),
+        user.user_id.clone(),
+    );
+    let (conn, moved) = tokio::task::spawn_blocking(move || {
+        let moved = trash::move_to_trash(&conn, &config, &parent_path, &node_type, &name, &user_id);
+        (conn, moved)
+    })
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let trash_id = moved.map_err(to_api_error)?;
     // 消したものの入っていたフォルダに、消した人を記録する（FN0301-BR34）
     let path = join_path(&request.parent_path, &request.name);
     node::record_updates(
         &conn,
         &state.config.folder_root,
         &user.user_id,
-        &[path.clone()],
+        std::slice::from_ref(&path),
     );
     audit::record(
         &conn,
@@ -429,7 +434,7 @@ pub async fn rename_node(
         &conn,
         &state.config.folder_root,
         &user.user_id,
-        &[path.clone()],
+        std::slice::from_ref(&path),
     );
     let source = join_path(&request.parent_path, &request.name);
     let detail = format!("「{}」から", request.name);
@@ -519,12 +524,17 @@ pub async fn copy_nodes(
 ) -> Result<Json<CopyNodesResponse>, ApiError> {
     let conn = connection::connect();
     let user = auth::get_login_user(&conn, &state, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
-    let names = node::copy_nodes(
-        &state.config.folder_root,
-        &request.paths,
-        &request.dest_path,
-    )
-    .map_err(to_api_error)?;
+    // 大きなフォルダは写すのに時間がかかるので、別のスレッドで行う（ほかの要求を待たせない）
+    let (folder_root, paths, dest_path) = (
+        state.config.folder_root.clone(),
+        request.paths.clone(),
+        request.dest_path.clone(),
+    );
+    let names =
+        tokio::task::spawn_blocking(move || node::copy_nodes(&folder_root, &paths, &dest_path))
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .map_err(to_api_error)?;
     let copied: Vec<String> = names
         .iter()
         .map(|name| join_path(&request.dest_path, name))
@@ -737,20 +747,6 @@ fn percent_encode(value: &str) -> String {
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn percent_encode_japanese_name() {
-        assert_eq!(percent_encode("a b.txt"), "a%20b.txt");
-        assert_eq!(
-            percent_encode("議事録.xlsx"),
-            "%E8%AD%B0%E4%BA%8B%E9%8C%B2.xlsx"
-        );
-    }
-}
-
 fn to_lock_error(error: node_lock::LockError) -> ApiError {
     match error {
         node_lock::LockError::Invalid(message) => ApiError::new(StatusCode::BAD_REQUEST, message),
@@ -938,7 +934,7 @@ pub async fn restore_version(
         &conn,
         &state.config.folder_root,
         &user.user_id,
-        &[path.clone()],
+        std::slice::from_ref(&path),
     );
     audit::record(
         &conn,
@@ -952,4 +948,18 @@ pub async fn restore_version(
         },
     );
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn percent_encode_japanese_name() {
+        assert_eq!(percent_encode("a b.txt"), "a%20b.txt");
+        assert_eq!(
+            percent_encode("議事録.xlsx"),
+            "%E8%AD%B0%E4%BA%8B%E9%8C%B2.xlsx"
+        );
+    }
 }

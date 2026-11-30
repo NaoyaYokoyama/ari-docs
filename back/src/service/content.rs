@@ -71,31 +71,25 @@ pub fn save(
     let keep = server_settings::get(conn).history_keep;
     let tx = conn.unchecked_transaction()?;
     if !history_repo::exists(&tx, kind, content_id)? {
-        history_repo::add(
-            &tx,
-            kind,
-            content_id,
-            &current.title,
-            &current.content,
-            &current.updated_by,
-            &current.updated_at,
-            keep,
-        )?;
+        let before = history_repo::Version {
+            title: &current.title,
+            content: &current.content,
+            updated_by: &current.updated_by,
+            saved_at: &current.updated_at,
+        };
+        history_repo::add(&tx, kind, content_id, &before, keep)?;
     }
     if update()? == 0 {
         return Err(SaveError::NotFound);
     }
     let updated_at = fetch_updated_at()?;
-    history_repo::add(
-        &tx,
-        kind,
-        content_id,
+    let saved = history_repo::Version {
         title,
         content,
-        user_id,
-        &updated_at,
-        keep,
-    )?;
+        updated_by: user_id,
+        saved_at: &updated_at,
+    };
+    history_repo::add(&tx, kind, content_id, &saved, keep)?;
     tx.commit()?;
     Ok(updated_at)
 }

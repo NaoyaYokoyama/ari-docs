@@ -95,14 +95,14 @@ pub fn lock(
         )));
     }
     lock_repo::delete_stale(conn, now)?;
-    if let Some(lock) = lock_repo::find_by_path(conn, path, now)? {
-        if lock.user_id != user_id {
-            return Err(LockError::Busy(format!(
-                "{}さんがロックしています（{} まで）",
-                lock.display_name,
-                format_time(lock.expires_at)
-            )));
-        }
+    if let Some(lock) = lock_repo::find_by_path(conn, path, now)?
+        && lock.user_id != user_id
+    {
+        return Err(LockError::Busy(format!(
+            "{}さんがロックしています（{} まで）",
+            lock.display_name,
+            format_time(lock.expires_at)
+        )));
     }
     // 見張り・同期がまだ登録していなければ、ここで登録する
     let node_id = match node_repo::find_node_id_by_node_path(conn, path)? {

@@ -55,11 +55,14 @@ struct WindowTabs {
   maximized: bool,
 }
 
+// 閉じる前の確かめの答え（答えたタブと、確かめること）
+type CloseAnswer = (String, Vec<String>);
+
 #[derive(Default)]
 pub struct Tabs {
   windows: Mutex<HashMap<String, WindowTabs>>,
   // 閉じる前の確かめの答えの受け口（番号 → 受け口）
-  checks: Mutex<HashMap<u64, mpsc::Sender<(String, Vec<String>)>>>,
+  checks: Mutex<HashMap<u64, mpsc::Sender<CloseAnswer>>>,
   // 画面の配色が暗いか（画面が知らせる。まだなら None で OS に合わせる）。新しいウィンドウ・タブの下地の色に使う
   dark: Mutex<Option<bool>>,
   // ほかのウィンドウの帯へ落としたタブ（タブ → 移す先のウィンドウと位置）。ドラッグが終わってから移す（move_tab）

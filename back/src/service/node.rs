@@ -92,7 +92,7 @@ pub fn get_nodes(
 
     Ok(NodeResponse {
         current_path: current_path.to_string(),
-        nodes: nodes,
+        nodes,
     })
 }
 
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(resolve("/r", "").unwrap(), PathBuf::from("/r"));
         assert!(resolve("/r", "..").is_err());
         assert!(resolve("/r", "a/../../b").is_err());
-        assert!(resolve("/r", "//etc").is_ok_and(|p| p == PathBuf::from("/r/etc")));
+        assert!(resolve("/r", "//etc").is_ok_and(|p| p == *"/r/etc"));
     }
 
     #[test]

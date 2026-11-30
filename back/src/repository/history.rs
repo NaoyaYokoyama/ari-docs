@@ -45,20 +45,33 @@ pub fn exists(conn: &Connection, kind: &str, content_id: &str) -> Result<bool> {
     )
 }
 
+// 残す版の中身
+pub struct Version<'a> {
+    pub title: &'a str,
+    pub content: &'a str,
+    // 保存した人と日時（UTC の "YYYY-MM-DD HH:MM:SS"）
+    pub updated_by: &'a str,
+    pub saved_at: &'a str,
+}
+
 // 版を残し、keep 件を超えた古いものを消す（keep は管理者が決める。FN0902）
 pub fn add(
     conn: &Connection,
     kind: &str,
     content_id: &str,
-    title: &str,
-    content: &str,
-    updated_by: &str,
-    saved_at: &str,
+    version: &Version<'_>,
     keep: i64,
 ) -> Result<()> {
     conn.execute(
         "INSERT INTO content_history (kind, content_id, title, content, updated_by, saved_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        [kind, content_id, title, content, updated_by, saved_at],
+        [
+            kind,
+            content_id,
+            version.title,
+            version.content,
+            version.updated_by,
+            version.saved_at,
+        ],
     )?;
     conn.execute(
         "

@@ -177,9 +177,8 @@ pub async fn login(
         crate::service::audit::record_login(&conn, &state.config.mode, &login_id, name, ok, &from)
     };
 
-    auth::login(&conn, &state, &request.user_id, &request.password).map_err(|e| {
+    auth::login(&conn, &state, &request.user_id, &request.password).inspect_err(|_e| {
         record(false, "");
-        e
     }).map_err(|e| match e {
         auth::LoginError::Invalid => ApiError::new(
             StatusCode::UNAUTHORIZED,

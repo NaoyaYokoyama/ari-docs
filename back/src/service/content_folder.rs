@@ -301,7 +301,7 @@ mod tests {
         wiki_repo::create_wiki(&conn, "taro", "wk_1", "はじめに").unwrap();
         // 自分の中へは移せない
         assert!(matches!(
-            move_to(&conn, Kind::Wiki, "taro", &[a.clone()], &[], &b),
+            move_to(&conn, Kind::Wiki, "taro", std::slice::from_ref(&a), &[], &b),
             Err(FolderError::Invalid(_))
         ));
         move_to(&conn, Kind::Wiki, "taro", &[], &["wk_1".to_string()], &b).unwrap();
@@ -317,7 +317,7 @@ mod tests {
             &conn,
             Kind::Wiki,
             "taro",
-            &[b.clone()],
+            std::slice::from_ref(&b),
             &["wk_1".to_string()],
             "",
         )

@@ -41,7 +41,9 @@ const RESTART_DELAY: Duration = Duration::from_millis(1500);
 static ENABLED: AtomicBool = AtomicBool::new(false);
 // 更新の途中（2 つ同時に入れ替えない）
 static UPDATING: AtomicBool = AtomicBool::new(false);
-static CACHE: Mutex<Option<(Instant, Result<Option<Release>, String>)>> = Mutex::new(None);
+// 最後に調べた新しい版（調べた時刻と結果）
+type CheckedRelease = (Instant, Result<Option<Release>, String>);
+static CACHE: Mutex<Option<CheckedRelease>> = Mutex::new(None);
 
 pub fn enable() {
     ENABLED.store(true, Ordering::SeqCst);

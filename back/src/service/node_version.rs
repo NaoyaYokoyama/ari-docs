@@ -271,10 +271,10 @@ pub fn cleanup(conn: &Connection, config: &AppConfig) -> usize {
                 .metadata()
                 .and_then(|m| m.modified())
                 .is_ok_and(|time| time < day_ago);
-        if (!name.starts_with("restore-") && !known.contains(&name)) || temp_old {
-            if fs::remove_file(entry.path()).is_ok() {
-                removed += 1;
-            }
+        if ((!name.starts_with("restore-") && !known.contains(&name)) || temp_old)
+            && fs::remove_file(entry.path()).is_ok()
+        {
+            removed += 1;
         }
     }
     removed
