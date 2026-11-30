@@ -643,8 +643,9 @@ fn setup_status(data: State<AppData>) -> SetupStatus {
   data.status.lock().unwrap().clone()
 }
 
+// ネットワークのフォルダは答えが返るまで数十秒かかることがあるので、UI のスレッドで待たない（async。以下同じ）
 #[tauri::command]
-fn inspect_workspace(path: String) -> WorkspaceInfo {
+async fn inspect_workspace(path: String) -> WorkspaceInfo {
   WorkspaceInfo {
     has_ari_docs: Path::new(&path).join(".ari-docs").is_dir(),
   }
@@ -653,7 +654,7 @@ fn inspect_workspace(path: String) -> WorkspaceInfo {
 // 作業フォルダを変える。folder/ と .ari-docs/ を作って config.toml に保存し、アプリを再起動する
 // （バックエンドは同じプロセスで動いているため、再起動して新しい作業フォルダで起動し直す）
 #[tauri::command]
-fn change_workspace(path: String, app: AppHandle, data: State<AppData>) -> Result<(), String> {
+async fn change_workspace(path: String, app: AppHandle, data: State<'_, AppData>) -> Result<(), String> {
   if !data.status.lock().unwrap().can_change_workspace {
     return Err("作業フォルダを変えられません".to_string());
   }
@@ -672,7 +673,7 @@ fn change_workspace(path: String, app: AppHandle, data: State<AppData>) -> Resul
 // 初回起動の画面で使い方を選ぶ。config.toml に保存してアプリを再起動する（自分の PC のバックエンドを起動するため）。
 // server_url が空なら自分の PC だけ。あれば共有サーバーに登録し、そこで起動する（画面で接続を確かめてから渡す）
 #[tauri::command]
-fn complete_first_run(server_url: String, app: AppHandle, data: State<AppData>) -> Result<(), String> {
+async fn complete_first_run(server_url: String, app: AppHandle, data: State<'_, AppData>) -> Result<(), String> {
   let Some(app_dir) = &data.app_dir else {
     return Err("設定を保存できません".to_string());
   };
@@ -731,7 +732,7 @@ fn load_preferences(data: State<AppData>) -> HashMap<String, String> {
 }
 
 #[tauri::command]
-fn save_preferences(values: HashMap<String, String>, data: State<AppData>) -> Result<(), String> {
+async fn save_preferences(values: HashMap<String, String>, data: State<'_, AppData>) -> Result<(), String> {
   let Some(path) = preferences_path(&data) else {
     return Err("個人の設定を保存できません".to_string());
   };
@@ -740,7 +741,7 @@ fn save_preferences(values: HashMap<String, String>, data: State<AppData>) -> Re
 
 // 場所（自分の PC の名前・共有サーバー・起動したときの場所）を保存する。再起動はしない（docs の FN0002-BR20）
 #[tauri::command]
-fn save_places(places: Places, data: State<AppData>) -> Result<SetupStatus, String> {
+async fn save_places(places: Places, data: State<'_, AppData>) -> Result<SetupStatus, String> {
   let Some(path) = &data.config_path else {
     return Err("場所を保存できません".to_string());
   };
@@ -777,14 +778,15 @@ fn host_config(data: &AppData) -> Result<(PathBuf, DesktopConfig), String> {
 // この PC を共有サーバーとして公開する（docs の FN0005）。最初の管理者を登録して、自分の PC のデータ（ユーザー local）を
 // その管理者に移し、共有モードで 0.0.0.0 に待ち受けるよう設定してアプリを再起動する。
 // 先に設定を書き、データを移せなかったら設定を元に戻す（管理者のいない共有サーバーを公開しないため）
+// 自分の PC のデータを移し替え、パスワードを計算するので時間がかかる（UI のスレッドで待たない）
 #[tauri::command]
-fn publish_host(
+async fn publish_host(
   user_id: String,
   display_name: String,
   password: String,
   port: u16,
   app: AppHandle,
-  data: State<AppData>,
+  data: State<'_, AppData>,
 ) -> Result<(), String> {
   let (path, config) = host_config(&data)?;
   if config.shared_host {
@@ -808,7 +810,7 @@ fn publish_host(
 
 // 公開をやめる・また公開する（docs の FN0005-BR06）。共有サーバーとして使ったまま、待ち受けるアドレスだけを変えて再起動する
 #[tauri::command]
-fn set_publish(publish: bool, app: AppHandle, data: State<AppData>) -> Result<(), String> {
+async fn set_publish(publish: bool, app: AppHandle, data: State<'_, AppData>) -> Result<(), String> {
   let (path, mut config) = host_config(&data)?;
   if !config.shared_host {
     return Err("この PC は共有サーバーとして公開していません".to_string());
@@ -821,7 +823,7 @@ fn set_publish(publish: bool, app: AppHandle, data: State<AppData>) -> Result<()
 
 // 公開のポートを変える（FN0005-BR10）。ほかの PC は場所の URL を直す必要がある。再起動する
 #[tauri::command]
-fn set_host_port(port: u16, app: AppHandle, data: State<AppData>) -> Result<(), String> {
+async fn set_host_port(port: u16, app: AppHandle, data: State<'_, AppData>) -> Result<(), String> {
   let (path, mut config) = host_config(&data)?;
   if !config.shared_host {
     return Err("この PC は共有サーバーとして公開していません".to_string());
@@ -941,8 +943,9 @@ fn start_watcher(app: AppHandle) {
 }
 
 // 見張っているファイルの今の中身（画面がサーバーへアップロードする）
+// 大きなファイルでも UI のスレッドを止めないよう async にする
 #[tauri::command]
-fn read_watched(watch_id: u64, watches: State<Watches>) -> Result<tauri::ipc::Response, String> {
+async fn read_watched(watch_id: u64, watches: State<'_, Watches>) -> Result<tauri::ipc::Response, String> {
   let path = watches
     .items
     .lock()
@@ -1352,7 +1355,7 @@ mod tests {
     prepare_workspace(&dir).unwrap();
     assert!(dir.join("folder").is_dir());
     assert!(dir.join(".ari-docs").is_dir());
-    assert!(inspect_workspace(dir.to_string_lossy().to_string()).has_ari_docs);
+    assert!(tauri::async_runtime::block_on(inspect_workspace(dir.to_string_lossy().to_string())).has_ari_docs);
     fs::remove_dir_all(&dir).unwrap();
 
     assert!(prepare_workspace(Path::new("/no/such/folder")).is_err());

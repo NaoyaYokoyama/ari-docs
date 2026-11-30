@@ -58,8 +58,9 @@ fn resolve_staged(path: &str) -> Result<PathBuf, String> {
 }
 
 // 共有サーバーのファイル（画面がダウンロードしたもの）を一時フォルダに置き、その絶対パスを返す
+// 100 MB まで書くので、UI のスレッドを止めないよう async にする（ドラッグを始める start_drag_out は UI のスレッドのまま）
 #[tauri::command]
-pub fn stage_drag_file(request: Request<'_>) -> Result<String, String> {
+pub async fn stage_drag_file(request: Request<'_>) -> Result<String, String> {
   let (name, data) = crate::downloaded_file(&request)?;
   // 同じ名前のファイルを運んでも上書きしないよう、ファイルごとにフォルダを分ける（名前は数字だけ。消すときの目印）
   let millis = std::time::SystemTime::now()
