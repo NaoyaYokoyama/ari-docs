@@ -17,6 +17,7 @@ import {
   tabsAvailable,
 } from "@/app/tabs";
 import ContextMenu, { type ContextMenuItem } from "@/components/common/ContextMenu";
+import { AppMark, startWindowDrag, useStripMounted, WINDOW_DRAG_ATTR, WindowButtons } from "@/pages/common/WindowFrame";
 
 // タブを閉じる。保存していない変更などがあれば確かめる（どのタブの分もまとめて）
 export function useCloseTabs() {
@@ -80,6 +81,7 @@ export default function TabStrip() {
   const closeTabsChecked = useCloseTabs();
   const [menu, setMenu] = useState<{ x: number; y: number; label: string } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  useStripMounted();
 
   if (!list) {
     return null;
@@ -114,7 +116,10 @@ export default function TabStrip() {
     <div
       role="tablist"
       aria-label="タブ"
-      className="flex h-9 shrink-0 items-end gap-0.5 overflow-x-auto border-b border-border bg-muted/60 px-2 pt-1"
+      // OS の枠の代わり（アプリの名前・タブ・ ─ □ ×）。アプリの名前と空いているところをつかむとウィンドウが動く（WindowFrame.tsx）
+      {...{ [WINDOW_DRAG_ATTR]: "" }}
+      onMouseDown={startWindowDrag}
+      className="flex h-9 shrink-0 items-stretch border-b border-border bg-muted/60 pl-2"
       // 帯の空いているところへ落としたら一番右へ（ほかのウィンドウのタブなら、このウィンドウへ移す）
       onDragOver={(event) => {
         if (isTabDrag(event)) {
@@ -131,6 +136,8 @@ export default function TabStrip() {
         setDragging(null);
       }}
     >
+      <AppMark />
+      <div className="flex min-w-0 items-end gap-0.5 overflow-x-auto pt-1">
       {list.tabs.map((tab, index) => {
         const active = tab.label === list.active;
         const title = tab.title || "読み込み中…";
@@ -222,6 +229,9 @@ export default function TabStrip() {
       >
         <Plus size={14} />
       </button>
+      </div>
+      <div {...{ [WINDOW_DRAG_ATTR]: "" }} className="min-w-10 flex-1" />
+      <WindowButtons />
       <ContextMenu position={menu} items={menuItems} onClose={() => setMenu(null)} />
     </div>
   );

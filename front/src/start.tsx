@@ -6,6 +6,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import { applyWindowStart } from "@/app/windows";
+import WindowFrame from "@/pages/common/WindowFrame";
 
 import App from "./app/App";
 import DesktopGate from "./app/DesktopGate";
@@ -15,6 +16,8 @@ applyWindowStart();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <BrowserRouter>
+    {/* ウィンドウの枠（デスクトップアプリ。四辺のつかむところと、タブの帯の無い画面の上の枠） */}
+    <WindowFrame />
     <DesktopGate>
       <App />
     </DesktopGate>

@@ -305,7 +305,9 @@ fn build_window<R: Runtime>(
   let mut builder = WindowBuilder::new(app, &label)
     .title("ari-docs")
     .inner_size(size.width, size.height)
-    .resizable(true);
+    .resizable(true)
+    // OS の枠は出さず、タブの帯がアプリの名前・ ─ □ × を描く（ブラウザと同じ。画面の WindowFrame.tsx）
+    .decorations(false);
   if let Some(position) = position {
     builder = builder.position(position.x, position.y);
   }
