@@ -53,6 +53,8 @@ pub struct Tabs {
   checks: Mutex<HashMap<u64, mpsc::Sender<(String, Vec<String>)>>>,
   // 画面の配色が暗いか（画面が知らせる。まだなら None で OS に合わせる）。新しいウィンドウ・タブの下地の色に使う
   dark: Mutex<Option<bool>>,
+  // ほかのウィンドウの帯へ落としたタブ（タブ → 移す先のウィンドウと位置）。ドラッグが終わってから移す（move_tab）
+  pending_moves: Mutex<HashMap<String, (String, usize)>>,
 }
 
 // 画面の背景（global.css の --background。ライト oklch(1 0 0)・ダーク oklch(0.145 0 0)）。
@@ -675,15 +677,23 @@ pub fn set_tab_title(title: String, webview: Webview, app: AppHandle) {
 
 // タブを並べ替える（帯でドラッグ）
 #[tauri::command]
-pub fn move_tab(label: String, index: usize, webview: Webview, app: AppHandle) -> Result<(), String> {
+pub async fn move_tab(label: String, index: usize, webview: Webview, app: AppHandle) -> Result<(), String> {
   let tabs = app.state::<Tabs>();
   let Some(window_label) = window_of_tab(&tabs, &label) else {
     return Ok(());
   };
-  // ほかのウィンドウの帯へ落としたら、そのウィンドウへ移す
+  // ほかのウィンドウの帯へ落としたら、そのウィンドウへ移す。ただし移すのはドラッグが終わってから
+  // （元のタブがまだドラッグの途中で画面を付け替えると、Windows では固まることがあるため。tab_drag_end が移す）。
+  // ドラッグの終わりが届かなかったときのために、少し待っても残っていればここで移す
   let target = webview.window();
   if target.label() != window_label {
-    return transfer_tab(&app, &label, &target, Some(index));
+    lock(&tabs.pending_moves).insert(label.clone(), (target.label().to_string(), index));
+    let app = app.clone();
+    std::thread::spawn(move || {
+      std::thread::sleep(Duration::from_millis(1500));
+      let _ = run_pending_move(&app, &label);
+    });
+    return Ok(());
   }
   if let Some(state) = lock(&tabs.windows).get_mut(&window_label) {
     if let Some(from) = state.tabs.iter().position(|tab| tab.label == label) {
@@ -697,10 +707,26 @@ pub fn move_tab(label: String, index: usize, webview: Webview, app: AppHandle) -
   Ok(())
 }
 
-// タブを帯の外へ落としたとき（ブラウザと同じ）。ほかのウィンドウの上ならそのウィンドウへ移し、
+// ほかのウィンドウの帯へ落としたタブを移す（まだなら）。移したら true
+fn run_pending_move<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<bool, String> {
+  let Some((window_label, index)) = lock(&app.state::<Tabs>().pending_moves).remove(label) else {
+    return Ok(false);
+  };
+  let Some(target) = app.get_window(&window_label) else {
+    return Ok(false);
+  };
+  transfer_tab(app, label, &target, Some(index))?;
+  Ok(true)
+}
+
+// タブのドラッグが終わったとき（元のタブが呼ぶ。ブラウザと同じ）。ほかのウィンドウの帯へ落としていればそこへ移す。
+// どの帯にも落とさなかったら（dropped が false）、ほかのウィンドウの上ならそのウィンドウへ移し、
 // どのウィンドウの外なら新しいウィンドウにする（タブが 1 つだけなら、そのウィンドウを動かす）。自分のウィンドウの中なら何もしない
 #[tauri::command]
-pub async fn tab_dropped_outside(label: String, app: AppHandle) -> Result<(), String> {
+pub async fn tab_drag_end(label: String, dropped: bool, app: AppHandle) -> Result<(), String> {
+  if run_pending_move(&app, &label)? || dropped {
+    return Ok(());
+  }
   let tabs = app.state::<Tabs>();
   let Some(from_label) = window_of_tab(&tabs, &label) else {
     return Ok(());

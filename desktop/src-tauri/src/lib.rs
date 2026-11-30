@@ -1281,7 +1281,7 @@ pub fn run() {
       tabs::select_tab,
       tabs::set_tab_title,
       tabs::move_tab,
-      tabs::tab_dropped_outside,
+      tabs::tab_drag_end,
       tabs::tab_close_reasons,
       tabs::close_tabs,
       tabs::close_check_reply,

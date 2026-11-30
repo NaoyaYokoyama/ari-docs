@@ -12,7 +12,7 @@ import {
   openNewTab,
   reopenTab,
   tabCloseReasons,
-  tabDroppedOutside,
+  tabDragEnd,
   type TabList,
   tabsAvailable,
 } from "@/app/tabs";
@@ -155,10 +155,9 @@ export default function TabStrip() {
             }}
             onDragEnd={(event) => {
               setDragging(null);
-              // どの帯にも落とさなかった: ほかのウィンドウの上ならそこへ移し、外なら新しいウィンドウにする（ブラウザと同じ）
-              if (event.dataTransfer.dropEffect === "none") {
-                tabDroppedOutside(tab.label).catch(console.error);
-              }
+              // ほかのウィンドウの帯へ落としたものはここで移す（ドラッグの途中で移すと固まるため）。どの帯にも落とさなかったら、
+              // ほかのウィンドウの上ならそこへ移し、外なら新しいウィンドウにする（ブラウザと同じ。tabs.rs の tab_drag_end）
+              tabDragEnd(tab.label, event.dataTransfer.dropEffect !== "none").catch(console.error);
             }}
             onDragOver={(event) => {
               if (isTabDrag(event)) {

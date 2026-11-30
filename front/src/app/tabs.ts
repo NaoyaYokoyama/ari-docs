@@ -134,9 +134,9 @@ export function moveTab(label: string, index: number) {
   return invoke("move_tab", { label, index });
 }
 
-// 帯の外へ落とした（ほかのウィンドウへ移す・新しいウィンドウにする。tabs.rs の tab_dropped_outside）
-export function tabDroppedOutside(label: string) {
-  return invoke("tab_dropped_outside", { label });
+// タブのドラッグが終わった（ほかのウィンドウへ移す・新しいウィンドウにする。dropped はどこかの帯に落としたか。tabs.rs の tab_drag_end）
+export function tabDragEnd(label: string, dropped: boolean) {
+  return invoke("tab_drag_end", { label, dropped });
 }
 
 export function reopenTab() {
