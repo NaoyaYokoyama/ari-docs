@@ -19,7 +19,7 @@ export function getServerUpdate(refresh = false) {
 
 // GitHub の最新の版を取ってきて入れ替える。答えを返したあと、サーバーは起動し直す
 export function applyServerUpdate() {
-  return post<{ message: string }>("/api/server-update/apply", {});
+  return post<{ message: string }>("/api/server-update/apply", {}, { long: true });
 }
 
 // 管理者が上げたサーバー一式（.tar.gz）と署名（.sig）で入れ替える

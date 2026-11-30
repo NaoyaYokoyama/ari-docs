@@ -17,7 +17,7 @@ export function getBackups() {
 }
 
 export function createBackup() {
-  return post<MessageResponse>("/api/backups/create", {});
+  return post<MessageResponse>("/api/backups/create", {}, { long: true });
 }
 
 export function deleteBackup(backupId: string) {
@@ -25,7 +25,7 @@ export function deleteBackup(backupId: string) {
 }
 
 export function restoreBackup(backupId: string) {
-  return post<MessageResponse>("/api/backups/restore", { backupId });
+  return post<MessageResponse>("/api/backups/restore", { backupId }, { long: true });
 }
 
 export function downloadBackup(backupId: string) {

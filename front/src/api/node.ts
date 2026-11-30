@@ -44,11 +44,15 @@ export function deleteNode(
   nodeType: NodeType,
   name: string,
 ) {
-  return post<{ trashId: string }>("/api/nodes/delete", {
-    parentPath,
-    nodeType,
-    name,
-  });
+  return post<{ trashId: string }>(
+    "/api/nodes/delete",
+    {
+      parentPath,
+      nodeType,
+      name,
+    },
+    { long: true },
+  );
 }
 
 export function openNode(
@@ -81,7 +85,7 @@ export function downloadVersion(path: string, versionId: string) {
 
 // 以前の版に戻す（今の中身も以前の版として残る）
 export function restoreVersion(path: string, versionId: string) {
-  return post("/api/nodes/versions/restore", { path, versionId });
+  return post("/api/nodes/versions/restore", { path, versionId }, { long: true });
 }
 
 // ロック中のファイルの一覧（期限の近い順）
@@ -101,12 +105,12 @@ export function updateNodeDescription(path: string, description: string) {
 
 // paths を destPath のフォルダへ移す
 export function moveNodes(paths: string[], destPath: string) {
-  return post("/api/nodes/move", { paths, destPath });
+  return post("/api/nodes/move", { paths, destPath }, { long: true });
 }
 
 // paths を destPath のフォルダへ複製する。同じ名前があれば「 - コピー」を付けた名前になる
 export function copyNodes(paths: string[], destPath: string) {
-  return post<{ names: string[] }>("/api/nodes/copy", { paths, destPath });
+  return post<{ names: string[] }>("/api/nodes/copy", { paths, destPath }, { long: true });
 }
 
 export function downloadNode(path: string) {

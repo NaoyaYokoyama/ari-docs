@@ -460,7 +460,7 @@ pub async fn update_description(
     Json(request): Json<NodeDescriptionRequest>,
 ) -> Result<StatusCode, ApiError> {
     let conn = connection::connect();
-    auth::get_login_user(&conn, &state, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let user = auth::get_login_user(&conn, &state, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
     node::update_description(
         &conn,
         &state.config.folder_root,
@@ -468,6 +468,25 @@ pub async fn update_description(
         &request.description,
     )
     .map_err(to_api_error)?;
+    // 説明は全員で使うものなので、変更の記録に残す（FN0905-BR02）
+    let path = request.path.trim_matches('/');
+    let detail = if request.description.trim().is_empty() {
+        "説明を消した".to_string()
+    } else {
+        format!("「{}」", request.description.trim())
+    };
+    audit::record(
+        &conn,
+        &state.config.mode,
+        &user,
+        audit::FILE_DESCRIBE,
+        audit::Change {
+            target: path,
+            target_name: path.rsplit('/').next().unwrap_or_default(),
+            detail: &detail,
+            ..Default::default()
+        },
+    );
     Ok(StatusCode::NO_CONTENT)
 }
 

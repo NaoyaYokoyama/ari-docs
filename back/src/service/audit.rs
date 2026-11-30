@@ -13,6 +13,7 @@ use crate::service::server_settings;
 pub const FILE_CREATE: &str = "file.create";
 pub const FILE_UPLOAD: &str = "file.upload";
 pub const FILE_RENAME: &str = "file.rename";
+pub const FILE_DESCRIBE: &str = "file.describe";
 pub const FILE_MOVE: &str = "file.move";
 pub const FILE_COPY: &str = "file.copy";
 pub const FILE_DELETE: &str = "file.delete";

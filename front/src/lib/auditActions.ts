@@ -5,6 +5,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "file.create": "作成",
   "file.upload": "アップロード",
   "file.rename": "名前の変更",
+  "file.describe": "説明の変更",
   "file.move": "移動",
   "file.copy": "コピー",
   "file.delete": "ゴミ箱へ",

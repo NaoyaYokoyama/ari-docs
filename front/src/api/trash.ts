@@ -11,13 +11,13 @@ export function getTrash() {
 // 元の場所に戻す。戻した場所（folder/ からのパス）を返す。
 // destination は、元のフォルダが無いものを戻すフォルダ（一番上は空）。省くと元のフォルダを作り直す（FN0302-BR10）
 export function restoreTrash(trashIds: string[], destination?: string) {
-  return post<MessageResponse & { data: string[] }>("/api/trash/restore", { trashIds, destination });
+  return post<MessageResponse & { data: string[] }>("/api/trash/restore", { trashIds, destination }, { long: true });
 }
 
 export function deleteTrash(trashIds: string[]) {
-  return post<MessageResponse>("/api/trash/delete", { trashIds });
+  return post<MessageResponse>("/api/trash/delete", { trashIds }, { long: true });
 }
 
 export function emptyTrash() {
-  return post<MessageResponse>("/api/trash/empty", {});
+  return post<MessageResponse>("/api/trash/empty", {}, { long: true });
 }

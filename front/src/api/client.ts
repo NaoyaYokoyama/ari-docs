@@ -122,9 +122,38 @@ async function toError(response: Response) {
   return new HttpError("Request failed", response.status);
 }
 
+// ふつうの操作（一覧・検索・保存など）の待ち時間の上限。共有サーバーが止まった・ネットワークが切れたときに、
+// 答えを待ち続けないように。時間のかかる操作（バックアップ・大きなフォルダのコピーなど）は long を渡して待つ。
+// ファイルのダウンロード・アップロード（getBlob・postBlob・postForm など）は大きさで時間が変わるので上限を付けない
+const TIMEOUT_MS = 60_000;
+
+export type RequestOptions = {
+  // 時間のかかる操作（待ち時間の上限を付けない）
+  long?: boolean;
+};
+
+function timeoutSignal(options?: RequestOptions) {
+  return options?.long || typeof AbortSignal.timeout !== "function" ? undefined : AbortSignal.timeout(TIMEOUT_MS);
+}
+
+// 上限まで答えが無かったときの文にする（呼んだ側は errorMessage でこの文を出す）
+async function fetchWithin(url: string, init: RequestInit, options?: RequestOptions) {
+  try {
+    return await fetch(url, { ...init, signal: timeoutSignal(options) });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new HttpError(
+        "サーバーが応答しません。共有サーバーが動いているか、ネットワークを確かめてください",
+        0,
+      );
+    }
+    throw error;
+  }
+}
+
 // 未ログイン（401）ならログイン画面へ移る。ログインの確認（/api/me）では移らないように false を渡す
 export async function get<T>(url: string, redirectOnUnauthorized = true): Promise<T> {
-  const response = await fetch(baseUrl + url, {
+  const response = await fetchWithin(baseUrl + url, {
     credentials: "include",
     headers: authHeaders(),
   });
@@ -141,16 +170,20 @@ export async function get<T>(url: string, redirectOnUnauthorized = true): Promis
   return response.json();
 }
 
-export async function post<T>(url: string, body: unknown): Promise<T> {
-  const response = await fetch(baseUrl + url, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders(),
+export async function post<T>(url: string, body: unknown, options?: RequestOptions): Promise<T> {
+  const response = await fetchWithin(
+    baseUrl + url,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders(),
+      },
+      body: JSON.stringify(body),
     },
-    body: JSON.stringify(body),
-  });
+    options,
+  );
 
   if (!response.ok) {
     throw await toError(response);
