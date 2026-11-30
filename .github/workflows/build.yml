@@ -286,18 +286,19 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
-          for pair in "利用の手引き:00_ari-docs_user-guide" "導入と運用の手引き:01_ari-docs_admin-guide"; do
-            src="dist/${pair##*:}_${version}.pdf"
+          # 利用規約（LICENSE）も同じく、この版のものに置き換える
+          for pair in "利用の手引き.pdf:dist/00_ari-docs_user-guide_${version}.pdf" "導入と運用の手引き.pdf:dist/01_ari-docs_admin-guide_${version}.pdf" "LICENSE:LICENSE"; do
+            src="${pair#*:}"
             if [ ! -f "$src" ]; then
-              echo "::warning::$src がありません（トップの説明書を置き換えません）"
+              echo "::warning::$src がありません（トップの ${pair%%:*} を置き換えません）"
               continue
             fi
-            path="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "${pair%%:*}.pdf")"
+            path="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "${pair%%:*}")"
             sha="$(gh api "repos/$RELEASE_REPO/contents/$path" -q .sha 2>/dev/null || true)"
             python3 - "$src" "$TAG" "$sha" > body.json <<'PY'
           import base64, json, sys
           src, tag, sha = sys.argv[1:4]
-          body = {"message": f"説明書を {tag} のものにする", "content": base64.b64encode(open(src, "rb").read()).decode()}
+          body = {"message": f"説明書・利用規約を {tag} のものにする", "content": base64.b64encode(open(src, "rb").read()).decode()}
           if sha:
               body["sha"] = sha
           print(json.dumps(body))
