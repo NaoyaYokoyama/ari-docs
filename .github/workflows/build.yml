@@ -82,6 +82,23 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo test
 
+      # 画面の自動のテスト（front/e2e）。使い捨ての作業フォルダで個人用のサーバーを起動し、
+      # Actions の Ubuntu に入っている Chrome で操作する（Note・Folder とゴミ箱・タスク・検索）
+      - name: 画面のテスト（Linux）
+        if: runner.os == 'Linux'
+        working-directory: front
+        run: npm run e2e
+
+      - name: 画面のテストの結果（失敗したとき）
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: e2e-report
+          path: |
+            front/playwright-report
+            front/test-results
+          retention-days: 7
+
       # 文字認識の部品（ONNX Runtime）が使う C++ のランタイムの DLL を、Visual Studio の配布用のフォルダから取り、
       # インストーラーで exe の横に置く（tauri.vcruntime.conf.json を配布物のビルドのときだけ足す）。入っていない PC でも起動できるように（docs の OP0002）
       - name: C++ のランタイムの DLL（Windows）

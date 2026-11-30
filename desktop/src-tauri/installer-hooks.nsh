@@ -2,18 +2,26 @@
 ;; 使い方（個人用 / 共有サーバーに接続）を選ぶページを出し、インストール後に exe のフォルダの config.toml を書く。
 ;; 共有サーバーを選んだときは、次へ進む前に接続できるかを確かめる（AriCheckServer）
 ;; - Tauri のテンプレートはこのファイルをページの定義より前に読み込むため、このページは最初に出る
-;; - config.toml が既にある（上書きインストール）・サイレントインストールのときはページを出さず、config.toml も書かない
-;;   （サイレントのときはアプリの初回起動の画面で選ぶ）
+;; - config.toml が既にある（上書きインストール）・サイレントインストールのときはページを出さない
+;; - 情報システムの担当者が全員の PC に一度に入れるときは、コマンドで使い方を渡せる（docs の OP0002）:
+;;     /S /SERVER=http://ari-server:8080   共有サーバーに接続する（接続は確かめない）
+;;     /S /MODE=local                      個人用
+;;   どちらも無いサイレントインストール（アプリの更新もこれ）は config.toml を書かない（アプリの初回起動の画面で選ぶ）。
+;;   画面を出すインストールで /SERVER を渡すと、その URL を入れた状態でページを出す
 ;; - config.toml は Rust の toml で読むため UTF-8 で読める ASCII だけを書く（形式は src/lib.rs の DesktopConfig）
 
 !include nsDialogs.nsh
 !include LogicLib.nsh
+!include FileFunc.nsh
 
 Var AriMode
 Var AriServerUrl
 Var AriRadioLocal
 Var AriRadioServer
 Var AriUrlText
+Var AriError
+Var AriOptServer
+Var AriOptMode
 
 Page custom AriModePageCreate AriModePageLeave
 
@@ -45,34 +53,90 @@ Function AriModePageCreate
   ${NSD_CreateText} 12u 90u 80% 12u "http://"
   Pop $AriUrlText
 
-  ${NSD_Check} $AriRadioLocal
+  Call AriReadOptions
+  ${If} $AriOptServer != ""
+    ${NSD_SetText} $AriUrlText $AriOptServer
+    ${NSD_Check} $AriRadioServer
+  ${Else}
+    ${NSD_Check} $AriRadioLocal
+  ${EndIf}
   nsDialogs::Show
+FunctionEnd
+
+;; コマンドの /SERVER= と /MODE= を読む（無ければ空）
+Function AriReadOptions
+  Push $0
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/SERVER=" $AriOptServer
+  ${If} ${Errors}
+    StrCpy $AriOptServer ""
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/MODE=" $AriOptMode
+  ${If} ${Errors}
+    StrCpy $AriOptMode ""
+  ${EndIf}
+  ClearErrors
+  Pop $0
+FunctionEnd
+
+;; $AriServerUrl を確かめて終わりの / を除く。だめなら $AriError に理由（よければ空）
+Function AriCheckUrl
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  StrCpy $AriError ""
+  StrCpy $1 $AriServerUrl 7
+  StrCpy $2 $AriServerUrl 8
+  ${If} $1 != "http://"
+  ${AndIf} $2 != "https://"
+    StrCpy $AriError "サーバーの URL は http:// か https:// で始めてください。"
+    Goto ari_check_url_done
+  ${EndIf}
+  ; 終わりの / を除く（アプリの設定画面と同じ形で保存する）
+  ${Do}
+    StrCpy $1 $AriServerUrl 1 -1
+    ${If} $1 != "/"
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $AriServerUrl $AriServerUrl -1
+  ${Loop}
+  ${If} $AriServerUrl == "http:"
+  ${OrIf} $AriServerUrl == "https:"
+    StrCpy $AriError "サーバーの URL を入力してください。"
+    Goto ari_check_url_done
+  ${EndIf}
+  ; config.toml の文字列を壊す文字（引用符・円記号）と空白は受けない
+  StrLen $3 $AriServerUrl
+  StrCpy $4 0
+  ${DoWhile} $4 < $3
+    StrCpy $1 $AriServerUrl 1 $4
+    ${If} $1 == '"'
+    ${OrIf} $1 == "\"
+    ${OrIf} $1 == " "
+      StrCpy $AriError "サーバーの URL に使えない文字（空白・引用符・円記号）があります。"
+      ${ExitDo}
+    ${EndIf}
+    IntOp $4 $4 + 1
+  ${Loop}
+  ari_check_url_done:
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
 FunctionEnd
 
 Function AriModePageLeave
   ${NSD_GetState} $AriRadioServer $0
   ${If} $0 == ${BST_CHECKED}
     ${NSD_GetText} $AriUrlText $AriServerUrl
-    StrCpy $1 $AriServerUrl 7
-    StrCpy $2 $AriServerUrl 8
-    ${If} $1 != "http://"
-    ${AndIf} $2 != "https://"
-      MessageBox MB_ICONEXCLAMATION "サーバーの URL は http:// か https:// で始めてください。"
+    Call AriCheckUrl
+    ${If} $AriError != ""
+      MessageBox MB_ICONEXCLAMATION $AriError
       Abort
     ${EndIf}
-    ${If} $AriServerUrl == "http://"
-    ${OrIf} $AriServerUrl == "https://"
-      MessageBox MB_ICONEXCLAMATION "サーバーの URL を入力してください。"
-      Abort
-    ${EndIf}
-    ; 終わりの / を除く（アプリの設定画面と同じ形で保存する）
-    ${Do}
-      StrCpy $1 $AriServerUrl 1 -1
-      ${If} $1 != "/"
-        ${ExitDo}
-      ${EndIf}
-      StrCpy $AriServerUrl $AriServerUrl -1
-    ${Loop}
     Call AriCheckServer
     StrCpy $AriMode "server"
   ${Else}
@@ -107,6 +171,20 @@ Function AriCheckServer
 FunctionEnd
 
 !macro NSIS_HOOK_POSTINSTALL
+  ; 画面を出さないインストールは、コマンドで渡した使い方を使う（だめな URL なら書かず、初回起動の画面で選ぶ）
+  ${If} $AriMode == ""
+  ${AndIf} ${Silent}
+    Call AriReadOptions
+    ${If} $AriOptServer != ""
+      StrCpy $AriServerUrl $AriOptServer
+      Call AriCheckUrl
+      ${If} $AriError == ""
+        StrCpy $AriMode "server"
+      ${EndIf}
+    ${ElseIf} $AriOptMode == "local"
+      StrCpy $AriMode "local"
+    ${EndIf}
+  ${EndIf}
   ${If} $AriMode != ""
   ${AndIfNot} ${FileExists} "$INSTDIR\config.toml"
     FileOpen $0 "$INSTDIR\config.toml" w

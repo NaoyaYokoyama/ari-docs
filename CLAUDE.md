@@ -28,7 +28,7 @@
 - `cd back && cargo build`（**警告もゼロにする**）
 - `cd desktop/src-tauri && cargo build`（**警告もゼロにする**）
 
-テストは `cd back && cargo test`、`cd desktop/src-tauri && cargo test`。
+テストは `cd back && cargo test`、`cd desktop/src-tauri && cargo test`。画面の自動のテストは `cd front && npm run e2e`（Playwright。`front/e2e/`。使い捨ての作業フォルダで個人用のサーバーを 8080 番で起動し、PC の Chrome で操作する。開発用のサーバー（cargo run）は止めてから流す。Actions の Linux でも流す）。画面の主な流れを変えたら e2e も直す
 
 ## 仕様（決定済み）
 

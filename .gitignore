@@ -45,3 +45,7 @@ back/models/
 back/data/trash/
 back/data/desktop.toml
 back/data/preferences.json
+
+# 画面の自動のテスト（front/e2e）の結果
+front/test-results/
+front/playwright-report/
