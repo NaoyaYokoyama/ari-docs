@@ -1302,6 +1302,7 @@ pub fn run() {
         tabs::request_close_window(window.app_handle(), window.label());
       }
       tauri::WindowEvent::Resized(_) => tabs::window_resized(window),
+      tauri::WindowEvent::Focused(true) => tabs::window_focused(window),
       tauri::WindowEvent::Destroyed => tabs::forget_window(window.app_handle(), window.label()),
       _ => {}
     })

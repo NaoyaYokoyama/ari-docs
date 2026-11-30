@@ -34,6 +34,7 @@ const DROP_FALLBACK: Duration = Duration::from_millis(1000);
 static NEXT_WINDOW: AtomicU64 = AtomicU64::new(1);
 static NEXT_TAB: AtomicU64 = AtomicU64::new(0);
 static NEXT_CHECK: AtomicU64 = AtomicU64::new(1);
+static NEXT_FOCUS: AtomicU64 = AtomicU64::new(1);
 
 struct Tab {
   label: String,
@@ -65,6 +66,9 @@ pub struct Tabs {
   pending_moves: Mutex<HashMap<String, (String, usize)>>,
   // 閉じる前の確かめの途中のウィンドウ（× を続けて押しても 1 回だけ確かめる）
   closing: Mutex<HashSet<String>>,
+  // ウィンドウを最後に使った順（ウィンドウ → 番号。大きいほど新しい）。重なっているウィンドウのうち前にあるものを選ぶため
+  // （OS は最後に使ったウィンドウを前に出す）
+  focused_at: Mutex<HashMap<String, u64>>,
 }
 
 // 画面の背景（global.css の --background。ライト oklch(1 0 0)・ダーク oklch(0.145 0 0)）。
@@ -242,8 +246,10 @@ fn on_main<R: Runtime, T: Send + 'static>(
 
 // 選んでいるタブだけを見せる（先に見せてから隠す。間に何も無い画面が見えないように）。
 // UI のスレッドでまとめて行い、そのときの選んでいるタブを見る（続けて切り替えたときに、見せる・隠すが入り混じって
-// どのタブも見えなくなったり、帯と中身が食い違ったりしないように）
-fn refresh_view<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
+// どのタブも見えなくなったり、帯と中身が食い違ったりしないように）。
+// focus なら選んでいるタブに入力を移す。使っていないウィンドウでは移さない（画面に入力を移すと、OS がそのウィンドウを
+// 前に出すため。タブを移した後の元のウィンドウが、移した先のウィンドウの前に戻ってこないように）
+fn refresh_view<R: Runtime>(app: &AppHandle<R>, window_label: &str, focus: bool) {
   let handle = app.clone();
   let window_label = window_label.to_string();
   let _ = app.run_on_main_thread(move || {
@@ -261,7 +267,9 @@ fn refresh_view<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
     };
     if let Some(webview) = app.get_webview(&active) {
       let _ = webview.show();
-      let _ = webview.set_focus();
+      if focus {
+        let _ = webview.set_focus();
+      }
     }
     for label in labels.iter().filter(|label| **label != active) {
       if let Some(webview) = app.get_webview(label) {
@@ -343,7 +351,7 @@ fn add_tab<R: Runtime>(
     publish(app, window.label());
     return Err(format!("タブを開けません: {e}"));
   }
-  refresh_view(app, window.label());
+  refresh_view(app, window.label(), true);
   publish(app, window.label());
   Ok(label)
 }
@@ -420,13 +428,14 @@ fn transfer_tab<R: Runtime>(
   let webview = app.get_webview(label).ok_or_else(|| "タブが見つかりません".to_string())?;
   let target = to.clone();
   // 付け替えと大きさ合わせは UI のスレッドで続けて行う（on_main。ほかのスレッドから付け替えると固まることがある）。
+  // 移す先が閉じかけていないかを先に確かめる（閉じかけのウィンドウへ付け替えると、Tauri の中でタブの画面が消え、
+  // アプリが落ちる）。UI のスレッドの中なので、確かめてから付け替えるまでの間にウィンドウが閉じることは無い。
   // 大きさは移した先のウィンドウいっぱいにする（ウィンドウの大きさに合わせて広げる割合も、移した先で決め直される）
   on_main(app, move || -> Result<(), String> {
+    let size = target.inner_size().map_err(|_| "移す先のウィンドウが閉じています".to_string())?;
     webview.reparent(&target).map_err(|e| format!("タブを移せません: {e}"))?;
-    if let Ok(size) = target.inner_size() {
-      let _ = webview.set_position(PhysicalPosition::new(0, 0));
-      let _ = webview.set_size(size);
-    }
+    let _ = webview.set_position(PhysicalPosition::new(0, 0));
+    let _ = webview.set_size(size);
     Ok(())
   })??;
   let emptied = {
@@ -456,15 +465,17 @@ fn transfer_tab<R: Runtime>(
     state.active = label.to_string();
     emptied
   };
-  refresh_view(app, to.label());
-  publish(app, to.label());
+  // 移した先のウィンドウを前に出してから、移したタブに入力を移す（順に UI のスレッドで動く）。元のウィンドウには入力を移さない
   let _ = to.set_focus();
+  note_focus(app, to.label());
+  refresh_view(app, to.label(), true);
+  publish(app, to.label());
   if emptied {
     if let Some(window) = app.get_window(&from_label) {
       let _ = window.destroy();
     }
   } else {
-    refresh_view(app, &from_label);
+    refresh_view(app, &from_label, false);
     publish(app, &from_label);
   }
   Ok(())
@@ -482,11 +493,34 @@ fn window_contains<R: Runtime>(window: &Window<R>, x: f64, y: f64) -> bool {
   x >= left && y >= top && x < left + size.width as f64 && y < top + size.height as f64
 }
 
+// 点（画面の座標）にあるウィンドウ。重なっていれば前にあるもの（最後に使ったもの）
+fn window_under<R: Runtime>(app: &AppHandle<R>, x: f64, y: f64) -> Option<Window<R>> {
+  let tabs = app.state::<Tabs>();
+  let labels: Vec<String> = lock(&tabs.windows).keys().cloned().collect();
+  let order = lock(&tabs.focused_at).clone();
+  labels
+    .iter()
+    .filter_map(|label| app.get_window(label))
+    .filter(|window| window_contains(window, x, y))
+    .max_by_key(|window| order.get(window.label()).copied().unwrap_or(0))
+}
+
+fn note_focus<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
+  let at = NEXT_FOCUS.fetch_add(1, Ordering::Relaxed);
+  lock(&app.state::<Tabs>().focused_at).insert(window_label.to_string(), at);
+}
+
+// ウィンドウを使い始めた（lib.rs。前に出た）
+pub fn window_focused<R: Runtime>(window: &Window<R>) {
+  note_focus(window.app_handle(), window.label());
+}
+
 // ウィンドウが閉じたら、そのタブを忘れる
 pub fn forget_window<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
   let tabs = app.state::<Tabs>();
   lock(&tabs.windows).remove(window_label);
   lock(&tabs.closing).remove(window_label);
+  lock(&tabs.focused_at).remove(window_label);
 }
 
 // ウィンドウの大きさが変わった（lib.rs。UI のスレッド）。最大化したか・戻したかを帯に知らせる（□ の絵）
@@ -548,7 +582,7 @@ fn close_tab_now<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<(), Stri
     return Ok(());
   }
   // 次のタブを見せてから閉じる（間に何も無い画面が見えないように）
-  refresh_view(app, &window_label);
+  refresh_view(app, &window_label, true);
   if let Some(webview) = app.get_webview(label) {
     webview.close().map_err(|e| format!("タブを閉じられません: {e}"))?;
   }
@@ -656,7 +690,7 @@ fn select_in_window<R: Runtime>(
     state.active = label;
     window_label.clone()
   };
-  refresh_view(app, &window_label);
+  refresh_view(app, &window_label, true);
   publish(app, &window_label);
 }
 
@@ -839,16 +873,11 @@ pub async fn tab_drag_end(label: String, dropped: bool, app: AppHandle) -> Resul
     return Ok(());
   };
   let cursor = app.cursor_position().map_err(|e| e.to_string())?;
-  if window_contains(&from, cursor.x, cursor.y) {
-    return Ok(());
-  }
-  let labels: Vec<String> = lock(&tabs.windows).keys().cloned().collect();
-  if let Some(target) = labels
-    .iter()
-    .filter(|other| **other != from_label)
-    .filter_map(|other| app.get_window(other))
-    .find(|window| window_contains(window, cursor.x, cursor.y))
-  {
+  // ウィンドウが重なっていれば、前にあるウィンドウを見る（後ろに隠れているウィンドウへ移さない）
+  if let Some(target) = window_under(&app, cursor.x, cursor.y) {
+    if target.label() == from_label {
+      return Ok(());
+    }
     return transfer_tab(&app, &label, &target, None);
   }
   // 落としたところの画面の倍率で位置を決める（倍率の違う画面へ出したときにずれないように）
