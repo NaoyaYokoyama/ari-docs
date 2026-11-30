@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type React from "react";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { currentPlaceId } from "@/app/places";
 
@@ -101,7 +101,8 @@ export function middleClickHandlers<T extends Element>(open: (event: React.Mouse
 // ---- デスクトップアプリのタブの帯・キー ----
 
 export type TabInfo = { label: string; title: string };
-export type TabList = { tabs: TabInfo[]; active: string; canReopen: boolean };
+// maximized はウィンドウを最大化しているか（帯の □ の絵）
+export type TabList = { tabs: TabInfo[]; active: string; canReopen: boolean; maximized: boolean };
 
 export const TABS_EVENT = "ari-docs://tabs";
 
@@ -113,8 +114,48 @@ export function getTabList() {
   return invoke<TabList | null>("tab_list");
 }
 
-export function onTabsChanged(handler: (list: TabList) => void) {
-  return listen<TabList>(TABS_EVENT, (event) => handler(event.payload));
+// このタブのウィンドウのタブの並び（デスクトップアプリだけ。ブラウザ・まだ届いていないときは null）。
+// 帯（TabStrip）と枠（WindowFrame）で 1 つを使う。タブをほかのウィンドウへ移したときも、移した先の並びが届く
+let tabList: TabList | null = null;
+let tabListEvent = false;
+let tabListStarted = false;
+const tabListListeners = new Set<() => void>();
+
+function setTabList(list: TabList) {
+  tabList = list;
+  tabListListeners.forEach((listener) => listener());
+}
+
+function startTabList() {
+  if (tabListStarted || !tabsAvailable()) {
+    return;
+  }
+  tabListStarted = true;
+  // 先に知らせを受け始めてから今の並びを聞く（間の変更を取りこぼさない）。知らせが先に届いていれば、それが新しい
+  void listen<TabList>(TABS_EVENT, (event) => {
+    tabListEvent = true;
+    setTabList(event.payload);
+  })
+    .then(() => getTabList())
+    .then((list) => {
+      if (list && !tabListEvent) {
+        setTabList(list);
+      }
+    })
+    .catch(console.error);
+}
+
+export function useTabList() {
+  return useSyncExternalStore(
+    (listener) => {
+      startTabList();
+      tabListListeners.add(listener);
+      return () => {
+        tabListListeners.delete(listener);
+      };
+    },
+    () => tabList,
+  );
 }
 
 export function activateTab(label: string) {
@@ -142,6 +183,20 @@ export function tabDragEnd(label: string, dropped: boolean) {
 export function reopenTab() {
   return invoke("reopen_tab");
 }
+
+// ウィンドウの枠の操作（帯の ─ □ × ・つかんで動かす・四辺で大きさを変える）。Tauri の getCurrentWindow は
+// タブを作ったときのウィンドウを覚えたままなので使わない（タブをほかのウィンドウへ移すと、前のウィンドウを動かしてしまう）。
+// デスクトップアプリ（tabs.rs）が呼んだタブの今のウィンドウを操作する
+export type ResizeDirection = "North" | "South" | "West" | "East" | "NorthWest" | "NorthEast" | "SouthWest" | "SouthEast";
+
+export const windowFrame = {
+  minimize: () => invoke("window_minimize"),
+  toggleMaximize: () => invoke("window_toggle_maximize"),
+  startDragging: () => invoke("window_start_dragging"),
+  startResizeDragging: (direction: ResizeDirection) => invoke("window_start_resize_dragging", { direction }),
+  // OS の × と同じく、保存していない変更などを確かめてから閉じる
+  close: () => invoke("window_request_close"),
+};
 
 // タブの題（帯とウィンドウの題）。画面の名前（MainLayout が setBaseTitle）に、開いているものの名前（usePageTitle）があればそちら
 let baseTitle = "";

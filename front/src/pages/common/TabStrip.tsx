@@ -1,20 +1,17 @@
 import { Plus, RotateCcw, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { useApp } from "@/app/AppContext";
 import {
   activateTab,
   closeTabs,
-  getTabList,
   moveTab,
-  onTabsChanged,
   openNewTab,
   reopenTab,
   tabCloseReasons,
   tabDragEnd,
-  type TabList,
-  tabsAvailable,
+  useTabList,
 } from "@/app/tabs";
 import ContextMenu, { type ContextMenuItem } from "@/components/common/ContextMenu";
 import { AppMark, startWindowDrag, useStripMounted, WINDOW_DRAG_ATTR, WindowButtons } from "@/pages/common/WindowFrame";
@@ -38,33 +35,6 @@ export function useCloseTabs() {
       showMessage("error", "タブを閉じられませんでした");
     }
   };
-}
-
-// 今のウィンドウのタブの並び（デスクトップアプリだけ。ブラウザでは null）
-export function useTabList() {
-  const [list, setList] = useState<TabList | null>(null);
-  useEffect(() => {
-    if (!tabsAvailable()) {
-      return;
-    }
-    let stop: (() => void) | undefined;
-    let cancelled = false;
-    void onTabsChanged(setList).then((unlisten) => {
-      if (cancelled) {
-        unlisten();
-      } else {
-        stop = unlisten;
-      }
-    });
-    getTabList()
-      .then((current) => !cancelled && current && setList(current))
-      .catch(console.error);
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-  }, []);
-  return list;
 }
 
 // 帯で運ぶタブのデータの種類。ほかのウィンドウの帯へ落とすと、そのウィンドウへ移す

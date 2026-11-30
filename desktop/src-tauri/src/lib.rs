@@ -1287,6 +1287,11 @@ pub fn run() {
       tabs::close_check_reply,
       tabs::close_window,
       tabs::reopen_tab,
+      tabs::window_minimize,
+      tabs::window_toggle_maximize,
+      tabs::window_start_dragging,
+      tabs::window_start_resize_dragging,
+      tabs::window_request_close,
       tabs::is_primary_tab,
       notify
     ])
@@ -1296,6 +1301,7 @@ pub fn run() {
         api.prevent_close();
         tabs::request_close_window(window.app_handle(), window.label());
       }
+      tauri::WindowEvent::Resized(_) => tabs::window_resized(window),
       tauri::WindowEvent::Destroyed => tabs::forget_window(window.app_handle(), window.label()),
       _ => {}
     })

@@ -1,14 +1,14 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { twMerge } from "tailwind-merge";
 
-import { tabsAvailable } from "@/app/tabs";
+import { type ResizeDirection, tabsAvailable, useTabList, windowFrame } from "@/app/tabs";
 
 // ウィンドウの枠（デスクトップアプリ。FN0301-BR42）。ブラウザ（Chrome・Edge）と同じく OS の枠を消し、
 // タブの帯にアプリの名前・タブ・ ─ □ × を並べて縦の幅を空ける。アプリの名前と帯の空いているところをつかむと
 // ウィンドウが動き、ダブルクリックで最大化。大きさは四辺・四隅をつかんで変える（Tauri は子の画面（タブ）に
-// 端のつかみ方を付けないため、画面の側で startResizeDragging を呼ぶ）
+// 端のつかみ方を付けないため、画面の側で始める）。操作はデスクトップアプリに頼む（app/tabs.ts の windowFrame。
+// タブをほかのウィンドウへ移しても、今のウィンドウを操作する）
 
 // つかむとウィンドウが動くところ（中のタブ・ボタンは除く）
 export const WINDOW_DRAG_ATTR = "data-window-drag";
@@ -22,36 +22,13 @@ export function startWindowDrag(event: React.MouseEvent) {
     return;
   }
   event.preventDefault();
-  const window = getCurrentWindow();
   // 2 回目の押し下げはダブルクリック（最大化と戻す）
-  void (event.detail === 2 ? window.toggleMaximize() : window.startDragging()).catch(console.error);
+  void (event.detail === 2 ? windowFrame.toggleMaximize() : windowFrame.startDragging()).catch(console.error);
 }
 
-// 最大化しているか（大きさが変わるたびに確かめる）
+// 最大化しているか（デスクトップアプリがタブの並びといっしょに知らせる。tabs.rs の window_resized）
 function useMaximized() {
-  const [maximized, setMaximized] = useState(false);
-  useEffect(() => {
-    if (!tabsAvailable()) {
-      return;
-    }
-    const window = getCurrentWindow();
-    const check = () => void window.isMaximized().then(setMaximized).catch(console.error);
-    check();
-    let stop: (() => void) | undefined;
-    let cancelled = false;
-    void window.onResized(check).then((unlisten) => {
-      if (cancelled) {
-        unlisten();
-      } else {
-        stop = unlisten;
-      }
-    });
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-  }, []);
-  return maximized;
+  return useTabList()?.maximized ?? false;
 }
 
 // アプリの印と名前（つかむとウィンドウが動く）
@@ -67,19 +44,18 @@ export function AppMark() {
 // ─ □ ×（× は OS の × と同じく、保存していない変更などを確かめてから閉じる）
 export function WindowButtons() {
   const maximized = useMaximized();
-  const window = getCurrentWindow();
   const base =
     "flex h-full w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground";
   return (
     <div className="flex shrink-0 self-stretch">
-      <button type="button" aria-label="最小化" title="最小化" onClick={() => void window.minimize()} className={twMerge(base, "hover:bg-accent")}>
+      <button type="button" aria-label="最小化" title="最小化" onClick={() => void windowFrame.minimize().catch(console.error)} className={twMerge(base, "hover:bg-accent")}>
         <Minus size={15} />
       </button>
       <button
         type="button"
         aria-label={maximized ? "元の大きさに戻す" : "最大化"}
         title={maximized ? "元の大きさに戻す" : "最大化"}
-        onClick={() => void window.toggleMaximize()}
+        onClick={() => void windowFrame.toggleMaximize().catch(console.error)}
         className={twMerge(base, "hover:bg-accent")}
       >
         {maximized ? <Copy size={12} className="-scale-x-100" /> : <Square size={12} />}
@@ -88,7 +64,7 @@ export function WindowButtons() {
         type="button"
         aria-label="閉じる"
         title="閉じる"
-        onClick={() => void window.close()}
+        onClick={() => void windowFrame.close().catch(console.error)}
         className={twMerge(base, "hover:bg-destructive hover:text-white")}
       >
         <X size={16} />
@@ -123,8 +99,6 @@ function useHasStrip() {
     () => stripCount > 0,
   );
 }
-
-type ResizeDirection = Parameters<ReturnType<typeof getCurrentWindow>["startResizeDragging"]>[0];
 
 const EDGES: { direction: ResizeDirection; className: string }[] = [
   { direction: "North", className: "inset-x-2 top-0 h-[5px] cursor-ns-resize" },
@@ -165,7 +139,7 @@ export default function WindowFrame() {
             onMouseDown={(event) => {
               if (event.button === 0) {
                 event.preventDefault();
-                void getCurrentWindow().startResizeDragging(direction).catch(console.error);
+                void windowFrame.startResizeDragging(direction).catch(console.error);
               }
             }}
             className={twMerge("fixed z-[60]", className)}

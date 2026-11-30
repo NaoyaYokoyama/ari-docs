@@ -3,15 +3,15 @@
 // 画面の中の動き（ショートカット・保存していない変更・開いたファイルの見張り）はそのまま使える。
 // タブの帯は各タブの画面が描く（ここはタブの並び・選んでいるタブを覚えて、変わったら知らせるだけ）。
 // ウィンドウは中身の無い窓（Window）にタブの画面を子として足す（Tauri の unstable の機能）
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{
-  window::Color, AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Runtime,
-  Theme, Url, Webview, WebviewBuilder, WebviewUrl, Window, WindowBuilder,
+  window::Color, AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager,
+  PhysicalPosition, Runtime, Theme, Url, Webview, WebviewBuilder, WebviewUrl, Window, WindowBuilder,
 };
 
 // タブが変わったとき（並び・選んでいるタブ・題）にそのウィンドウのタブへ送る
@@ -26,6 +26,10 @@ const ACTIVATED_EVENT: &str = "ari-docs://tab-activated";
 const CLOSED_KEEP: usize = 20;
 // 閉じる前に各タブの答えを待つ時間。答えないタブ（読み込み中など）は、確かめることが無いものとする
 const CLOSE_CHECK_WAIT: Duration = Duration::from_millis(1500);
+// ほかのウィンドウの帯へ落としたタブ: 元のタブのドラッグの終わりが落とした知らせより先に届いたときに待つ時間と、
+// ドラッグの終わりが届かなかったときに自分で移すまでの時間
+const DROP_WAIT: Duration = Duration::from_millis(400);
+const DROP_FALLBACK: Duration = Duration::from_millis(1000);
 
 static NEXT_WINDOW: AtomicU64 = AtomicU64::new(1);
 static NEXT_TAB: AtomicU64 = AtomicU64::new(0);
@@ -42,8 +46,12 @@ struct Tab {
 struct WindowTabs {
   tabs: Vec<Tab>,
   active: String,
+  // 今見せているタブ（選んでいるタブが変わったときだけ、そのタブに知らせるため）
+  shown: String,
   // 閉じたタブの画面のパス（新しいものが後ろ）
   closed: Vec<String>,
+  // 最大化しているか（帯の □ の絵。window_resized が見る）
+  maximized: bool,
 }
 
 #[derive(Default)]
@@ -55,6 +63,8 @@ pub struct Tabs {
   dark: Mutex<Option<bool>>,
   // ほかのウィンドウの帯へ落としたタブ（タブ → 移す先のウィンドウと位置）。ドラッグが終わってから移す（move_tab）
   pending_moves: Mutex<HashMap<String, (String, usize)>>,
+  // 閉じる前の確かめの途中のウィンドウ（× を続けて押しても 1 回だけ確かめる）
+  closing: Mutex<HashSet<String>>,
 }
 
 // 画面の背景（global.css の --background。ライト oklch(1 0 0)・ダーク oklch(0.145 0 0)）。
@@ -93,6 +103,8 @@ pub struct TabList {
   active: String,
   // 閉じたタブを開き直せるか
   can_reopen: bool,
+  // ウィンドウを最大化しているか（帯の □ の絵）
+  maximized: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -184,6 +196,7 @@ fn list_of(state: &WindowTabs) -> TabList {
       .collect(),
     active: state.active.clone(),
     can_reopen: !state.closed.is_empty(),
+    maximized: state.maximized,
   }
 }
 
@@ -210,26 +223,55 @@ fn publish<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
   }
 }
 
-// 選んだタブだけを見せる（先に見せてから隠す。間に何も無い画面が見えないように）
-fn show_only<R: Runtime>(app: &AppHandle<R>, window_label: &str, active: &str) {
-  let labels: Vec<String> = {
-    let tabs = app.state::<Tabs>();
-    let windows = lock(&tabs.windows);
-    windows
-      .get(window_label)
-      .map(|state| state.tabs.iter().map(|tab| tab.label.clone()).collect())
-      .unwrap_or_default()
-  };
-  if let Some(webview) = app.get_webview(active) {
-    let _ = webview.show();
-    let _ = webview.set_focus();
-  }
-  for label in labels.iter().filter(|label| label.as_str() != active) {
-    if let Some(webview) = app.get_webview(label) {
-      let _ = webview.hide();
+// UI のスレッドで動かして、終わるのを待つ（UI のスレッドから呼べばその場で動く）。
+// 画面（webview）の付け替えは必ずここで行う: Tauri は付け替えの間、その画面の内部の鍵を持ったまま UI のスレッドを待つ。
+// ほかのスレッドから付け替えると、その間に UI のスレッドが同じ画面へ知らせ（ウィンドウのイベント・帯の並び）を送ろうとして
+// 互いを待ち、アプリが固まる。画面の操作を待つ間は、タブの並びの鍵（Tabs の Mutex）を持たない
+fn on_main<R: Runtime, T: Send + 'static>(
+  app: &AppHandle<R>,
+  task: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+  let (sender, receiver) = mpsc::channel();
+  app
+    .run_on_main_thread(move || {
+      let _ = sender.send(task());
+    })
+    .map_err(|e| format!("画面を操作できません: {e}"))?;
+  receiver.recv().map_err(|e| format!("画面を操作できません: {e}"))
+}
+
+// 選んでいるタブだけを見せる（先に見せてから隠す。間に何も無い画面が見えないように）。
+// UI のスレッドでまとめて行い、そのときの選んでいるタブを見る（続けて切り替えたときに、見せる・隠すが入り混じって
+// どのタブも見えなくなったり、帯と中身が食い違ったりしないように）
+fn refresh_view<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
+  let handle = app.clone();
+  let window_label = window_label.to_string();
+  let _ = app.run_on_main_thread(move || {
+    let app = handle;
+    let (labels, active, changed) = {
+      let tabs = app.state::<Tabs>();
+      let mut windows = lock(&tabs.windows);
+      let Some(state) = windows.get_mut(&window_label) else {
+        return;
+      };
+      let changed = state.shown != state.active;
+      state.shown = state.active.clone();
+      let labels: Vec<String> = state.tabs.iter().map(|tab| tab.label.clone()).collect();
+      (labels, state.active.clone(), changed)
+    };
+    if let Some(webview) = app.get_webview(&active) {
+      let _ = webview.show();
+      let _ = webview.set_focus();
     }
-  }
-  let _ = app.emit_to(EventTarget::webview(active), ACTIVATED_EVENT, ());
+    for label in labels.iter().filter(|label| **label != active) {
+      if let Some(webview) = app.get_webview(label) {
+        let _ = webview.hide();
+      }
+    }
+    if changed {
+      let _ = app.emit_to(EventTarget::webview(&active), ACTIVATED_EVENT, ());
+    }
+  });
 }
 
 // ウィンドウにタブ（画面）を 1 つ足す。active なら選ぶ。opener は開いたタブ（その右に並べる）
@@ -248,6 +290,8 @@ fn add_tab<R: Runtime>(
     .map_err(|e| format!("タブを開けません: {e}"))?;
   let builder = WebviewBuilder::new(&label, WebviewUrl::App(url.into()))
     .auto_resize()
+    // 後ろに開くタブは、今のタブの入力を奪わない
+    .focused(active)
     // 描き終わるまでの下地を画面の背景の色にする（暗転させない）
     .background_color(background(current_dark(app, Some(window))))
     // OS のファイルのドロップを画面に届ける（tauri.conf.json の dragDropEnabled: false と同じ）
@@ -289,22 +333,17 @@ fn add_tab<R: Runtime>(
     LogicalPosition::new(0.0, 0.0),
     LogicalSize::new(size.width, size.height),
   ) {
-    let tabs = app.state::<Tabs>();
-    let mut windows = lock(&tabs.windows);
-    if let Some(state) = windows.get_mut(window.label()) {
-      state.tabs.retain(|tab| tab.label != label);
-      if state.active == label {
-        state.active = state.tabs.first().map(|tab| tab.label.clone()).unwrap_or_default();
+    {
+      let tabs = app.state::<Tabs>();
+      let mut windows = lock(&tabs.windows);
+      if let Some(state) = windows.get_mut(window.label()) {
+        remove_tab(state, &label);
       }
     }
+    publish(app, window.label());
     return Err(format!("タブを開けません: {e}"));
   }
-  let active_label = {
-    let tabs = app.state::<Tabs>();
-    let windows = lock(&tabs.windows);
-    windows.get(window.label()).map(|state| state.active.clone()).unwrap_or_default()
-  };
-  show_only(app, window.label(), &active_label);
+  refresh_view(app, window.label());
   publish(app, window.label());
   Ok(label)
 }
@@ -327,7 +366,12 @@ pub fn create_window<R: Runtime>(
       Some(LogicalPosition::new(position.x + 32.0, position.y + 32.0))
     });
   let window = build_window(app, label, position, LogicalSize::new(1200.0, 800.0))?;
-  add_tab(app, &window, url, None, true).map(|_| ())
+  // タブを開けなければウィンドウも閉じる（OS の枠が無いので、中身の無いウィンドウは閉じる手段が無い）
+  if let Err(e) = add_tab(app, &window, url, None, true) {
+    let _ = window.destroy();
+    return Err(e);
+  }
+  Ok(())
 }
 
 // 中身の無いウィンドウを作る。label を渡さなければ win-<番号>
@@ -374,11 +418,17 @@ fn transfer_tab<R: Runtime>(
     return Ok(());
   }
   let webview = app.get_webview(label).ok_or_else(|| "タブが見つかりません".to_string())?;
-  webview.reparent(to).map_err(|e| format!("タブを移せません: {e}"))?;
-  if let Ok(size) = to.inner_size().and_then(|size| Ok(size.to_logical::<f64>(to.scale_factor()?))) {
-    let _ = webview.set_position(LogicalPosition::new(0.0, 0.0));
-    let _ = webview.set_size(LogicalSize::new(size.width, size.height));
-  }
+  let target = to.clone();
+  // 付け替えと大きさ合わせは UI のスレッドで続けて行う（on_main。ほかのスレッドから付け替えると固まることがある）。
+  // 大きさは移した先のウィンドウいっぱいにする（ウィンドウの大きさに合わせて広げる割合も、移した先で決め直される）
+  on_main(app, move || -> Result<(), String> {
+    webview.reparent(&target).map_err(|e| format!("タブを移せません: {e}"))?;
+    if let Ok(size) = target.inner_size() {
+      let _ = webview.set_position(PhysicalPosition::new(0, 0));
+      let _ = webview.set_size(size);
+    }
+    Ok(())
+  })??;
   let emptied = {
     let mut windows = lock(&tabs.windows);
     let title = windows
@@ -406,7 +456,7 @@ fn transfer_tab<R: Runtime>(
     state.active = label.to_string();
     emptied
   };
-  show_only(app, to.label(), label);
+  refresh_view(app, to.label());
   publish(app, to.label());
   let _ = to.set_focus();
   if emptied {
@@ -414,11 +464,7 @@ fn transfer_tab<R: Runtime>(
       let _ = window.destroy();
     }
   } else {
-    let active = lock(&tabs.windows)
-      .get(&from_label)
-      .map(|state| state.active.clone())
-      .unwrap_or_default();
-    show_only(app, &from_label, &active);
+    refresh_view(app, &from_label);
     publish(app, &from_label);
   }
   Ok(())
@@ -426,6 +472,9 @@ fn transfer_tab<R: Runtime>(
 
 // 点（画面の座標）がウィンドウの中か
 fn window_contains<R: Runtime>(window: &Window<R>, x: f64, y: f64) -> bool {
+  if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
+    return false;
+  }
   let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
     return false;
   };
@@ -435,7 +484,29 @@ fn window_contains<R: Runtime>(window: &Window<R>, x: f64, y: f64) -> bool {
 
 // ウィンドウが閉じたら、そのタブを忘れる
 pub fn forget_window<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
-  lock(&app.state::<Tabs>().windows).remove(window_label);
+  let tabs = app.state::<Tabs>();
+  lock(&tabs.windows).remove(window_label);
+  lock(&tabs.closing).remove(window_label);
+}
+
+// ウィンドウの大きさが変わった（lib.rs。UI のスレッド）。最大化したか・戻したかを帯に知らせる（□ の絵）
+pub fn window_resized<R: Runtime>(window: &Window<R>) {
+  let maximized = window.is_maximized().unwrap_or(false);
+  let app = window.app_handle();
+  let changed = {
+    let tabs = app.state::<Tabs>();
+    let mut windows = lock(&tabs.windows);
+    match windows.get_mut(window.label()) {
+      Some(state) if state.maximized != maximized => {
+        state.maximized = maximized;
+        true
+      }
+      _ => false,
+    }
+  };
+  if changed {
+    publish(app, window.label());
+  }
 }
 
 // タブを閉じる。最後のタブならウィンドウを閉じる。選んでいたタブなら右（無ければ左）を選ぶ
@@ -476,11 +547,8 @@ fn close_tab_now<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<(), Stri
     }
     return Ok(());
   }
-  let active = {
-    let windows = lock(&tabs.windows);
-    windows.get(&window_label).map(|state| state.active.clone()).unwrap_or_default()
-  };
-  show_only(app, &window_label, &active);
+  // 次のタブを見せてから閉じる（間に何も無い画面が見えないように）
+  refresh_view(app, &window_label);
   if let Some(webview) = app.get_webview(label) {
     webview.close().map_err(|e| format!("タブを閉じられません: {e}"))?;
   }
@@ -528,30 +596,34 @@ async fn close_reasons<R: Runtime>(app: &AppHandle<R>, labels: Vec<String>) -> V
   reasons
 }
 
-// ウィンドウの ×（閉じる）を押したとき。確かめることがあれば選んでいるタブに確かめさせ、無ければ閉じる
+// ウィンドウの ×（閉じる。帯の × ・Alt+F4・タスクバー）を押したとき。確かめることがあれば選んでいるタブに確かめさせ、
+// 無ければ閉じる。確かめている間にもう一度押されても、重ねて確かめない
 pub fn request_close_window<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
-  let (labels, active) = {
-    let tabs = app.state::<Tabs>();
-    let windows = lock(&tabs.windows);
-    match windows.get(window_label) {
-      Some(state) => (
-        state.tabs.iter().map(|tab| tab.label.clone()).collect::<Vec<_>>(),
-        state.active.clone(),
-      ),
-      None => (Vec::new(), String::new()),
-    }
-  };
+  let tabs = app.state::<Tabs>();
+  if !lock(&tabs.closing).insert(window_label.to_string()) {
+    return;
+  }
+  let labels: Vec<String> = lock(&tabs.windows)
+    .get(window_label)
+    .map(|state| state.tabs.iter().map(|tab| tab.label.clone()).collect())
+    .unwrap_or_default();
   let app = app.clone();
   let window_label = window_label.to_string();
   tauri::async_runtime::spawn(async move {
     let reasons = close_reasons(&app, labels).await;
+    lock(&app.state::<Tabs>().closing).remove(&window_label);
     if reasons.is_empty() {
       if let Some(window) = app.get_window(&window_label) {
         let _ = window.destroy();
       }
-    } else {
-      let _ = app.emit_to(EventTarget::webview(&active), CONFIRM_CLOSE_EVENT, ConfirmClose { reasons });
+      return;
     }
+    // 確かめさせるのは、そのときに選んでいるタブ
+    let active = lock(&app.state::<Tabs>().windows)
+      .get(&window_label)
+      .map(|state| state.active.clone())
+      .unwrap_or_default();
+    let _ = app.emit_to(EventTarget::webview(&active), CONFIRM_CLOSE_EVENT, ConfirmClose { reasons });
   });
 }
 
@@ -560,11 +632,41 @@ pub fn create_main_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> 
   create_window(app, Some("main"), "/")
 }
 
+// 呼んだタブのウィンドウで、pick が返すタブを選ぶ（pick は今の並びと選んでいるタブを見て決める。
+// 決めるのと選ぶのを同じ鍵の中で行うので、Ctrl+Tab を続けて押しても 1 つずつ進む）
+fn select_in_window<R: Runtime>(
+  app: &AppHandle<R>,
+  caller: &str,
+  pick: impl FnOnce(&WindowTabs) -> Option<String>,
+) {
+  let window_label = {
+    let tabs = app.state::<Tabs>();
+    let mut windows = lock(&tabs.windows);
+    let Some((window_label, state)) =
+      windows.iter_mut().find(|(_, state)| state.tabs.iter().any(|tab| tab.label == caller))
+    else {
+      return;
+    };
+    let Some(label) = pick(state) else {
+      return;
+    };
+    if state.active == label {
+      return;
+    }
+    state.active = label;
+    window_label.clone()
+  };
+  refresh_view(app, &window_label);
+  publish(app, &window_label);
+}
+
 // ---- 画面から呼ぶコマンド ----
+// 画面（webview）・ウィンドウを操作するコマンドは非同期にする（同期のコマンドは UI のスレッドの、画面から呼ばれた処理の
+// 途中で動くため、その中で画面を閉じたり付け替えたりすると Windows で固まることがある）
 
 // 画面の配色が変わった（theme.ts）。開いているウィンドウ・タブの下地も合わせる
 #[tauri::command]
-pub fn set_theme_dark(dark: bool, app: AppHandle) {
+pub async fn set_theme_dark(dark: bool, app: AppHandle) {
   {
     let tabs = app.state::<Tabs>();
     let mut current = lock(&tabs.dark);
@@ -600,63 +702,50 @@ pub async fn open_tab(url: String, active: bool, webview: Webview, app: AppHandl
 }
 
 // 新しいウィンドウを開く（FN0301-BR36）。url は画面の中のパス（例: "/?page=%2Ffolder&place=local"。app/windows.ts）。
-// 窓は同じアプリの画面で、同じバックエンド・設定を使う。Windows で窓を作るときは非同期のコマンドにする（同期だと止まる）
+// 窓は同じアプリの画面で、同じバックエンド・設定を使う
 #[tauri::command]
 pub async fn open_window(url: String, app: AppHandle) -> Result<(), String> {
   create_window(&app, None, &url)
 }
 
-// タブを選ぶ
+// タブを選ぶ（帯のクリック）
 #[tauri::command]
-pub fn activate_tab(label: String, app: AppHandle) {
-  let tabs = app.state::<Tabs>();
-  let Some(window_label) = window_of_tab(&tabs, &label) else {
-    return;
-  };
-  if let Some(state) = lock(&tabs.windows).get_mut(&window_label) {
-    state.active = label.clone();
-  }
-  show_only(&app, &window_label, &label);
-  publish(&app, &window_label);
+pub async fn activate_tab(label: String, app: AppHandle) {
+  select_in_window(&app, &label, |_| Some(label.clone()));
 }
 
-// 呼んだタブから数えて step 個となりのタブを選ぶ（Ctrl+Tab は 1、Ctrl+Shift+Tab は -1。端は反対の端へ）
-#[tauri::command]
-pub fn step_tab(step: i64, webview: Webview, app: AppHandle) {
-  let target = {
-    let tabs = app.state::<Tabs>();
-    let windows = lock(&tabs.windows);
-    windows.values().find_map(|state| {
-      let at = state.tabs.iter().position(|tab| tab.label == webview.label())? as i64;
-      let count = state.tabs.len() as i64;
-      Some(state.tabs[(at + step).rem_euclid(count) as usize].label.clone())
-    })
-  };
-  if let Some(label) = target {
-    activate_tab(label, app);
+// 選んでいるタブから数えて step 個となりのタブ（端は反対の端へ）
+fn stepped_tab(state: &WindowTabs, step: i64) -> Option<String> {
+  if state.tabs.is_empty() {
+    return None;
   }
+  let at = state.tabs.iter().position(|tab| tab.label == state.active).unwrap_or(0) as i64;
+  let count = state.tabs.len() as i64;
+  Some(state.tabs[(at + step).rem_euclid(count) as usize].label.clone())
+}
+
+// 何番目のタブ。-1 なら一番右
+fn indexed_tab(state: &WindowTabs, index: i64) -> Option<String> {
+  let tab = if index < 0 { state.tabs.last() } else { state.tabs.get(index as usize) };
+  tab.map(|tab| tab.label.clone())
+}
+
+// 選んでいるタブから数えて step 個となりのタブを選ぶ（Ctrl+Tab は 1、Ctrl+Shift+Tab は -1）。
+// 呼んだタブではなく選んでいるタブから数える（続けて押したときに、切り替わる前のタブから数えて止まらないように）
+#[tauri::command]
+pub async fn step_tab(step: i64, webview: Webview, app: AppHandle) {
+  select_in_window(&app, webview.label(), |state| stepped_tab(state, step));
 }
 
 // 何番目のタブを選ぶ（Ctrl+1〜8）。-1 なら一番右（Ctrl+9）
 #[tauri::command]
-pub fn select_tab(index: i64, webview: Webview, app: AppHandle) {
-  let target = {
-    let tabs = app.state::<Tabs>();
-    let windows = lock(&tabs.windows);
-    windows.values().find_map(|state| {
-      state.tabs.iter().find(|tab| tab.label == webview.label())?;
-      let tab = if index < 0 { state.tabs.last() } else { state.tabs.get(index as usize) };
-      tab.map(|tab| tab.label.clone())
-    })
-  };
-  if let Some(label) = target {
-    activate_tab(label, app);
-  }
+pub async fn select_tab(index: i64, webview: Webview, app: AppHandle) {
+  select_in_window(&app, webview.label(), |state| indexed_tab(state, index));
 }
 
-// タブの題（画面の名前。帯とウィンドウの題に出す）
+// タブの題（画面の名前。帯に出す）
 #[tauri::command]
-pub fn set_tab_title(title: String, webview: Webview, app: AppHandle) {
+pub async fn set_tab_title(title: String, webview: Webview, app: AppHandle) {
   let title: String = title.chars().take(100).collect();
   let window_label = {
     let tabs = app.state::<Tabs>();
@@ -690,8 +779,10 @@ pub async fn move_tab(label: String, index: usize, webview: Webview, app: AppHan
     lock(&tabs.pending_moves).insert(label.clone(), (target.label().to_string(), index));
     let app = app.clone();
     std::thread::spawn(move || {
-      std::thread::sleep(Duration::from_millis(1500));
-      let _ = run_pending_move(&app, &label);
+      std::thread::sleep(DROP_FALLBACK);
+      if let Err(e) = run_pending_move(&app, &label) {
+        log::warn!("{e}");
+      }
     });
     return Ok(());
   }
@@ -724,7 +815,20 @@ fn run_pending_move<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<bool,
 // どのウィンドウの外なら新しいウィンドウにする（タブが 1 つだけなら、そのウィンドウを動かす）。自分のウィンドウの中なら何もしない
 #[tauri::command]
 pub async fn tab_drag_end(label: String, dropped: bool, app: AppHandle) -> Result<(), String> {
-  if run_pending_move(&app, &label)? || dropped {
+  if run_pending_move(&app, &label)? {
+    return Ok(());
+  }
+  if dropped {
+    // どこかの帯に落とした。ほかのウィンドウの帯なら、その知らせ（move_tab）がこの後に届くことがあるので少し待つ
+    let deadline = Instant::now() + DROP_WAIT;
+    while Instant::now() < deadline {
+      tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_millis(25)))
+        .await
+        .map_err(|e| e.to_string())?;
+      if run_pending_move(&app, &label)? {
+        return Ok(());
+      }
+    }
     return Ok(());
   }
   let tabs = app.state::<Tabs>();
@@ -747,21 +851,39 @@ pub async fn tab_drag_end(label: String, dropped: bool, app: AppHandle) -> Resul
   {
     return transfer_tab(&app, &label, &target, None);
   }
-  let scale = from.scale_factor().map_err(|e| e.to_string())?;
+  // 落としたところの画面の倍率で位置を決める（倍率の違う画面へ出したときにずれないように）
+  let scale = app
+    .monitor_from_point(cursor.x, cursor.y)
+    .ok()
+    .flatten()
+    .map(|monitor| monitor.scale_factor())
+    .or_else(|| from.scale_factor().ok())
+    .unwrap_or(1.0);
   // 帯をつかんだあたりが指したところに来るよう、少し左上から開く
   let position = tauri::PhysicalPosition::new(cursor.x, cursor.y).to_logical::<f64>(scale);
   let position = LogicalPosition::new(position.x - 80.0, position.y - 16.0);
   let only = lock(&tabs.windows).get(&from_label).is_some_and(|state| state.tabs.len() <= 1);
   if only {
+    // タブが 1 つだけなら、そのウィンドウを動かす（最大化していたら戻してから）
+    if from.is_maximized().unwrap_or(false) {
+      let _ = from.unmaximize();
+    }
     let _ = from.set_position(position);
     return Ok(());
   }
   let size = from
     .inner_size()
-    .map(|size| size.to_logical::<f64>(scale))
+    .ok()
+    .zip(from.scale_factor().ok())
+    .map(|(size, scale)| size.to_logical::<f64>(scale))
     .unwrap_or(LogicalSize::new(1200.0, 800.0));
   let window = build_window(&app, None, Some(position), size)?;
-  transfer_tab(&app, &label, &window, None)
+  if let Err(e) = transfer_tab(&app, &label, &window, None) {
+    // 移せなければ、作ったウィンドウを閉じる（中身の無いウィンドウを残さない）
+    let _ = window.destroy();
+    return Err(e);
+  }
+  Ok(())
 }
 
 // 閉じる前に確かめること（保存していない変更など）。無ければ空
@@ -772,7 +894,7 @@ pub async fn tab_close_reasons(labels: Vec<String>, app: AppHandle) -> Vec<Strin
 
 // タブを閉じる（確かめた後）。最後のタブならウィンドウを閉じる
 #[tauri::command]
-pub fn close_tabs(labels: Vec<String>, app: AppHandle) -> Result<(), String> {
+pub async fn close_tabs(labels: Vec<String>, app: AppHandle) -> Result<(), String> {
   for label in labels {
     close_tab_now(&app, &label)?;
   }
@@ -789,7 +911,7 @@ pub fn close_check_reply(id: u64, reasons: Vec<String>, webview: Webview, tabs: 
 
 // ウィンドウを閉じる（確かめた後）
 #[tauri::command]
-pub fn close_window(webview: Webview) -> Result<(), String> {
+pub async fn close_window(webview: Webview) -> Result<(), String> {
   webview.window().destroy().map_err(|e| format!("ウィンドウを閉じられません: {e}"))
 }
 
@@ -806,6 +928,43 @@ pub async fn reopen_tab(webview: Webview, app: AppHandle) -> Result<(), String> 
     Some(url) => add_tab(&app, &window, &url, None, true).map(|_| ()),
     None => Ok(()),
   }
+}
+
+// ---- ウィンドウの枠（帯の ─ □ × ・つかんで動かす・四辺で大きさを変える。WindowFrame.tsx）----
+// 画面の側の Tauri の API（getCurrentWindow）は、タブを作ったときのウィンドウを覚えたままで、タブをほかのウィンドウへ
+// 移すと前のウィンドウを動かしてしまう。ここでは呼んだタブの今のウィンドウ（webview.window()）を使う
+
+#[tauri::command]
+pub async fn window_minimize(webview: Webview) -> Result<(), String> {
+  webview.window().minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn window_toggle_maximize(webview: Webview) -> Result<(), String> {
+  let window = webview.window();
+  if window.is_maximized().map_err(|e| e.to_string())? {
+    window.unmaximize().map_err(|e| e.to_string())
+  } else {
+    window.maximize().map_err(|e| e.to_string())
+  }
+}
+
+#[tauri::command]
+pub async fn window_start_dragging(webview: Webview) -> Result<(), String> {
+  webview.window().start_dragging().map_err(|e| e.to_string())
+}
+
+// direction は "North"・"SouthEast" など（Tauri の ResizeDirection の名前）
+#[tauri::command]
+pub async fn window_start_resize_dragging(direction: serde_json::Value, webview: Webview) -> Result<(), String> {
+  let direction = serde_json::from_value(direction).map_err(|e| e.to_string())?;
+  webview.window().start_resize_dragging(direction).map_err(|e| e.to_string())
+}
+
+// 帯の ×。OS の × と同じく、確かめてから閉じる
+#[tauri::command]
+pub async fn window_request_close(webview: Webview, app: AppHandle) {
+  request_close_window(&app, webview.window().label());
 }
 
 // 期限の通知など、アプリで 1 つだけ動かすものを受け持つタブか（最初のウィンドウの一番左のタブ。無ければほかのウィンドウ）
@@ -859,7 +1018,7 @@ mod tests {
     let mut state = WindowTabs {
       tabs: vec![tab("a", None), tab("b", Some("a")), tab("c", None)],
       active: "b".into(),
-      closed: Vec::new(),
+      ..Default::default()
     };
     remove_tab(&mut state, "b");
     assert_eq!(labels(&state.tabs), ["a", "c"]);
@@ -871,6 +1030,22 @@ mod tests {
     state.tabs.push(tab("d", Some("a")));
     remove_tab(&mut state, "d");
     assert_eq!(state.active, "a");
+  }
+
+  #[test]
+  fn tab_keys_count_from_the_selected_tab() {
+    let state = WindowTabs {
+      tabs: vec![tab("a", None), tab("b", None), tab("c", None)],
+      active: "c".into(),
+      ..Default::default()
+    };
+    // 右の端から右へは左の端、左へは 1 つ左
+    assert_eq!(stepped_tab(&state, 1).as_deref(), Some("a"));
+    assert_eq!(stepped_tab(&state, -1).as_deref(), Some("b"));
+    assert_eq!(indexed_tab(&state, 0).as_deref(), Some("a"));
+    assert_eq!(indexed_tab(&state, -1).as_deref(), Some("c"));
+    assert_eq!(indexed_tab(&state, 5), None);
+    assert_eq!(stepped_tab(&WindowTabs::default(), 1), None);
   }
 
   #[test]
