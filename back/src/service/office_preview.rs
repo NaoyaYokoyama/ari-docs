@@ -319,7 +319,7 @@ mod tests {
 
     fn temp(name: &str) -> std::path::PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("ari-docs-office-preview-{}", std::process::id()));
+            std::env::temp_dir().join(format!("ari-works-office-preview-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir.join(name)
     }

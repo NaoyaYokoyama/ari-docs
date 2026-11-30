@@ -132,7 +132,7 @@ jobs:
         run: |
           cd back
           cargo build --release
-          version="$(./target/release/back --version | sed 's/^ari-docs //')"
+          version="$(./target/release/back --version | sed -E 's/^ari-(works|docs) //')"
           mkdir -p ../dist-server/pkg
           cp target/release/back ../dist-server/pkg/
           cp -r models ../dist-server/pkg/
@@ -140,7 +140,7 @@ jobs:
           cp ../LICENSE ../dist-server/pkg/LICENSE.txt
           mkdir -p ../dist-server/pkg/manual
           cp ../manual/pdf/*.pdf ../dist-server/pkg/manual/ || echo "::warning::説明書の PDF がありません"
-          archive="../dist-server/ari-docs-server_${version}_linux-x86_64.tar.gz"
+          archive="../dist-server/ari-works-server_${version}_linux-x86_64.tar.gz"
           tar -czf "$archive" -C ../dist-server/pkg .
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             cargo tauri signer sign "$archive"
@@ -149,7 +149,7 @@ jobs:
 
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: ari-docs-${{ matrix.bundle }}
+          name: ari-works-${{ matrix.bundle }}
           path: |
             desktop/src-tauri/target/release/bundle/nsis/*.exe
             desktop/src-tauri/target/release/bundle/nsis/*.exe.sig
@@ -172,7 +172,7 @@ jobs:
     permissions:
       contents: write
     env:
-      RELEASE_REPO: NaoyaYokoyama/ari-docs-releases
+      RELEASE_REPO: NaoyaYokoyama/ari-works-releases
     steps:
       - name: 配布用のリポジトリに書き込めるかを確かめる
         env:
@@ -230,9 +230,9 @@ jobs:
           find dist -mindepth 1 -type d -empty -delete
           cd dist
           version="${TAG#v}"
-          windows="ari-docs_${version}_x64-setup.exe"
-          linux="ari-docs_${version}_amd64.AppImage"
-          server="ari-docs-server_${version}_linux-x86_64.tar.gz"
+          windows="ari-works_${version}_x64-setup.exe"
+          linux="ari-works_${version}_amd64.AppImage"
+          server="ari-works-server_${version}_linux-x86_64.tar.gz"
           for file in "$windows" "$linux" "$server"; do
             if [ ! -f "$file" ] || [ ! -f "$file.sig" ]; then
               echo "::error::$file か $file.sig がありません（タグと desktop/src-tauri/Cargo.toml の版がそろっているか、署名の鍵があるかを確かめてください）。ある物: $(ls | tr '\n' ' ')"
@@ -241,8 +241,8 @@ jobs:
           done
           # 説明書は Releases で名前の日本語が消えるため、英数字の名前にする（中身の説明は Releases の本文に書く）。
           # Releases のファイルは名前の順に並ぶので、数字で始めて一番上に出す（目につくように）
-          for pair in "利用の手引き:00_ari-docs_user-guide" "導入と運用の手引き:01_ari-docs_admin-guide"; do
-            pdf="ari-docs_${pair%%:*}.pdf"
+          for pair in "利用の手引き:00_ari-works_user-guide" "導入と運用の手引き:01_ari-works_admin-guide"; do
+            pdf="ari-works_${pair%%:*}.pdf"
             if [ ! -f "$pdf" ]; then
               echo "::warning::説明書の $pdf がありません（Releases に説明書を載せません）"
               continue
@@ -258,9 +258,9 @@ jobs:
         run: |
           cd dist
           version="${TAG#v}"
-          windows="ari-docs_${version}_x64-setup.exe"
-          linux="ari-docs_${version}_amd64.AppImage"
-          server="ari-docs-server_${version}_linux-x86_64.tar.gz"
+          windows="ari-works_${version}_x64-setup.exe"
+          linux="ari-works_${version}_amd64.AppImage"
+          server="ari-works-server_${version}_linux-x86_64.tar.gz"
           base="https://github.com/${RELEASE_REPO}/releases/download/${TAG}"
           jq -n \
             --arg version "$version" \
@@ -287,7 +287,7 @@ jobs:
         run: |
           version="${TAG#v}"
           # 利用規約（LICENSE）も同じく、この版のものに置き換える
-          for pair in "利用の手引き.pdf:dist/00_ari-docs_user-guide_${version}.pdf" "導入と運用の手引き.pdf:dist/01_ari-docs_admin-guide_${version}.pdf" "LICENSE:LICENSE"; do
+          for pair in "利用の手引き.pdf:dist/00_ari-works_user-guide_${version}.pdf" "導入と運用の手引き.pdf:dist/01_ari-works_admin-guide_${version}.pdf" "LICENSE:LICENSE"; do
             src="${pair#*:}"
             if [ ! -f "$src" ]; then
               echo "::warning::$src がありません（トップの ${pair%%:*} を置き換えません）"
@@ -317,18 +317,18 @@ jobs:
             echo "## はじめに"
             echo
             base="https://github.com/${RELEASE_REPO}/releases/download/${TAG}"
-            echo "入れる前に、説明書（PDF）で ari-docs でできること・入れ方をご覧ください。"
+            echo "入れる前に、説明書（PDF）で ari-works でできること・入れ方をご覧ください。"
             echo
-            echo "- 📘 [利用の手引き（PDF）]($base/00_ari-docs_user-guide_${version}.pdf)"
-            echo "- 📗 [導入と運用の手引き（PDF）]($base/01_ari-docs_admin-guide_${version}.pdf)"
+            echo "- 📘 [利用の手引き（PDF）]($base/00_ari-works_user-guide_${version}.pdf)"
+            echo "- 📗 [導入と運用の手引き（PDF）]($base/01_ari-works_admin-guide_${version}.pdf)"
             echo
             echo "| ファイル | 内容 |"
             echo "|---|---|"
-            echo "| 00_ari-docs_user-guide_${version}.pdf | 利用の手引き（使うすべての人に。画面の見方・探す・Folder・Note と Wiki・タスク・設定） |"
-            echo "| 01_ari-docs_admin-guide_${version}.pdf | 導入と運用の手引き（導入の担当・管理者に。入れ方・ユーザー・バックアップ・更新・セキュリティ） |"
-            echo "| ari-docs_${version}_x64-setup.exe | Windows のアプリ（インストーラー） |"
-            echo "| ari-docs_${version}_amd64.AppImage | Linux のアプリ |"
-            echo "| ari-docs-server_${version}_linux-x86_64.tar.gz | Linux の共有サーバー一式（説明書も manual/ に入っています） |"
+            echo "| 00_ari-works_user-guide_${version}.pdf | 利用の手引き（使うすべての人に。画面の見方・探す・Folder・Note と Wiki・タスク・設定） |"
+            echo "| 01_ari-works_admin-guide_${version}.pdf | 導入と運用の手引き（導入の担当・管理者に。入れ方・ユーザー・バックアップ・更新・セキュリティ） |"
+            echo "| ari-works_${version}_x64-setup.exe | Windows のアプリ（インストーラー） |"
+            echo "| ari-works_${version}_amd64.AppImage | Linux のアプリ |"
+            echo "| ari-works-server_${version}_linux-x86_64.tar.gz | Linux の共有サーバー一式（説明書も manual/ に入っています） |"
             echo
             cat notes.md
           } > release-body.md

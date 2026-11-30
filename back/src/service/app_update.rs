@@ -8,7 +8,7 @@ use semver::Version;
 use crate::config::app::AppConfig;
 
 // 配布物の名前の頭（tauri.conf.json の productName）
-const PREFIX: &str = "ari-docs_";
+const PREFIX: &str = "ari-works_";
 
 // 更新できる OS と、配布物の名前の終わり（FN0904-BR11）
 const PLATFORMS: [(&str, &str); 2] = [
@@ -106,31 +106,31 @@ mod tests {
     #[test]
     fn parse_name_reads_platform_and_version() {
         assert_eq!(
-            parse_name("ari-docs_0.2.0_x64-setup.exe"),
+            parse_name("ari-works_0.2.0_x64-setup.exe"),
             Some(("windows-x86_64", Version::new(0, 2, 0)))
         );
         assert_eq!(
-            parse_name("ari-docs_1.10.3_amd64.AppImage"),
+            parse_name("ari-works_1.10.3_amd64.AppImage"),
             Some(("linux-x86_64", Version::new(1, 10, 3)))
         );
-        assert_eq!(parse_name("ari-docs_0.2.0_x64-setup.exe.sig"), None);
-        assert_eq!(parse_name("ari-docs_abc_x64-setup.exe"), None);
+        assert_eq!(parse_name("ari-works_0.2.0_x64-setup.exe.sig"), None);
+        assert_eq!(parse_name("ari-works_abc_x64-setup.exe"), None);
         assert_eq!(parse_name("other_0.2.0_x64-setup.exe"), None);
-        assert_eq!(parse_name("ari-docs_0.2.0_x64_en-US.msi"), None);
+        assert_eq!(parse_name("ari-works_0.2.0_x64_en-US.msi"), None);
     }
 
     #[test]
     fn latest_picks_newest_signed_file_for_platform() {
         let dir = temp_dir("latest");
-        put(&dir, "ari-docs_0.2.0_x64-setup.exe", Some("sig-0.2.0\n"));
-        put(&dir, "ari-docs_0.10.0_x64-setup.exe", Some("sig-0.10.0"));
+        put(&dir, "ari-works_0.2.0_x64-setup.exe", Some("sig-0.2.0\n"));
+        put(&dir, "ari-works_0.10.0_x64-setup.exe", Some("sig-0.10.0"));
         // 署名の無いものは数えない
-        put(&dir, "ari-docs_0.11.0_x64-setup.exe", None);
-        put(&dir, "ari-docs_0.12.0_amd64.AppImage", Some("sig-linux"));
+        put(&dir, "ari-works_0.11.0_x64-setup.exe", None);
+        put(&dir, "ari-works_0.12.0_amd64.AppImage", Some("sig-linux"));
 
         let release = latest(&dir, "windows", "x86_64").unwrap();
         assert_eq!(release.version, Version::new(0, 10, 0));
-        assert_eq!(release.file_name, "ari-docs_0.10.0_x64-setup.exe");
+        assert_eq!(release.file_name, "ari-works_0.10.0_x64-setup.exe");
         assert_eq!(release.signature, "sig-0.10.0");
         assert_eq!(release.notes, "");
 
@@ -141,7 +141,7 @@ mod tests {
             "共通の変更点"
         );
         std::fs::write(
-            dir.join("ari-docs_0.10.0_x64-setup.exe.notes.md"),
+            dir.join("ari-works_0.10.0_x64-setup.exe.notes.md"),
             "0.10.0 の変更点",
         )
         .unwrap();
@@ -160,13 +160,13 @@ mod tests {
     #[test]
     fn file_path_allows_only_update_files_in_dir() {
         let dir = temp_dir("file");
-        put(&dir, "ari-docs_0.2.0_x64-setup.exe", Some("sig"));
+        put(&dir, "ari-works_0.2.0_x64-setup.exe", Some("sig"));
         std::fs::write(dir.join("memo.txt"), b"x").unwrap();
 
-        assert!(file_path(&dir, "ari-docs_0.2.0_x64-setup.exe").is_some());
-        assert!(file_path(&dir, "ari-docs_0.3.0_x64-setup.exe").is_none());
+        assert!(file_path(&dir, "ari-works_0.2.0_x64-setup.exe").is_some());
+        assert!(file_path(&dir, "ari-works_0.3.0_x64-setup.exe").is_none());
         assert!(file_path(&dir, "memo.txt").is_none());
-        assert!(file_path(&dir, "../ari-docs_0.2.0_x64-setup.exe").is_none());
+        assert!(file_path(&dir, "../ari-works_0.2.0_x64-setup.exe").is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

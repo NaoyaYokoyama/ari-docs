@@ -19,8 +19,8 @@ const API_PORT: u16 = 8080;
 // 8080 をほかのアプリが使っているときに代わりに使うポート（自分の PC だけ。公開している PC は 8080 のまま。FN0002-BR22）
 const FALLBACK_PORTS: std::ops::RangeInclusive<u16> = 8081..=8099;
 
-// 8080 で待ち受けている ari-docs があるか（同じ PC で 2 つ目を起動したとき）。/api/server-info に答えるかで見る
-fn ari_docs_is_running(port: u16) -> bool {
+// 8080 で待ち受けている ari-works があるか（同じ PC で 2 つ目を起動したとき）。/api/server-info に答えるかで見る
+fn ari_works_is_running(port: u16) -> bool {
   use std::io::{Read, Write};
   let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
   let Ok(mut stream) = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(1)) else {
@@ -35,21 +35,22 @@ fn ari_docs_is_running(port: u16) -> bool {
   }
   let mut text = String::new();
   let _ = stream.take(4096).read_to_string(&mut text);
-  text.contains("\"app\":\"ari-docs\"")
+  // MIGRATION-0.6.0: 名前を変える前の版（ari-docs）が動いていても見つける。v0.6.0 の正式版で消す
+  text.contains("\"app\":\"ari-works\"") || text.contains("\"app\":\"ari-docs\"")
 }
 
 fn port_is_free(port: u16) -> bool {
   std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
 }
 
-// 自分の PC のバックエンドのポートを決める。8080〜8099 のどれかを ari-docs が使っていればエラー（2 つ起動すると
+// 自分の PC のバックエンドのポートを決める。8080〜8099 のどれかを ari-works が使っていればエラー（2 つ起動すると
 // 同じ DB をバッチが 2 重に動かすため）、ほかのアプリが使っていれば 8081〜8099 の空いているもの（FN0002-BR22）。
 // 公開している PC（FN0005）はほかの PC に伝えた URL を変えないよう、決めたポート（既定 8080。FN0005-BR10）だけ
 fn choose_port(fixed: Option<u16>) -> Result<u16, String> {
-  // 1 つ目が代わりのポートで動いていることもあるので、使われているポートはすべて ari-docs かを確かめる
+  // 1 つ目が代わりのポートで動いていることもあるので、使われているポートはすべて ari-works かを確かめる
   let ports = || std::iter::once(API_PORT).chain(FALLBACK_PORTS).chain(fixed);
-  if ports().any(|port| !port_is_free(port) && ari_docs_is_running(port)) {
-    return Err("ari-docs はもう起動しています（同じ PC で 2 つは起動できません）".to_string());
+  if ports().any(|port| !port_is_free(port) && ari_works_is_running(port)) {
+    return Err("ari-works はもう起動しています（同じ PC で 2 つは起動できません）".to_string());
   }
   if let Some(port) = fixed {
     return if port_is_free(port) {
@@ -304,8 +305,8 @@ impl Default for DesktopConfig {
 }
 
 const CONFIG_HEADER: &str = "\
-# ari-docs の設定
-# workspace: 自分の PC の作業フォルダ（folder/ と .ari-docs/ を置く場所）。相対パスは exe のフォルダから。\".\" は exe と同じフォルダ
+# ari-works の設定
+# workspace: 自分の PC の作業フォルダ（folder/ と .ari-works/ を置く場所）。相対パスは exe のフォルダから。\".\" は exe と同じフォルダ
 # local_name・local_color: 自分の PC の名前と色
 # start_place: 起動したときの場所（last: 前回の場所 / local: 自分の PC / 共有サーバーの URL）
 # [[servers]]: 共有サーバー（name・url・color。5 つまで）。アプリの設定画面の「場所」で変えられる
@@ -391,8 +392,8 @@ fn host_status(config: &DesktopConfig) -> HostStatus {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WorkspaceInfo {
-  // 既に ari-docs のデータ（.ari-docs/）がある
-  has_ari_docs: bool,
+  // 既に ari-works のデータ（.ari-works/）がある
+  has_ari_works: bool,
 }
 
 struct AppData {
@@ -471,7 +472,7 @@ fn apply_host(mut config: AppConfig, desktop: &DesktopConfig) -> AppConfig {
   config
 }
 
-// 作業フォルダの構成: <作業フォルダ>/folder（ファイルの置き場所）、<作業フォルダ>/.ari-docs/ari.db（DB）
+// 作業フォルダの構成: <作業フォルダ>/folder（ファイルの置き場所）、<作業フォルダ>/.ari-works/ari.db（DB）
 fn backend_config(workspace: &Path, models_dir: &Path) -> AppConfig {
   let folder = workspace.join("folder");
   AppConfig {
@@ -482,7 +483,7 @@ fn backend_config(workspace: &Path, models_dir: &Path) -> AppConfig {
     tls_key: String::new(),
     folder_root: folder.to_string_lossy().to_string(),
     database_path: workspace
-      .join(".ari-docs")
+      .join(".ari-works")
       .join("ari.db")
       .to_string_lossy()
       .to_string(),
@@ -496,7 +497,8 @@ fn prepare_workspace(workspace: &Path) -> Result<(), String> {
   if !workspace.is_dir() {
     return Err(format!("フォルダが見つかりません: {}", workspace.display()));
   }
-  for dir in ["folder", ".ari-docs"] {
+  migrate_data_folder(workspace);
+  for dir in ["folder", ".ari-works"] {
     fs::create_dir_all(workspace.join(dir))
       .map_err(|e| format!("{dir} を作れませんでした（{}）: {e}", workspace.display()))?;
   }
@@ -529,7 +531,7 @@ fn load_config_file(path: &Path) -> Result<Option<DesktopConfig>, String> {
 fn save_config(app_dir: &Path, config: &DesktopConfig) -> Result<(), String> {
   write_config(&app_dir.join("config.toml"), config).map_err(|_| {
     format!(
-      "exe のフォルダに書き込めません: {}。書き込めるフォルダに ari-docs をフォルダごと置いてください。",
+      "exe のフォルダに書き込めません: {}。書き込めるフォルダに ari-works をフォルダごと置いてください。",
       app_dir.display()
     )
   })
@@ -548,9 +550,75 @@ fn normalize_server_url(url: &str) -> Result<String, String> {
   Ok(url.to_string())
 }
 
+// ---- 名前を ari-docs から ari-works に変えたときの移し替え（2026-11-30）----
+// MIGRATION-0.6.0: v0.5.9 と v0.6.0 のプレリリースだけで行う。v0.6.0 の正式版で消す
+
+// 作業フォルダの .ari-docs（前の名前の DB・ゴミ箱・以前の版など）を .ari-works にする（まだ無いときだけ）
+fn migrate_data_folder(workspace: &Path) {
+  let old = workspace.join(".ari-docs");
+  let new = workspace.join(".ari-works");
+  if old.is_dir() && !new.exists() {
+    match fs::rename(&old, &new) {
+      Ok(()) => log::info!("前の名前のデータを移しました: {}", new.display()),
+      Err(e) => log::warn!("前の名前のデータを移せませんでした（{}）: {e}", old.display()),
+    }
+  }
+}
+
+// Windows のインストール先は名前のフォルダ（%LOCALAPPDATA%\ari-docs → ari-works）なので、新しいフォルダに設定が無く、
+// 隣の前の名前のフォルダにあれば、設定・個人の設定・ファイル・データを移す。設定（config.toml）は最後に移す
+// （途中で失敗しても、次に起動したときにやり直せる）。前の名前のアプリ（exe）はそのまま残す（利用者がアンインストールする）
+fn migrate_install_folder(app_dir: &Path) {
+  if app_dir.join("config.toml").exists() {
+    return;
+  }
+  let Some(old_dir) = app_dir.parent().map(|parent| parent.join("ari-docs")) else {
+    return;
+  };
+  if old_dir == app_dir || !old_dir.join("config.toml").is_file() {
+    return;
+  }
+  for name in ["folder", ".ari-docs", "preferences.json", "config.toml"] {
+    let from = old_dir.join(name);
+    let to = app_dir.join(if name == ".ari-docs" { ".ari-works" } else { name });
+    if !from.exists() || to.exists() {
+      continue;
+    }
+    if let Err(e) = fs::rename(&from, &to) {
+      log::warn!("前の名前のデータを移せませんでした（{}）: {e}", from.display());
+      return;
+    }
+  }
+  log::info!("前の名前のデータを移しました: {} → {}", old_dir.display(), app_dir.display());
+}
+
+// 前の識別子（io.github.naoyayokoyama.aridocs）のアプリのデータのフォルダ（画面の保存＝ログイン・管理者の PC の鍵・
+// 最近開いたもの）を、新しい識別子の名前にする。新しいフォルダがまだ無い（か空の）ときだけ。画面を作る前に呼ぶ
+const OLD_IDENTIFIER: &str = "io.github.naoyayokoyama.aridocs";
+
+fn migrate_identifier_folder(new: &Path) {
+  let Some(old) = new.parent().map(|parent| parent.join(OLD_IDENTIFIER)) else {
+    return;
+  };
+  if old == new || !old.is_dir() {
+    return;
+  }
+  if new.exists() {
+    let empty = fs::read_dir(new).is_ok_and(|mut entries| entries.next().is_none());
+    if !empty || fs::remove_dir(new).is_err() {
+      return;
+    }
+  }
+  match fs::rename(&old, new) {
+    Ok(()) => log::info!("前の名前の画面のデータを移しました: {}", new.display()),
+    Err(e) => log::warn!("前の名前の画面のデータを移せませんでした（{}）: {e}", old.display()),
+  }
+}
+
 // 起動時に設定を読み、自分の PC の作業フォルダでバックエンドを起動する。
 // 共有サーバーを使う設定でも、自分の PC はいつも使えるようにする（docs の FN0002-BR20）
 fn start(app_dir: &Path, models_dir: &Path) -> SetupStatus {
+  migrate_install_folder(app_dir);
   let mut status = SetupStatus {
     can_change_places: true,
     ..Default::default()
@@ -593,7 +661,7 @@ fn dev_config_path() -> PathBuf {
 }
 
 // デバッグビルド: リポジトリの back/config.toml（folder/・back/data/ari.db）で起動する。
-// 場所は back/data/desktop.toml に保存する。環境変数 ARI_DOCS_SERVER_URL があれば、その共有サーバーを足して、そこで起動する
+// 場所は back/data/desktop.toml に保存する。環境変数 ARI_WORKS_SERVER_URL があれば、その共有サーバーを足して、そこで起動する
 fn start_dev() -> SetupStatus {
   let mut status = SetupStatus {
     can_change_places: true,
@@ -608,7 +676,7 @@ fn start_dev() -> SetupStatus {
   };
   status.places = config.places();
   status.host = host_status(&config);
-  if let Ok(url) = std::env::var("ARI_DOCS_SERVER_URL") {
+  if let Ok(url) = std::env::var("ARI_WORKS_SERVER_URL") {
     match normalize_server_url(&url) {
       Ok(url) => {
         if !status.places.servers.iter().any(|server| server.url == url)
@@ -647,11 +715,14 @@ fn setup_status(data: State<AppData>) -> SetupStatus {
 #[tauri::command]
 async fn inspect_workspace(path: String) -> WorkspaceInfo {
   WorkspaceInfo {
-    has_ari_docs: Path::new(&path).join(".ari-docs").is_dir(),
+    // MIGRATION-0.6.0: 前の名前（.ari-docs）のデータがあるフォルダも、使っていたフォルダとして扱う。v0.6.0 の正式版で消す
+    has_ari_works: [".ari-works", ".ari-docs"]
+      .iter()
+      .any(|name| Path::new(&path).join(name).is_dir()),
   }
 }
 
-// 作業フォルダを変える。folder/ と .ari-docs/ を作って config.toml に保存し、アプリを再起動する
+// 作業フォルダを変える。folder/ と .ari-works/ を作って config.toml に保存し、アプリを再起動する
 // （バックエンドは同じプロセスで動いているため、再起動して新しい作業フォルダで起動し直す）
 #[tauri::command]
 async fn change_workspace(path: String, app: AppHandle, data: State<'_, AppData>) -> Result<(), String> {
@@ -698,7 +769,7 @@ async fn complete_first_run(server_url: String, app: AppHandle, data: State<'_, 
 
 // 個人の設定（配色・文字の大きさ・Vim など。docs の FN0701-BR15）。設定ファイル（config.toml）と同じフォルダの
 // preferences.json に、画面の localStorage の値（キー → 文字列）をそのまま保存する。どの場所（自分の PC・共有サーバー）でも
-// 同じものを使い、共有サーバーには送らない。アプリを入れ直す・画面の保存場所が消えても残るように、この PC の ari-docs に置く
+// 同じものを使い、共有サーバーには送らない。アプリを入れ直す・画面の保存場所が消えても残るように、この PC の ari-works に置く
 const PREFERENCES_FILE: &str = "preferences.json";
 // 画面から送られる大きさの上限（壊れた値で大きなファイルを書かないように）
 const MAX_PREFERENCES_BYTES: usize = 1024 * 1024;
@@ -906,7 +977,7 @@ struct Watches {
 // 見張る時間の上限（開いたまま放っておかれたものを見張り続けないため）
 const WATCH_LIMIT: Duration = Duration::from_secs(24 * 60 * 60);
 const WATCH_INTERVAL: Duration = Duration::from_secs(2);
-const FILE_CHANGED_EVENT: &str = "ari-docs://file-changed";
+const FILE_CHANGED_EVENT: &str = "ari-works://file-changed";
 
 fn file_state(path: &Path) -> Option<(Option<SystemTime>, u64)> {
   fs::metadata(path).ok().map(|m| (m.modified().ok(), m.len()))
@@ -958,7 +1029,7 @@ async fn read_watched(watch_id: u64, watches: State<'_, Watches>) -> Result<taur
     .map_err(|e| format!("ファイルを読めませんでした: {e}"))
 }
 
-// 開いたファイルの一時フォルダ（<OS の一時フォルダ>/ari-docs/<開いた時刻>/）のうち、見張りの上限（24 時間）を過ぎたものを消す。
+// 開いたファイルの一時フォルダ（<OS の一時フォルダ>/ari-works/<開いた時刻>/）のうち、見張りの上限（24 時間）を過ぎたものを消す。
 // 起動したときに 1 回だけ行う（FN0301-BR32）。見張りが終わっていて、もうサーバーに戻らないため
 fn remove_old_downloads(root: &Path, limit: Duration) -> usize {
   let Ok(entries) = fs::read_dir(root) else {
@@ -1009,7 +1080,7 @@ async fn open_download(request: Request<'_>, watches: State<'_, Watches>) -> Res
   }
   // 同じ名前のファイルを続けて開いても上書きしないよう、開くたびにフォルダを分ける
   let dir = std::env::temp_dir()
-    .join("ari-docs")
+    .join("ari-works")
     .join(format!("{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)));
   fs::create_dir_all(&dir).map_err(|e| format!("一時フォルダを作れませんでした: {e}"))?;
   let path = dir.join(name);
@@ -1034,9 +1105,9 @@ async fn open_download(request: Request<'_>, watches: State<'_, Watches>) -> Res
 
 // ---- アプリの更新（docs の FN0904） ----
 
-// 自分の PC のときの取り先（配布用の公開リポジトリ ari-docs-releases の最新の版。ソースは非公開。FN0904-BR02）
+// 自分の PC のときの取り先（配布用の公開リポジトリ ari-works-releases の最新の版。ソースは非公開。FN0904-BR02）
 const RELEASE_ENDPOINT: &str =
-  "https://github.com/NaoyaYokoyama/ari-docs-releases/releases/latest/download/latest.json";
+  "https://github.com/NaoyaYokoyama/ari-works-releases/releases/latest/download/latest.json";
 // 新しい版を調べるときの時間切れ（ファイルを取ってくるときは時間を切らない）
 const UPDATE_CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -1089,7 +1160,7 @@ fn updater_pubkey(app: &AppHandle) -> String {
 
 // その版の更新の情報（GitHub Releases の版ごとの latest.json。共有サーバーの版にそろえるとき。FN0904-BR02）
 fn release_endpoint_for(version: &str) -> Result<tauri::Url, String> {
-  format!("https://github.com/NaoyaYokoyama/ari-docs-releases/releases/download/v{version}/latest.json")
+  format!("https://github.com/NaoyaYokoyama/ari-works-releases/releases/download/v{version}/latest.json")
     .parse()
     .map_err(|e| format!("URL が正しくありません: {e}"))
 }
@@ -1153,7 +1224,7 @@ async fn check_update(
 }
 
 // 新しい版を取ってきて署名を確かめ、入れ替えて再起動する（FN0904-BR06）。
-// 取ってくる間は ari-docs://update-progress で進み具合を知らせる
+// 取ってくる間は ari-works://update-progress で進み具合を知らせる
 #[tauri::command]
 async fn install_update(app: AppHandle, pending: State<'_, PendingUpdate>) -> Result<(), String> {
   if cfg!(debug_assertions) {
@@ -1177,7 +1248,7 @@ async fn install_update(app: AppHandle, pending: State<'_, PendingUpdate>) -> Re
         if percent.is_none() || percent != last_percent {
           last_percent = percent;
           let _ = progress_app.emit(
-            "ari-docs://update-progress",
+            "ari-works://update-progress",
             UpdateProgress { downloaded, total },
           );
         }
@@ -1203,6 +1274,13 @@ pub fn run() {
             .level(log::LevelFilter::Info)
             .build(),
         )?;
+      }
+
+      // MIGRATION-0.6.0: 前の名前（ari-docs）の画面のデータを移す（Windows は Roaming と Local の 2 か所）。v0.6.0 の正式版で消す
+      if !cfg!(debug_assertions) {
+        for dir in [app.path().app_data_dir(), app.path().app_local_data_dir()].into_iter().flatten() {
+          migrate_identifier_folder(&dir);
+        }
       }
 
       // バックエンドを起動してから画面を出す
@@ -1242,7 +1320,7 @@ pub fn run() {
       app.manage(Watches::default());
       app.manage(PendingUpdate::default());
       start_watcher(app.handle().clone());
-      std::thread::spawn(|| remove_old_downloads(&std::env::temp_dir().join("ari-docs"), WATCH_LIMIT));
+      std::thread::spawn(|| remove_old_downloads(&std::env::temp_dir().join("ari-works"), WATCH_LIMIT));
       // 最初のウィンドウ（タブを持てる窓。tabs.rs）。画面が呼ぶ状態をすべて用意してから作る。
       // tauri.conf.json の windows は作らない（create: false）
       // 保存した配色（「OS に合わせる」でなければ）で、最初のウィンドウの下地を決める（暗転させない）
@@ -1318,7 +1396,7 @@ mod tests {
   use super::*;
 
   fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ari-docs-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("ari-works-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     canonicalize(&dir).unwrap()
@@ -1343,7 +1421,7 @@ mod tests {
     let workspace = Path::new("/w");
     let config = backend_config(workspace, Path::new("/app/models"));
     let folder = workspace.join("folder").to_string_lossy().to_string();
-    let database = workspace.join(".ari-docs").join("ari.db");
+    let database = workspace.join(".ari-works").join("ari.db");
     assert_eq!(config.folder_root, folder);
     assert_eq!(config.database_path, database.to_string_lossy());
     assert_eq!(config.docs_default_root, folder);
@@ -1354,11 +1432,67 @@ mod tests {
     let dir = temp_dir("prepare");
     prepare_workspace(&dir).unwrap();
     assert!(dir.join("folder").is_dir());
-    assert!(dir.join(".ari-docs").is_dir());
-    assert!(tauri::async_runtime::block_on(inspect_workspace(dir.to_string_lossy().to_string())).has_ari_docs);
+    assert!(dir.join(".ari-works").is_dir());
+    assert!(tauri::async_runtime::block_on(inspect_workspace(dir.to_string_lossy().to_string())).has_ari_works);
     fs::remove_dir_all(&dir).unwrap();
 
     assert!(prepare_workspace(Path::new("/no/such/folder")).is_err());
+  }
+
+  // MIGRATION-0.6.0: 前の名前（ari-docs）のデータを移す。v0.6.0 の正式版でテストごと消す
+  #[test]
+  fn prepare_workspace_moves_the_old_data_folder() {
+    let dir = temp_dir("migrate-workspace");
+    fs::create_dir_all(dir.join(".ari-docs")).unwrap();
+    fs::write(dir.join(".ari-docs/ari.db"), "db").unwrap();
+    prepare_workspace(&dir).unwrap();
+    assert!(!dir.join(".ari-docs").exists());
+    assert_eq!(fs::read_to_string(dir.join(".ari-works/ari.db")).unwrap(), "db");
+    fs::remove_dir_all(&dir).unwrap();
+  }
+
+  #[test]
+  fn start_moves_the_old_install_folder_next_to_it() {
+    let root = temp_dir("migrate-install");
+    let (old, new) = (root.join("ari-docs"), root.join("ari-works"));
+    fs::create_dir_all(old.join("folder")).unwrap();
+    fs::create_dir_all(old.join(".ari-docs")).unwrap();
+    fs::write(old.join("folder/memo.txt"), "memo").unwrap();
+    fs::write(old.join(".ari-docs/ari.db"), "db").unwrap();
+    fs::write(old.join("preferences.json"), "{}").unwrap();
+    fs::write(old.join("config.toml"), "workspace = \".\"\n").unwrap();
+    fs::write(old.join("ari-docs.exe"), "").unwrap();
+    fs::create_dir_all(&new).unwrap();
+    migrate_install_folder(&new);
+    assert_eq!(fs::read_to_string(new.join("folder/memo.txt")).unwrap(), "memo");
+    assert_eq!(fs::read_to_string(new.join(".ari-works/ari.db")).unwrap(), "db");
+    assert!(new.join("preferences.json").is_file());
+    assert!(new.join("config.toml").is_file());
+    // 前の名前のアプリはそのまま（利用者がアンインストールする）
+    assert!(old.join("ari-docs.exe").is_file());
+    // 新しいフォルダに設定があれば何もしない
+    fs::write(old.join("config.toml"), "").unwrap();
+    migrate_install_folder(&new);
+    assert!(old.join("config.toml").is_file());
+    fs::remove_dir_all(&root).unwrap();
+  }
+
+  #[test]
+  fn identifier_folder_is_renamed_when_the_new_one_is_missing_or_empty() {
+    let root = temp_dir("migrate-identifier");
+    let old = root.join(OLD_IDENTIFIER);
+    let new = root.join("io.github.naoyayokoyama.ariworks");
+    fs::create_dir_all(old.join("EBWebView")).unwrap();
+    // 空のフォルダが先にできていても移す
+    fs::create_dir_all(&new).unwrap();
+    migrate_identifier_folder(&new);
+    assert!(new.join("EBWebView").is_dir());
+    assert!(!old.exists());
+    // 新しいフォルダに中身があれば何もしない
+    fs::create_dir_all(old.join("EBWebView")).unwrap();
+    migrate_identifier_folder(&new);
+    assert!(old.join("EBWebView").is_dir());
+    fs::remove_dir_all(&root).unwrap();
   }
 
   #[test]
@@ -1384,7 +1518,7 @@ mod tests {
     .unwrap();
     assert!(fs::read_to_string(dir.join("config.toml"))
       .unwrap()
-      .starts_with("# ari-docs の設定"));
+      .starts_with("# ari-works の設定"));
     let config = load_config(&dir).unwrap().unwrap();
     assert_eq!(config.mode, UseMode::Local);
     assert_eq!(
@@ -1467,12 +1601,12 @@ mod tests {
   }
 
   #[test]
-  fn used_port_is_not_free_and_not_ari_docs() {
+  fn used_port_is_not_free_and_not_ari_works() {
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     assert!(!port_is_free(port));
-    // 答えない（ari-docs ではない）アプリ
-    assert!(!ari_docs_is_running(port));
+    // 答えない（ari-works ではない）アプリ
+    assert!(!ari_works_is_running(port));
   }
 
   #[test]
@@ -1625,7 +1759,7 @@ mod tests {
   fn release_endpoint_points_to_the_tag_of_the_server_version() {
     assert_eq!(
       release_endpoint_for("0.2.0").unwrap().as_str(),
-      "https://github.com/NaoyaYokoyama/ari-docs-releases/releases/download/v0.2.0/latest.json"
+      "https://github.com/NaoyaYokoyama/ari-works-releases/releases/download/v0.2.0/latest.json"
     );
   }
 

@@ -34,7 +34,7 @@ export function deleteDoneTasks() {
 }
 
 // ほかの画面（探して開くの「タスクに追加」など）でタスクを変えたことを、開いているタスクの一覧に知らせる
-const CHANGED = "ari-docs:tasks-changed";
+const CHANGED = "ari-works:tasks-changed";
 
 export function notifyTasksChanged() {
   window.dispatchEvent(new Event(CHANGED));

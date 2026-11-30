@@ -1,5 +1,5 @@
-ari-docs が使っている第三者のソフトウェアとモデル
-Third-party software and models used by ari-docs
+ari-works が使っている第三者のソフトウェアとモデル
+Third-party software and models used by ari-works
 
 前半は手で書いたもの（文字認識のモデル・ONNX Runtime など）、後半は back/licenses/generate.py が部品の一覧から作ったものです。
 

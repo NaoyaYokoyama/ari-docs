@@ -107,7 +107,7 @@ function OcrCard({ formats }: { formats: FormatsResponse }) {
             使えません: {ocr.message}
           </p>
           <p className="text-xs text-muted-foreground">
-            ari-docs と一緒に配っている models フォルダを置き（共有サーバーは exe の横、または config.toml の{" "}
+            ari-works と一緒に配っている models フォルダを置き（共有サーバーは exe の横、または config.toml の{" "}
             <code>ocr_models_dir</code>）、起動し直すと使えます
           </p>
         </div>

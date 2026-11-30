@@ -4,7 +4,7 @@ import { getFavorites } from "@/api/home";
 import type { Favorite } from "@/types/favorite";
 
 // お気に入りが変わったことを、この画面の部品（お気に入りバー・ホームの一覧）とほかのタブ・ウィンドウに知らせる（FN0601-BR09）
-const CHANNEL = "ari-docs-favorites";
+const CHANNEL = "ari-works-favorites";
 let channel: BroadcastChannel | null = null;
 const listeners = new Set<() => void>();
 

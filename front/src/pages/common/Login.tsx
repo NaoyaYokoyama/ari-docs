@@ -46,7 +46,7 @@ function Card({ subtitle, children }: { subtitle: string; children: ReactNode })
             <LibraryBig size={20} />
           </span>
           <div>
-            <h1 className="text-lg font-semibold tracking-tight">ari-docs</h1>
+            <h1 className="text-lg font-semibold tracking-tight">ari-works</h1>
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           </div>
         </div>

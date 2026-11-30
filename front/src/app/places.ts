@@ -59,8 +59,8 @@ export function placeList(config: PlacesConfig): Place[] {
 }
 
 // 今の場所（この起動の間。読み込み直しても残る）と、前回の場所（次の起動で使う）
-const CURRENT_KEY = "ari-docs-current-place";
-const LAST_KEY = "ari-docs-last-place";
+const CURRENT_KEY = "ari-works-current-place";
+const LAST_KEY = "ari-works-last-place";
 
 function read(storage: () => Storage, key: string) {
   try {

@@ -405,7 +405,7 @@ const ContentSidebar = forwardRef<HTMLElement, Props>(function ContentSidebar(
         }
       : { label: row.item.title, folderIds: [], itemIds: [row.item.id], currentFolderId: row.folderId };
 
-  // ari-docs の中のリンク（FN0004）
+  // ari-works の中のリンク（FN0004）
   const copyAriLink = useCopyAriLink();
   const makeTask = useMakeTask();
   // Wiki を古いとする日数（FN0501-BR13）

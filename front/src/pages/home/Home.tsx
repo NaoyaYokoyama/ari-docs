@@ -54,7 +54,7 @@ function Home() {
     nameOnly: boolean = searchNameOnly,
     searchPeriod: SearchPeriod = period,
   ) => {
-    // ari-docs の中のリンク（ari://…。FN0004）を貼って Enter なら、探さずにそこへ移る
+    // ari-works の中のリンク（ari://…。FN0004）を貼って Enter なら、探さずにそこへ移る
     const link = keyword ? parseAriLink(keyword) : null;
     if (link) {
       openAriLink(link);

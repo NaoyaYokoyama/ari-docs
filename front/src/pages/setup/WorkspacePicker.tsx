@@ -14,7 +14,7 @@ type Props = {
 // （起動エラーの画面と設定画面で使う）
 export default function WorkspacePicker({ current }: Props) {
   const [path, setPath] = useState("");
-  const [hasAriDocs, setHasAriDocs] = useState(false);
+  const [hasAriWorks, setHasAriWorks] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -31,7 +31,7 @@ export default function WorkspacePicker({ current }: Props) {
     setPath(selected);
     setError("");
     const info = await inspectWorkspace(selected);
-    setHasAriDocs(info.hasAriDocs);
+    setHasAriWorks(info.hasAriWorks);
   };
 
   const change = async () => {
@@ -65,9 +65,9 @@ export default function WorkspacePicker({ current }: Props) {
 
       {path && (
         <div className="mb-5 rounded-md bg-sidebar p-3 text-sm text-foreground/80">
-          {hasAriDocs ? (
+          {hasAriWorks ? (
             <p>
-              このフォルダには ari-docs
+              このフォルダには ari-works
               のデータがあります。そのデータを使って始めます。
             </p>
           ) : (
@@ -75,7 +75,7 @@ export default function WorkspacePicker({ current }: Props) {
               <p className="mb-1">このフォルダの中に次のフォルダを作ります。</p>
               <ul className="list-disc pl-5 font-mono text-xs">
                 <li>folder/（ファイルの置き場所）</li>
-                <li>.ari-docs/（ari-docs のデータ）</li>
+                <li>.ari-works/（ari-works のデータ）</li>
               </ul>
             </>
           )}

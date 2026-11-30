@@ -39,7 +39,7 @@
 ### 1. リポジトリを取得
 
 - git clone <repository>
-- cd ari-docs
+- cd ari-works
 
 ### 2. Dockerコマンド
 
@@ -56,7 +56,7 @@
 
 ## ディレクトリ構成
 
-ari-docs/
+ari-works/
 ├── front/
 ├── back/
 ├── folder/

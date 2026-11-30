@@ -15,7 +15,7 @@ updated: 2026-10-11
 
 | 項目 | 値 |
 |---|---|
-| 目的 | Windows に ari-docs の開発環境を作る |
+| 目的 | Windows に ari-works の開発環境を作る |
 | 対象 OS | Windows |
 | 検証した環境 | 未検証 |
 

@@ -12,7 +12,7 @@ export default function FirstRun() {
             <LibraryBig size={20} />
           </span>
           <div>
-            <h1 className="text-lg font-semibold tracking-tight">ari-docs へようこそ</h1>
+            <h1 className="text-lg font-semibold tracking-tight">ari-works へようこそ</h1>
             <p className="text-xs text-muted-foreground">
               使い方を選んでください。共有サーバーはあとから設定の「場所」でも足せます
             </p>

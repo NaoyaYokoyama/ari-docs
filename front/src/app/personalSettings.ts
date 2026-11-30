@@ -1,13 +1,13 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 // 個人の設定（配色・文字の大きさ・Vim・一覧の並びなど。FN0701-BR15）。画面はこれまでどおり localStorage を読み書きし、
-// デスクトップアプリでは、その値をこの PC の ari-docs（設定ファイルと同じフォルダの preferences.json）にも保存する。
+// デスクトップアプリでは、その値をこの PC の ari-works（設定ファイルと同じフォルダの preferences.json）にも保存する。
 // 起動したときはファイルの値を localStorage に戻してから画面を描く。どの場所（自分の PC・共有サーバー）でも同じ設定で、
 // 共有サーバーには送らない。共有の設定は管理者の「サーバーの設定」（FN0902）
 
 // 個人の設定に入れないもの: ログインのトークン（ファイルに残さない）、最近開いたもの（場所のデータの控え）、
 // 管理者の PC の鍵（ほかの PC へ写させない。FN0102-BR12）
-const EXCLUDED_PREFIXES = ["ari-docs-token", "recent-opened:", "ari-docs-device"];
+const EXCLUDED_PREFIXES = ["ari-works-token", "recent-opened:", "ari-works-device"];
 
 function isPersonalKey(key: string) {
   return !EXCLUDED_PREFIXES.some((prefix) => key.startsWith(prefix));

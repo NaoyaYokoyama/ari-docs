@@ -13,7 +13,7 @@ export function getBaseUrl() {
 // ログインのトークン。デスクトップアプリは画面とサーバーのオリジンが違い Cookie が届かないため、
 // Authorization ヘッダーで送る。この PC（localStorage）に保存して、次の起動でもログインしたままにする。
 // デスクトップアプリは場所（共有サーバー）ごとに分けて持つ（FN0002-BR20）
-const TOKEN_KEY = "ari-docs-token";
+const TOKEN_KEY = "ari-works-token";
 let memoryToken: string | null = null;
 // 今の場所（共有サーバーの URL）。自分の PC・ブラウザは空文字
 let placeScope = "";
@@ -64,7 +64,7 @@ function getToken() {
 
 // この PC の鍵（管理者の PC。FN0102-BR12）。場所ごとに作ってこの PC に保存し、いつも送る。
 // サーバーは鍵の SHA-256 だけを残し、管理者の操作は登録した PC の鍵が届いたときだけ許す
-const DEVICE_KEY = "ari-docs-device";
+const DEVICE_KEY = "ari-works-device";
 let memoryDeviceKey = "";
 
 function deviceKey() {

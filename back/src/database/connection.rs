@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn init_can_change_database_path() {
-        let dir = std::env::temp_dir().join(format!("ari-docs-conn-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ari-works-conn-{}", std::process::id()));
         let first = dir.join("a").join("ari.db");
         let second = dir.join("b").join("ari.db");
         init(first.to_str().unwrap());
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn hardened_connection_refuses_dangerous_statements() {
-        let dir = std::env::temp_dir().join(format!("ari-docs-harden-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ari-works-harden-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let conn = Connection::open(dir.join("a.db")).unwrap();
         harden(&conn);

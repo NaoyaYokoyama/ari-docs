@@ -96,7 +96,7 @@ pub fn get_nodes(
     })
 }
 
-// ari-docs で作った・書いた・名前を変えた・移した・コピーしたものに、した人を記録する（FN0301-BR34）。
+// ari-works で作った・書いた・名前を変えた・移した・コピーしたものに、した人を記録する（FN0301-BR34）。
 // 入れた先・元のフォルダも記録する（中身が変わるとフォルダの更新日時も変わるため）。記録できなくても操作は止めない
 pub fn record_updates(conn: &Connection, folder_root: &str, user_id: &str, paths: &[String]) {
     let mut targets: Vec<String> = Vec::new();

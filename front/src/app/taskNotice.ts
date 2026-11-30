@@ -50,7 +50,7 @@ export function taskNoticeText(tasks: { title: string; status: string; dueDate: 
   if (sorted.length > MAX_TITLES) {
     names.push(`ほか ${sorted.length - MAX_TITLES} 件`);
   }
-  return { title: `ari-docs のタスク: ${counts}`, body: names.join("\n") };
+  return { title: `ari-works のタスク: ${counts}`, body: names.join("\n") };
 }
 
 async function check(startup: boolean) {

@@ -23,7 +23,7 @@ updated: 2026-11-29
 |---|---|---|---|---|---|
 | `user_id` | 見張る人 | TEXT | 不可 | - | ユーザー ID |
 | `kind` | 種類 | TEXT | 不可 | - | `wiki` / `folder` |
-| `target` | 対象 | TEXT | 不可 | - | Wiki ID か folder/ からのフォルダのパス（一番上は空）。フォルダを ari-docs で移したら付け替える |
+| `target` | 対象 | TEXT | 不可 | - | Wiki ID か folder/ からのフォルダのパス（一番上は空）。フォルダを ari-works で移したら付け替える |
 | `created_at` | 付けた日時 | TEXT | 不可 | CURRENT_TIMESTAMP | UTC |
 
 ## 3. キー・インデックス

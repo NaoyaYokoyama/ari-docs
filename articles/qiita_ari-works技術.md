@@ -3,7 +3,7 @@ Qiita 用の下書き。タグの案: 生産性向上, ツール, Rust, Tauri, V
 「（画像: …）」の行は、manual/images/ の画像に差し替える。
 -->
 
-# Excel の中身まで Ctrl+P で探せる。キーボードで仕事が片づく無料のドキュメントアプリ「ari-docs」
+# Excel の中身まで Ctrl+P で探せる。キーボードで仕事が片づく無料のドキュメントアプリ「ari-works」
 
 ## こんな人に使ってほしい
 
@@ -11,10 +11,10 @@ Qiita 用の下書き。タグの案: 生産性向上, ツール, Rust, Tauri, V
 - 仕様書・議事録・手順書が、Excel・Word・Wiki・チャットにバラバラにある
 - マウスより**キーボード**で仕事を進めたい（Vim 派なら、なおさら）
 
-**ari-docs** は、自分の PC のファイル・メモ・Wiki・タスクを 1 つにまとめて、**全部まとめて探せる**デスクトップアプリです。
+**ari-works** は、自分の PC のファイル・メモ・Wiki・タスクを 1 つにまとめて、**全部まとめて探せる**デスクトップアプリです。
 exe を入れるだけで動き、ログインもアカウントの登録も要りません。無料です。
 
-- ダウンロード: https://github.com/NaoyaYokoyama/ari-docs-releases/releases
+- ダウンロード: https://github.com/NaoyaYokoyama/ari-works-releases/releases
 
 （画像: u-search.png　Excel・PDF の中身まで探した結果）
 
@@ -109,7 +109,7 @@ VS Code の Ctrl+P と同じ感覚で、**ファイル・フォルダ・Note・W
 
 Windows と Linux で動きます。
 
-- ダウンロード: https://github.com/NaoyaYokoyama/ari-docs-releases/releases
+- ダウンロード: https://github.com/NaoyaYokoyama/ari-works-releases/releases
 - 説明書（PDF）も、同じページの一番上にあります
 
 まだ v0.5 の、育てている途中のアプリです。

@@ -24,7 +24,7 @@ updated: 2026-11-23
 | `node_id` | ノード ID | TEXT | 不可 | - | `nd_` で始まる ID |
 | `path` | パス | TEXT | 不可 | - | `folder/` からの相対パス。先頭に `/` を付けない（FN0301-BR01）。同じパスの行は 1 つだけにする |
 | `description` | 説明 | TEXT | 不可 | '' | ファイル・フォルダの説明（200 文字まで。FN0301-BR33）。詳細のダイアログで書く（API0319）。状態の列 `status` は T022 で消した |
-| `updated_by` | 更新者 | TEXT | 不可 | '' | 最後に ari-docs で作成・アップロード・名前の変更・移動・コピーしたユーザー ID（入れた・消したもののフォルダも。FN0301-BR34）。そのときの更新日時を `modified_at` にそろえて残し、見張り・同期が違う更新日時を見たら（ari-docs の外で変わったら）空に戻す |
+| `updated_by` | 更新者 | TEXT | 不可 | '' | 最後に ari-works で作成・アップロード・名前の変更・移動・コピーしたユーザー ID（入れた・消したもののフォルダも。FN0301-BR34）。そのときの更新日時を `modified_at` にそろえて残し、見張り・同期が違う更新日時を見たら（ari-works の外で変わったら）空に戻す |
 | `updated_at` | 更新日時 | TEXT | 不可 | CURRENT_TIMESTAMP | 行の作成日時（UTC） |
 | `modified_at` | ファイルの更新日時 | INTEGER | 不可 | 0 | ファイル・フォルダの更新日時（UNIX 時間の秒）。BAT0301 が記録する。0 は未取得（`T012_add_node_modified_at.sql`。FN0201-BR07） |
 

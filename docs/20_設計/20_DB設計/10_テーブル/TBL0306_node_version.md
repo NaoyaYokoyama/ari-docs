@@ -14,7 +14,7 @@ updated: 2026-11-28
 | 項目 | 値 |
 |---|---|
 | 物理名 | `node_version` |
-| 概要 | ari-docs で上書きする前のファイルの中身の記録（FN0301-BR39）。中身は `<データのフォルダ>/versions/<version_id>` に置く。バックアップには含めない |
+| 概要 | ari-works で上書きする前のファイルの中身の記録（FN0301-BR39）。中身は `<データのフォルダ>/versions/<version_id>` に置く。バックアップには含めない |
 | 定義（正） | `back/src/data/migration/T025_node_version.sql` |
 
 ## 2. カラム

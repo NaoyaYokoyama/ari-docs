@@ -16,7 +16,7 @@ const schema = {
   clobber: ["name"],
   protocols: {
     ...defaultSchema.protocols,
-    // ari-docs のリンク（ari://…。FN0004）
+    // ari-works のリンク（ari://…。FN0004）
     href: [...(defaultSchema.protocols?.href ?? []), "ari"],
   },
   tagNames: [...(defaultSchema.tagNames ?? []), "svg", "path"],

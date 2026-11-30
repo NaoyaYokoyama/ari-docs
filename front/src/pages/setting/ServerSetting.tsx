@@ -100,7 +100,7 @@ const STORAGE_ITEMS: Item[] = [
   {
     key: "fileVersionKeep",
     label: "ファイルの以前の版を残す数",
-    description: "ari-docs でファイルを上書きしたとき、前の中身を 1 つのファイルにつきこの数まで残します（Folder の右クリックの「以前の版」）。0 なら残しません。残した分だけサーバーのディスクを使います",
+    description: "ari-works でファイルを上書きしたとき、前の中身を 1 つのファイルにつきこの数まで残します（Folder の右クリックの「以前の版」）。0 なら残しません。残した分だけサーバーのディスクを使います",
     unit: "件",
     min: 0,
     max: 100,
@@ -264,7 +264,7 @@ export default function ServerSetting() {
       description={
         shared
           ? "全員に効く設定です。管理者だけが変えられます"
-          : "この PC の ari-docs のデータに効く設定です"
+          : "この PC の ari-works のデータに効く設定です"
       }
       plain
     >

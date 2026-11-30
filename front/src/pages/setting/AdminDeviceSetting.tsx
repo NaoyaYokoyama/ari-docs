@@ -148,7 +148,7 @@ function DeviceList() {
     <>
       <SettingCard
         title="ほかの PC を登録する"
-        description="コードを発行し、登録する PC の ari-docs でその管理者としてログインして、設定の「管理者の PC」に入れます。コードは 10 分間、1 回だけ使えます"
+        description="コードを発行し、登録する PC の ari-works でその管理者としてログインして、設定の「管理者の PC」に入れます。コードは 10 分間、1 回だけ使えます"
       >
         <div className="flex flex-wrap items-end gap-2">
           <Field label="登録する人" htmlFor="admin-device-target">

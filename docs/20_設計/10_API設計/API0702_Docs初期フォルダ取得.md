@@ -45,7 +45,7 @@ Docs（Markdown ビューア）の初期フォルダの設定と、未設定の�
 ```json
 {
   "docsRoot": "/home/user/project/docs",
-  "defaultRoot": "/home/user/ari-docs/docs"
+  "defaultRoot": "/home/user/ari-works/docs"
 }
 ```
 

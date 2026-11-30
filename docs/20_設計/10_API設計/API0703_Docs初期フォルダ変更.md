@@ -58,7 +58,7 @@ Docs（Markdown ビューア）の初期フォルダを変更する。空文字�
   "message": "Docs の初期フォルダを変更しました",
   "data": {
     "docsRoot": "/home/user/project/docs",
-    "defaultRoot": "/home/user/ari-docs/docs"
+    "defaultRoot": "/home/user/ari-works/docs"
   }
 }
 ```

@@ -14,7 +14,7 @@ pub struct AppConfig {
     // お気に入りなどがこのルートからの相対パスで記録されるため、アプリの初期設定でだけ決め、運用中は変えない
     #[serde(default = "default_folder_root")]
     pub folder_root: String,
-    // DB ファイル。開発時は back/data/ari.db、デスクトップアプリでは <選んだフォルダ>/.ari-docs/ari.db
+    // DB ファイル。開発時は back/data/ari.db、デスクトップアプリでは <選んだフォルダ>/.ari-works/ari.db
     #[serde(default = "default_database_path")]
     pub database_path: String,
     // Markdown ビューアの既定のフォルダ（初期フォルダが未設定のとき）。開発時はリポジトリの docs/

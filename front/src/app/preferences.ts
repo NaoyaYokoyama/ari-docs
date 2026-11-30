@@ -296,7 +296,7 @@ export function setEditorMode(mode: EditorMode) {
 
 // 設定の書き出し・読み込み（別の PC に同じ設定を移す）
 type ExportedSettings = {
-  app: "ari-docs";
+  app: "ari-works";
   version: 1;
   preferences: Preferences;
   theme: ThemePreference;
@@ -310,7 +310,7 @@ type ExportedSettings = {
 
 export function exportSettings(theme: ThemePreference): string {
   const data: ExportedSettings = {
-    app: "ari-docs",
+    app: "ari-works",
     version: 1,
     preferences,
     theme,
@@ -330,8 +330,9 @@ export function importSettings(text: string) {
   } catch {
     throw new Error("設定のファイルを読めません（JSON ではありません）");
   }
-  if (data?.app !== "ari-docs") {
-    throw new Error("ari-docs の設定のファイルではありません");
+  // MIGRATION-0.6.0: 名前を変える前の版（ari-docs）で書き出した設定も読む。v0.6.0 の正式版で消す
+  if (data?.app !== "ari-works" && (data?.app as string | undefined) !== "ari-docs") {
+    throw new Error("ari-works の設定のファイルではありません");
   }
   preferences = sanitize(data.preferences);
   save();

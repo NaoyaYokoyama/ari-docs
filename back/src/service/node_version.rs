@@ -8,7 +8,7 @@ use crate::config::app::AppConfig;
 use crate::repository::node as node_repo;
 use crate::service::{node, node_lock, server_settings};
 
-// ファイルの以前の版（FN0301-BR39）。ari-docs で上書きする（アップロード・開いて保存したものの戻し・版を戻す）前の中身を、
+// ファイルの以前の版（FN0301-BR39）。ari-works で上書きする（アップロード・開いて保存したものの戻し・版を戻す）前の中身を、
 // データのフォルダの versions/ に残す。1 つのファイルにつき、サーバーの設定の数（既定 10）まで。0 なら残さない
 
 #[derive(Debug, Clone, PartialEq)]
@@ -224,7 +224,7 @@ pub fn restore(
 }
 
 // 行き場の無くなった版を片付ける（毎時。FN0301-BR39）。
-// - ファイルが ari-docs の外で消された・名前を変えられた（ノードの同期が行を消した）
+// - ファイルが ari-works の外で消された・名前を変えられた（ノードの同期が行を消した）
 // - ゴミ箱の中のものとして控えたが、ゴミ箱にもう無い
 // - 行の無いファイル・ファイルの無い行（バックアップから戻したときなど）。戻すときの一時ファイル（1 日より前）も消す
 pub fn cleanup(conn: &Connection, config: &AppConfig) -> usize {
@@ -394,7 +394,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    // ari-docs の外で消された（行が無くなった）ファイルの版と、行の無いファイルは片付ける。ゴミ箱の中のものは残す
+    // ari-works の外で消された（行が無くなった）ファイルの版と、行の無いファイルは片付ける。ゴミ箱の中のものは残す
     #[test]
     fn cleanup_removes_orphans() {
         let (dir, config, conn) = setup("cleanup");

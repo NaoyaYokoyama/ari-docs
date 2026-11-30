@@ -101,7 +101,7 @@ async function check() {
   if (fresh.length > 3) {
     lines.push(`ほか ${fresh.length - 3} 件`);
   }
-  await invoke("notify", { title: `ari-docs: 見張っているものの変更 ${fresh.length} 件`, body: lines.join("\n") });
+  await invoke("notify", { title: `ari-works: 見張っているものの変更 ${fresh.length} 件`, body: lines.join("\n") });
 }
 
 // 共有サーバーにログインしたあとに呼ぶ。止めるための関数を返す

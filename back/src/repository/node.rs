@@ -45,7 +45,7 @@ pub fn find_all_modified(conn: &Connection) -> Result<std::collections::HashMap<
     rows.collect()
 }
 
-// 更新日時が変わっていれば書き換える。ari-docs の外で変わったので、更新者（FN0301-BR34）は消す
+// 更新日時が変わっていれば書き換える。ari-works の外で変わったので、更新者（FN0301-BR34）は消す
 pub fn update_modified_at(conn: &Connection, path: &str, modified_at: i64) -> Result<usize> {
     conn.execute(
         "UPDATE node SET modified_at = ?2, updated_by = '' WHERE path = ?1 AND modified_at <> ?2",
@@ -185,7 +185,7 @@ pub fn find_descriptions_by_paths(
     .collect()
 }
 
-// ari-docs で変えた人と、変えたあとの更新日時を記録する（FN0301-BR34）。行が無ければ作る。
+// ari-works で変えた人と、変えたあとの更新日時を記録する（FN0301-BR34）。行が無ければ作る。
 // 更新日時をそろえておくので、見張り・同期が同じ変更を見ても更新者は消えない（外で変わったときだけ消える）
 pub fn record_update(
     conn: &Connection,
@@ -461,7 +461,7 @@ mod tests {
         }
     }
 
-    // FN0301-BR34: ari-docs で記録した更新者は、同じ更新日時なら残り、外で変わる（更新日時が変わる）と消える
+    // FN0301-BR34: ari-works で記録した更新者は、同じ更新日時なら残り、外で変わる（更新日時が変わる）と消える
     #[test]
     fn updated_by_is_cleared_when_changed_outside() {
         let conn = connect();

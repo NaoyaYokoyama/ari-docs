@@ -298,7 +298,7 @@ export function WorkspaceSetting() {
   return (
     <SettingPanel
       title="作業フォルダ"
-      description="自分の PC のファイル（folder/）と ari-docs のデータ（.ari-docs/）を置くフォルダです（共有サーバーには関わりません）。変えるとアプリを再起動し、選んだフォルダのファイル・Note・Wiki・お気に入りに切り替わります。今のフォルダのデータはそのまま残ります。"
+      description="自分の PC のファイル（folder/）と ari-works のデータ（.ari-works/）を置くフォルダです（共有サーバーには関わりません）。変えるとアプリを再起動し、選んだフォルダのファイル・Note・Wiki・お気に入りに切り替わります。今のフォルダのデータはそのまま残ります。"
     >
       {!status ? (
         <Spinner />

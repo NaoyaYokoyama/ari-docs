@@ -104,7 +104,7 @@ export type TabInfo = { label: string; title: string };
 // maximized はウィンドウを最大化しているか（帯の □ の絵）
 export type TabList = { tabs: TabInfo[]; active: string; canReopen: boolean; maximized: boolean };
 
-export const TABS_EVENT = "ari-docs://tabs";
+export const TABS_EVENT = "ari-works://tabs";
 
 export function tabsAvailable() {
   return isTauri();
@@ -205,7 +205,7 @@ let lastTitle: string | null = null;
 
 function updateTitle() {
   const title = pageTitle || baseTitle;
-  document.title = title ? `${title} - ari-docs` : "ari-docs";
+  document.title = title ? `${title} - ari-works` : "ari-works";
   if (!isTauri() || title === lastTitle) {
     return;
   }

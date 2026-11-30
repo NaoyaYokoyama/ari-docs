@@ -7,7 +7,7 @@ import { errorMessage } from "@/lib/format";
 import { beginTask } from "@/lib/runningTasks";
 
 // 共有サーバーから開いたファイルを、保存されたら自動でサーバーに戻す（FN0301-BR28）。
-// デスクトップアプリが一時フォルダのファイルを見張り、保存されると ari-docs://file-changed で知らせる
+// デスクトップアプリが一時フォルダのファイルを見張り、保存されると ari-works://file-changed で知らせる
 
 type Opened = {
   // サーバーのパス（folder/ からの相対パス）
@@ -22,7 +22,7 @@ type Opened = {
 const opened = new Map<number, Opened>();
 
 // 変更をサーバーに戻したら知らせる（フォルダ画面が一覧を読み込み直す）
-export const NODES_CHANGED_EVENT = "ari-docs:nodes-changed";
+export const NODES_CHANGED_EVENT = "ari-works:nodes-changed";
 
 export function watchOpened(watchId: number, file: Opened) {
   opened.set(watchId, file);
@@ -105,7 +105,7 @@ export async function startEditSync(callbacks: Callbacks) {
   }
   // 同じファイルの知らせが続いたときは、前の保存が終わってから次を行う
   let queue = Promise.resolve();
-  return listen<number>("ari-docs://file-changed", (event) => {
+  return listen<number>("ari-works://file-changed", (event) => {
     queue = queue.then(() => syncBack(event.payload, callbacks));
   });
 }

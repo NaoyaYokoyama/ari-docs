@@ -22,7 +22,7 @@ updated: 2026-10-30
 | 物理名 | 論理名 | 型 | NULL | 既定値 | 意味・値のルール |
 |---|---|---|---|---|---|
 | `backup_id` | バックアップ ID | TEXT | 不可 | - | `bk_` で始まる |
-| `file_name` | ファイル名 | TEXT | 不可 | - | `ari-docs_<YYYYMMDD_HHMMSS>_<kind>.zip`（ローカル時刻） |
+| `file_name` | ファイル名 | TEXT | 不可 | - | `ari-works_<YYYYMMDD_HHMMSS>_<kind>.zip`（ローカル時刻） |
 | `dir` | 保存先 | TEXT | 不可 | - | 作ったときの保存先の絶対パス（あとで保存先を変えても前のものを扱えるように） |
 | `size` | サイズ | INTEGER | 不可 | 0 | バイト |
 | `kind` | 種類 | TEXT | 不可 | - | `auto`（定期）/ `manual`（手動）/ `before_restore`（復元の前） |

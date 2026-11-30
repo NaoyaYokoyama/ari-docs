@@ -27,7 +27,7 @@ function versionName(name: string, modifiedAt: string) {
   return dot > 0 ? `${name.slice(0, dot)}_${stamp}${name.slice(dot)}` : `${name}_${stamp}`;
 }
 
-// ファイルの以前の版（FN0301-BR39）。ari-docs で上書きする前の中身を、ダウンロード・その版に戻す
+// ファイルの以前の版（FN0301-BR39）。ari-works で上書きする前の中身を、ダウンロード・その版に戻す
 export default function VersionsDialog({ node, onClose, onRestored }: Props) {
   const { showMessage, showConfirm } = useApp();
   const [versions, setVersions] = useState<NodeVersionItem[] | null>(null);
@@ -87,7 +87,7 @@ export default function VersionsDialog({ node, onClose, onRestored }: Props) {
       className="max-w-xl"
     >
       <p className="mb-3 text-xs text-muted-foreground">
-        ari-docs で上書きした（アップロード・開いて保存した・版を戻した）ときの、前の中身です。数はサーバーの設定で決めます
+        ari-works で上書きした（アップロード・開いて保存した・版を戻した）ときの、前の中身です。数はサーバーの設定で決めます
       </p>
       {!versions ? (
         <Spinner />

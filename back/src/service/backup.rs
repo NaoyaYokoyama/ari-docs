@@ -176,7 +176,7 @@ fn create_backup_locked(
 
     let backup_id = generate_backup_id();
     let file_name = format!(
-        "ari-docs_{}_{}.zip",
+        "ari-works_{}_{}.zip",
         Local::now().format("%Y%m%d_%H%M%S"),
         kind
     );
@@ -324,7 +324,7 @@ pub fn restore_backup(
         .unwrap_or(false);
     if !valid {
         cleanup(&work);
-        return Err("ari-docs のバックアップではありません".to_string());
+        return Err("ari-works のバックアップではありません".to_string());
     }
 
     // 2. 今の状態をバックアップする（戻せるように）

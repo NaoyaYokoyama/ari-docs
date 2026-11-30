@@ -64,14 +64,14 @@ const ARCHIVES: &[Archive] = &[
 
 // back/models/ を用意する。back_dir は back/ のパス
 pub fn ensure(back_dir: &Path) {
-    println!("cargo:rerun-if-env-changed=ARI_DOCS_SKIP_MODELS");
+    println!("cargo:rerun-if-env-changed=ARI_WORKS_SKIP_MODELS");
     let dir = back_dir.join("models");
     for archive in ARCHIVES {
         for output in archive.outputs {
             println!("cargo:rerun-if-changed={}", dir.join(output.file).display());
         }
     }
-    if std::env::var_os("ARI_DOCS_SKIP_MODELS").is_some() {
+    if std::env::var_os("ARI_WORKS_SKIP_MODELS").is_some() {
         return;
     }
     if let Err(e) = std::fs::create_dir_all(&dir) {

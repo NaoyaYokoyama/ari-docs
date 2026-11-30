@@ -443,7 +443,7 @@ export default function ContentPage({ kind }: Props) {
     }
   };
 
-  // ari-docs の中のリンク（ari://…。FN0004）を貼ったら、名前を付けた Markdown のリンク（[名前](リンク)）にする。
+  // ari-works の中のリンク（ari://…。FN0004）を貼ったら、名前を付けた Markdown のリンク（[名前](リンク)）にする。
   // Wiki・Note は今のタイトルを引く（引けなければ「Wiki」「Note」）
   const pasteAriLinks = async (links: AriLink[]) => {
     const labelOf = async (link: AriLink) => {
@@ -773,7 +773,7 @@ export default function ContentPage({ kind }: Props) {
                 </IconButton>
                 <IconButton
                   label="リンクをコピー"
-                  hint={`ほかの人が ari-docs の探して開く（Ctrl+P）に貼ると、この${kind.label}を開けます${
+                  hint={`ほかの人が ari-works の探して開く（Ctrl+P）に貼ると、この${kind.label}を開けます${
                     kind.kind === "note" ? "（Note は自分しか開けません）" : ""
                   }`}
                   onClick={() => void copyAriLink([{ kind: kind.kind, id: selected.id }], selected.title)}
@@ -891,7 +891,7 @@ export default function ContentPage({ kind }: Props) {
               }}
               // 画像の貼り付け。文字も一緒に入っているとき（Excel のセルの写しなど）は文字を貼る
               onPasteCapture={(event) => {
-                // ari-docs の中のリンクだけを貼ったとき（1 行に 1 つ）
+                // ari-works の中のリンクだけを貼ったとき（1 行に 1 つ）
                 const lines = event.clipboardData
                   .getData("text/plain")
                   .split(/\r?\n/)

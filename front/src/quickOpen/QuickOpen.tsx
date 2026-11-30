@@ -251,7 +251,7 @@ export default function QuickOpen({ initialQuery, onClose, onHelp }: Props) {
       .catch(console.error);
   }, [navigate]);
 
-  // ari-docs の中のリンク（ari://…。FN0004）を貼ったときは、そのリンクだけを出す（サーバーには探しに行かない）
+  // ari-works の中のリンク（ari://…。FN0004）を貼ったときは、そのリンクだけを出す（サーバーには探しに行かない）
   const ariLink = useMemo(() => parseAriLink(query), [query]);
   const openAriLink = useOpenAriLink();
 

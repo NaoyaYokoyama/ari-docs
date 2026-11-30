@@ -52,6 +52,6 @@ export interface PlacesConfig {
 }
 
 export interface WorkspaceInfo {
-  // 既に ari-docs のデータ（.ari-docs/）がある
-  hasAriDocs: boolean;
+  // 既に ari-works のデータ（.ari-works/）がある
+  hasAriWorks: boolean;
 }

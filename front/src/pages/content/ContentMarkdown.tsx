@@ -109,7 +109,7 @@ function ContentImage({ src, alt: rawAlt, ...props }: ImgProps) {
 
 type AnchorProps = ComponentProps<"a"> & { node?: unknown };
 
-// ari-docs の中のリンク（ari://…。FN0004）は、押すとこのアプリの中でそこへ移る。ほかのリンクはそのまま
+// ari-works の中のリンク（ari://…。FN0004）は、押すとこのアプリの中でそこへ移る。ほかのリンクはそのまま
 function ContentLink({ href, children, ...props }: AnchorProps) {
   const openAriLink = useOpenAriLink();
   const rest = { ...props };
@@ -126,7 +126,7 @@ function ContentLink({ href, children, ...props }: AnchorProps) {
     <a
       {...rest}
       href={href}
-      title="ari-docs の中で開く（Ctrl+クリック・中ボタンで新しいタブ）"
+      title="ari-works の中で開く（Ctrl+クリック・中ボタンで新しいタブ）"
       {...linkHandlers((event) => {
         event.preventDefault();
         openAriLink(link, event);

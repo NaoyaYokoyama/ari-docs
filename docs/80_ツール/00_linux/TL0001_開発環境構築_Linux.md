@@ -13,7 +13,7 @@ updated: 2026-10-11
 
 | 項目 | 値 |
 |---|---|
-| 目的 | Linux に ari-docs の開発環境を作る |
+| 目的 | Linux に ari-works の開発環境を作る |
 | 対象 OS | Linux |
 | 検証した環境 | Fedora 44、Rust 1.96.1、Node.js 22.23、Docker |
 
@@ -35,7 +35,7 @@ updated: 2026-10-11
 
 ```bash
 git clone <リポジトリの URL>
-cd ari-docs
+cd ari-works
 ```
 
 2. ノードの置き場所を作る（OP0005）。

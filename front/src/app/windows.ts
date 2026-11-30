@@ -44,7 +44,7 @@ export function openCurrentInNewWindow(placeId: string | undefined) {
 }
 
 // ファイル・フォルダを変えたことをほかのウィンドウに知らせる。ほかのウィンドウは一覧を読み直す
-const CHANNEL = "ari-docs-nodes";
+const CHANNEL = "ari-works-nodes";
 let channel: BroadcastChannel | null = null;
 
 function nodesChannel() {

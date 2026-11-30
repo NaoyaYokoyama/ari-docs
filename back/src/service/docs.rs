@@ -264,7 +264,7 @@ mod tests {
 
     #[test]
     fn get_doc_image_reads_only_images_inside_root() {
-        let dir = std::env::temp_dir().join(format!("ari-docs-image-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ari-works-image-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("img")).unwrap();
         fs::write(dir.join("img/a.PNG"), b"png").unwrap();

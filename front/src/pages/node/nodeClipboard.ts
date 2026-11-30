@@ -6,7 +6,7 @@ export type Clipboard = { mode: "copy" | "cut"; paths: string[] };
 
 // Folder の切り取り・コピー（Ctrl+X・Ctrl+C）。ほかのウィンドウ（FN0301-BR36）で貼り付けられるよう、
 // この PC の localStorage に場所ごとに置き、ほかのウィンドウの変更も受け取る。パスは場所の中でしか使えない
-const KEY = "ari-docs-node-clipboard";
+const KEY = "ari-works-node-clipboard";
 
 function read(key: string): Clipboard | null {
   try {

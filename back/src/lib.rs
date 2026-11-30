@@ -1,4 +1,4 @@
-//! ari-docs のバックエンド（API・バッチ）。
+//! ari-works のバックエンド（API・バッチ）。
 //! 開発時は src/main.rs から、デスクトップアプリでは desktop/src-tauri から server::start を呼ぶ。
 
 mod api;

@@ -15,12 +15,12 @@ use tauri::{
 };
 
 // タブが変わったとき（並び・選んでいるタブ・題）にそのウィンドウのタブへ送る
-pub const TABS_EVENT: &str = "ari-docs://tabs";
+pub const TABS_EVENT: &str = "ari-works://tabs";
 // 閉じる前の確かめ: 各タブに理由（保存していない変更など）を聞く・選んでいるタブに確かめさせる
-const CLOSE_CHECK_EVENT: &str = "ari-docs://close-check";
-const CONFIRM_CLOSE_EVENT: &str = "ari-docs://confirm-close";
+const CLOSE_CHECK_EVENT: &str = "ari-works://close-check";
+const CONFIRM_CLOSE_EVENT: &str = "ari-works://confirm-close";
 // タブを選んだとき、そのタブに知らせる（一覧を読み直すなど。窓に戻ってきたときと同じ）
-const ACTIVATED_EVENT: &str = "ari-docs://tab-activated";
+const ACTIVATED_EVENT: &str = "ari-works://tab-activated";
 
 // 閉じたタブを開き直す（Ctrl+Shift+T）ために覚えておく数（ウィンドウごと）
 const CLOSED_KEEP: usize = 20;
@@ -153,7 +153,7 @@ fn is_app_url(url: &Url) -> bool {
 }
 
 // 本文などの外のリンク（http・https・mail）は、アプリの中では開かず OS の既定のブラウザ・メールで開く。
-// アプリの窓にはアドレスの欄が無いので、ほかのサイトを中で開くと ari-docs の画面と見分けられない（偽の入力画面でパスワードを聞くなど）
+// アプリの窓にはアドレスの欄が無いので、ほかのサイトを中で開くと ari-works の画面と見分けられない（偽の入力画面でパスワードを聞くなど）
 fn open_outside(url: &Url) {
   if matches!(url.scheme(), "http" | "https" | "mailto") {
     if let Err(e) = open::that_detached(url.as_str()) {
@@ -214,7 +214,7 @@ fn window_of_tab(tabs: &Tabs, label: &str) -> Option<String> {
     .map(|(window, _)| window.clone())
 }
 
-// ウィンドウのタブすべてに今の並びを送る。ウィンドウの題はいつも「ari-docs」（画面の名前はタブに出ているため。
+// ウィンドウのタブすべてに今の並びを送る。ウィンドウの題はいつも「ari-works」（画面の名前はタブに出ているため。
 // 2026-11-30 のユーザーの判断）
 fn publish<R: Runtime>(app: &AppHandle<R>, window_label: &str) {
   let list = {
@@ -396,7 +396,7 @@ fn build_window<R: Runtime>(
     .map(str::to_string)
     .unwrap_or_else(|| format!("win-{}", NEXT_WINDOW.fetch_add(1, Ordering::Relaxed)));
   let mut builder = WindowBuilder::new(app, &label)
-    .title("ari-docs")
+    .title("ari-works")
     .inner_size(size.width, size.height)
     .resizable(true)
     // OS の枠は出さず、タブの帯がアプリの名前・ ─ □ × を描く（ブラウザと同じ。画面の WindowFrame.tsx）

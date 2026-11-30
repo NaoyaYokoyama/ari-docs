@@ -15,7 +15,7 @@ export default function Setup({ status, places }: Props) {
     <div className="flex min-h-screen items-center justify-center bg-sidebar p-6">
       <div className="w-full max-w-xl rounded-lg border border-border bg-background p-6 shadow-sm">
         <h1 className="mb-4 text-xl font-semibold">
-          ari-docs を起動できませんでした
+          ari-works を起動できませんでした
         </h1>
 
         <p className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">

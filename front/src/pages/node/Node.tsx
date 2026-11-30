@@ -302,7 +302,7 @@ function Node() {
     setMenu({ position, node });
   }, []);
 
-  // ari-docs の中のリンク（FN0004）。ほかの人が探して開く（Ctrl+P）に貼ると、ここへ移れる
+  // ari-works の中のリンク（FN0004）。ほかの人が探して開く（Ctrl+P）に貼ると、ここへ移れる
   const copyAriLink = useCopyAriLink();
   const makeTask = useMakeTask();
   const copyNodeLinks = (targets: NodeItem[]) =>

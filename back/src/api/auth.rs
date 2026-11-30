@@ -248,7 +248,7 @@ pub async fn get_server_info(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     Ok(Json(ServerInfoResponse {
-        app: "ari-docs",
+        app: "ari-works",
         mode: state.config.mode.as_str().to_string(),
         needs_admin,
         setup_code_required: needs_admin && setup_code::required(&addr),

@@ -1,6 +1,6 @@
 // Folder の一覧の行を OS のドラッグで運ぶ（LINE・メール・エクスプローラーなどへ渡す。docs の FN0301-BR45）。
 // 自分の PC のファイルはそのまま、共有サーバーのファイルは画面がダウンロードして一時フォルダに置いたものを運ぶ。
-// アプリの中へ落としたときは、画面が運んでいる行（ari-docs://drag-out）を見て移動・コピーにする
+// アプリの中へ落としたときは、画面が運んでいる行（ari-works://drag-out）を見て移動・コピーにする
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -19,9 +19,9 @@ pub fn set_folder_root(root: &str) {
   }
 }
 
-// 一時フォルダ（開いたファイルと同じ <OS の一時フォルダ>/ari-docs/。24 時間たったら起動したときに消す）
+// 一時フォルダ（開いたファイルと同じ <OS の一時フォルダ>/ari-works/。24 時間たったら起動したときに消す）
 fn stage_root() -> PathBuf {
-  std::env::temp_dir().join("ari-docs")
+  std::env::temp_dir().join("ari-works")
 }
 
 // 自分の PC のファイル（folder/ からの相対パス）の絶対パス。folder/ の外は断る
@@ -97,7 +97,7 @@ pub fn start_drag_out(
   if files.is_empty() {
     return Err("運ぶファイルがありません".to_string());
   }
-  let _ = app.emit("ari-docs://drag-out", payload);
+  let _ = app.emit("ari-works://drag-out", payload);
   let drag_window = window.clone();
   window
     .run_on_main_thread(move || {
@@ -107,7 +107,7 @@ pub fn start_drag_out(
         &match drag_window.gtk_window() {
           Ok(gtk) => gtk,
           Err(_) => {
-            let _ = app.emit("ari-docs://drag-out-end", ());
+            let _ = app.emit("ari-works://drag-out-end", ());
             return;
           }
         },
@@ -116,7 +116,7 @@ pub fn start_drag_out(
         drag::DragItem::Files(files),
         drag::Image::Raw(include_bytes!("../icons/32x32.png").to_vec()),
         move |_, _| {
-          let _ = end_app.emit("ari-docs://drag-out-end", ());
+          let _ = end_app.emit("ari-works://drag-out-end", ());
         },
         // 運んだ先で元のファイルを消されないよう、コピーだけにする
         drag::Options {
@@ -125,7 +125,7 @@ pub fn start_drag_out(
         },
       );
       if result.is_err() {
-        let _ = app.emit("ari-docs://drag-out-end", ());
+        let _ = app.emit("ari-works://drag-out-end", ());
       }
     })
     .map_err(|e| e.to_string())

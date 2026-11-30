@@ -78,14 +78,14 @@ type DragData = { place: string; paths: string[] };
 // どのタブ・ウィンドウで始めても、デスクトップアプリが全部の画面へ知らせる（drag_out.rs）
 let outgoing: DragData | null = null;
 if (isTauri()) {
-  void listen<string>("ari-docs://drag-out", (event) => {
+  void listen<string>("ari-works://drag-out", (event) => {
     try {
       outgoing = JSON.parse(event.payload) as DragData;
     } catch {
       outgoing = null;
     }
   });
-  void listen("ari-docs://drag-out-end", () => {
+  void listen("ari-works://drag-out-end", () => {
     outgoing = null;
     dragSource = null;
   });

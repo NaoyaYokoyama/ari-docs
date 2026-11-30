@@ -51,7 +51,7 @@ updated: 2026-11-08
 
 ```json
 {
-  "root": "/home/user/ari-docs/docs",
+  "root": "/home/user/ari-works/docs",
   "notice": "",
   "docs": [
     {

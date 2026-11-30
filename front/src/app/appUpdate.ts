@@ -80,7 +80,7 @@ async function installUpdate(): Promise<UpdateState> {
   }
   const { version } = state;
   set({ kind: "installing", version, percent: null });
-  const unlisten = await listen<UpdateProgress>("ari-docs://update-progress", ({ payload }) => {
+  const unlisten = await listen<UpdateProgress>("ari-works://update-progress", ({ payload }) => {
     const percent = payload.total ? Math.floor((payload.downloaded * 100) / payload.total) : null;
     set({ kind: "installing", version, percent });
   });

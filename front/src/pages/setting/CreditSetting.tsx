@@ -48,7 +48,7 @@ export function CreditSetting() {
   return (
     <SettingPanel
       title="クレジット"
-      description="ari-docs は個人が開発している無料のソフトウェアです。支えてくださっている皆さんに感謝します"
+      description="ari-works は個人が開発している無料のソフトウェアです。支えてくださっている皆さんに感謝します"
       plain
     >
       <SettingCard title="作成者">

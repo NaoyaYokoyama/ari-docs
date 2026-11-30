@@ -119,7 +119,7 @@ export function AboutSetting() {
       .map(([label, value]) => `${label}: ${typeof value === "string" ? value : textOf(value)}`)
       .join("\n");
     try {
-      await navigator.clipboard.writeText(`ari-docs の情報\n${text}`);
+      await navigator.clipboard.writeText(`ari-works の情報\n${text}`);
       showMessage("info", "情報をコピーしました。問い合わせのときに貼り付けてください");
     } catch {
       showMessage("error", "コピーできませんでした");
@@ -369,7 +369,7 @@ function ServerUpdateCard() {
             ファイルから更新（サーバーがインターネットにつながらないとき）
           </summary>
           <p className="mt-2 text-xs text-muted-foreground">
-            GitHub Releases の「ari-docs-server_＜版＞_linux-x86_64.tar.gz」とその「.sig」を、この PC に落としてから選んでください
+            GitHub Releases の「ari-works-server_＜版＞_linux-x86_64.tar.gz」とその「.sig」を、この PC に落としてから選んでください
           </p>
           <div className="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-xs">
             <label htmlFor="server-update-file" className="text-muted-foreground">
@@ -430,7 +430,7 @@ export function TransferSetting() {
 
   const exportFile = async () => {
     const blob = new Blob([exportSettings(preference)], { type: "application/json" });
-    if (await saveBlob("ari-docs-settings.json", blob)) {
+    if (await saveBlob("ari-works-settings.json", blob)) {
       showMessage("info", "設定を書き出しました");
     }
   };

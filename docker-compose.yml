@@ -4,7 +4,7 @@
       context: ./front
       dockerfile: Dockerfile
 
-    container_name: ari-docs
+    container_name: ari-works
 
     ports:
       - "5173:5173"

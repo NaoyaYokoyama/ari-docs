@@ -10,7 +10,7 @@ import Input from "@/components/common/Input";
 import { errorMessage } from "@/lib/format";
 import { Field, SettingCard, SettingPanel } from "@/pages/setting/SettingPanel";
 
-// この PC を共有サーバーとして公開する（docs の FN0005）。共有 PC で設定し、ほかの PC の ari-docs から場所として登録してつなぐ。
+// この PC を共有サーバーとして公開する（docs の FN0005）。共有 PC で設定し、ほかの PC の ari-works から場所として登録してつなぐ。
 // 公開すると共有モード（ログインあり）になり、今のデータ（ユーザー local）は登録した管理者に移る。デスクトップアプリの自分の PC だけ
 export default function HostSetting() {
   const desktop = useDesktop();
@@ -21,7 +21,7 @@ export default function HostSetting() {
   return (
     <SettingPanel
       title="この PC の公開"
-      description="この PC を共有サーバーにして、ほかの PC の ari-docs からつなげるようにします。社内などプライベートのネットワークだけで使ってください（通信は暗号化しません）。"
+      description="この PC を共有サーバーにして、ほかの PC の ari-works からつなげるようにします。社内などプライベートのネットワークだけで使ってください（通信は暗号化しません）。"
       plain
     >
       {!host.shared ? <PublishForm /> : <PublishedState published={host.published} urls={host.urls} port={host.port} />}

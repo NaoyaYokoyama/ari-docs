@@ -49,7 +49,7 @@ export default function ModeChooser() {
           onSelect={() => setMode("server")}
           icon={<Server size={18} />}
           title="共有サーバーにも接続"
-          description="複数人で使う ari-docs のサーバーに接続し、そこで始めます。ユーザー ID とパスワードでログインします。自分の PC にもいつでも切り替えられます"
+          description="複数人で使う ari-works のサーバーに接続し、そこで始めます。ユーザー ID とパスワードでログインします。自分の PC にもいつでも切り替えられます"
         />
       </div>
 

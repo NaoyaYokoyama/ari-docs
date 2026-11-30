@@ -1,4 +1,4 @@
-﻿;; ari-docs のインストーラーの追加処理（tauri.conf.json の bundle.windows.nsis.installerHooks）
+﻿;; ari-works のインストーラーの追加処理（tauri.conf.json の bundle.windows.nsis.installerHooks）
 ;; 使い方（個人用 / 共有サーバーに接続）を選ぶページを出し、インストール後に exe のフォルダの config.toml を書く。
 ;; 共有サーバーを選んだときは、次へ進む前に接続できるかを確かめる（AriCheckServer）
 ;; - Tauri のテンプレートはこのファイルをページの定義より前に読み込むため、このページは最初に出る
@@ -30,7 +30,7 @@ Function AriModePageCreate
     Abort
   ${EndIf}
 
-  ${NSD_CreateLabel} 0 0 100% 24u "ari-docs の使い方を選んでください。あとからアプリの設定画面でも変えられます。"
+  ${NSD_CreateLabel} 0 0 100% 24u "ari-works の使い方を選んでください。あとからアプリの設定画面でも変えられます。"
   Pop $0
 
   ${NSD_CreateRadioButton} 0 30u 100% 12u "個人用（この PC だけで使う。ログインは不要）"
@@ -80,19 +80,20 @@ Function AriModePageLeave
   ${EndIf}
 FunctionEnd
 
-;; 共有サーバーに接続できるかを確かめる（FN0002-BR18）。<URL>/api/server-info が ari-docs の共有モードと答えれば OK。
+;; 共有サーバーに接続できるかを確かめる（FN0002-BR18）。<URL>/api/server-info が ari-works の共有モードと答えれば OK。
+;; MIGRATION-0.6.0: 名前を変える前の版（ari-docs）のサーバーも受ける。v0.6.0 の正式版で消す
 ;; Windows に入っている PowerShell で問い合わせる（インストーラーに部品を足さないため）。
 ;; URL は環境変数で渡す（入力した文字をコマンドに埋め込まないため）。確かめられなければ、進むか（あとで設定画面で直せる）を聞く
 Function AriCheckServer
   System::Call 'Kernel32::SetEnvironmentVariable(t "ARI_SERVER_URL", t "$AriServerUrl")'
   ; NSIS の文字列は ` で囲む（中で " と ' を使うため）。$$ は PowerShell の $
-  nsExec::ExecToStack `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $$r = Invoke-RestMethod -Uri ($$env:ARI_SERVER_URL + '/api/server-info') -TimeoutSec 5 -UseBasicParsing; if ($$r.app -ne 'ari-docs') { exit 2 }; if ($$r.mode -ne 'shared') { exit 3 }; exit 0 } catch { exit 1 }"`
+  nsExec::ExecToStack `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $$r = Invoke-RestMethod -Uri ($$env:ARI_SERVER_URL + '/api/server-info') -TimeoutSec 5 -UseBasicParsing; if ($$r.app -ne 'ari-works' -and $$r.app -ne 'ari-docs') { exit 2 }; if ($$r.mode -ne 'shared') { exit 3 }; exit 0 } catch { exit 1 }"`
   Pop $0
   Pop $1
   ${If} $0 == 0
     Return
   ${ElseIf} $0 == 2
-    StrCpy $2 "この URL は ari-docs のサーバーではありません。"
+    StrCpy $2 "この URL は ari-works のサーバーではありません。"
   ${ElseIf} $0 == 3
     StrCpy $2 "このサーバーは共有モードで動いていません。"
   ${ElseIf} $0 == 1

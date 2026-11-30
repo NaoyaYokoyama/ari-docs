@@ -137,7 +137,7 @@ async function toPdf({ send, once }, html, pdf, title) {
     marginRight: 0.7,
     printBackground: true,
     displayHeaderFooter: true,
-    headerTemplate: `<div style="${small}text-align:right;">ari-docs ${title}</div>`,
+    headerTemplate: `<div style="${small}text-align:right;">ari-works ${title}</div>`,
     footerTemplate: `<div style="${small}text-align:center;"><span class="pageNumber"></span> / <span class="totalPages"></span></div>`,
   });
   fs.writeFileSync(pdf, Buffer.from(result.data, "base64"));
@@ -154,7 +154,7 @@ await withChrome(async (browser) => {
     const title = base.replace(/^\d\d_/, "");
     const html = path.join(os.tmpdir(), `ari-manual-${process.pid}-${base}.html`);
     toHtml(path.join(dir, name), html);
-    const pdf = path.join(outDir, `ari-docs_${title}.pdf`);
+    const pdf = path.join(outDir, `ari-works_${title}.pdf`);
     await toPdf(browser, html, pdf, title);
     fs.rmSync(html);
     console.log(`作りました: ${path.relative(process.cwd(), pdf)}`);

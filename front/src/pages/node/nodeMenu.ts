@@ -82,7 +82,7 @@ type MenuContext = {
   // ファイルの以前の版（FN0301-BR39）
   versions: (node: Node) => void;
   unlock: (node: Node) => void;
-  // ari-docs の中のリンク（FN0004）
+  // ari-works の中のリンク（FN0004）
   copyLink: (nodes: Node[]) => void;
   copyFolderLink: () => void;
   // タスクにする（FN0602-BR12）

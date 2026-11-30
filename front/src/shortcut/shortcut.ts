@@ -129,7 +129,7 @@ export const SHORTCUT = {
     shift: true,
     key: "c",
     pages: ["folder"],
-    description: "リンクをコピー（ari-docs の中で開ける。選んでいなければ表示中のフォルダ）",
+    description: "リンクをコピー（ari-works の中で開ける。選んでいなければ表示中のフォルダ）",
   },
   FOLDER_CUT: { ctrl: true, key: "x", pages: ["folder"], description: "切り取り" },
   FOLDER_PASTE: { ctrl: true, key: "v", pages: ["folder"], description: "貼り付け" },

@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 
-# ari-docsのフォルダ
+# ari-worksのフォルダ
 folder/*
 
 # back

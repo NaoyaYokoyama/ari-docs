@@ -36,7 +36,7 @@ export function AppMark() {
   return (
     <div {...{ [WINDOW_DRAG_ATTR]: "" }} className="flex shrink-0 items-center gap-1.5 self-stretch pr-3 pl-1 select-none">
       <img src="/favicon.svg" alt="" width={16} height={16} className="pointer-events-none" />
-      <span className="pointer-events-none text-xs font-semibold tracking-tight text-foreground">ari-docs</span>
+      <span className="pointer-events-none text-xs font-semibold tracking-tight text-foreground">ari-works</span>
     </div>
   );
 }

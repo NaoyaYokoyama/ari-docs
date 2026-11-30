@@ -8,7 +8,7 @@ import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import { type AriLink, ariLinkTarget, getLinkServer, parseAriLink, setLinkServer, toAriLink } from "@/lib/ariLink";
 
 // 場所を切り替えてから開くリンク（切り替えると画面を読み込み直すため、この起動の間だけ控える。FN0004-BR07）
-const PENDING_KEY = "ari-docs-pending-link";
+const PENDING_KEY = "ari-works-pending-link";
 // 共有サーバーの ID を確かめるのに待つ時間
 const TIMEOUT_MS = 3000;
 
@@ -82,7 +82,7 @@ export function useAriLinkPlace() {
   }, []);
 }
 
-// ari-docs の中のリンク（FN0004）を開く。ほかの場所のリンクなら、デスクトップアプリはその場所に切り替えてから開く（FN0004-BR07）
+// ari-works の中のリンク（FN0004）を開く。ほかの場所のリンクなら、デスクトップアプリはその場所に切り替えてから開く（FN0004-BR07）
 export function useOpenAriLink() {
   const navigate = useGuardedNavigate();
   const desktop = useDesktop();
@@ -101,7 +101,7 @@ export function useOpenAriLink() {
         return;
       }
       if (!desktop) {
-        showMessage("error", "このリンクは別の ari-docs（ほかの場所）のものなので、ここでは開けません");
+        showMessage("error", "このリンクは別の ari-works（ほかの場所）のものなので、ここでは開けません");
         return;
       }
       const switchTo = (place: Place) => {
@@ -141,7 +141,7 @@ export function useCopyAriLink() {
         showMessage(
           "info",
           links.length === 1
-            ? `「${name}」のリンクをコピーしました（ari-docs の探して開く（Ctrl+P）に貼ると開けます${
+            ? `「${name}」のリンクをコピーしました（ari-works の探して開く（Ctrl+P）に貼ると開けます${
                 links[0].kind === "note" ? "。Note は自分しか開けません" : ""
               }）`
             : `${links.length} 件のリンクをコピーしました`,

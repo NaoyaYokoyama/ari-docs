@@ -22,7 +22,7 @@ use crate::{config::app::AppConfig, database::connection};
 
 // GitHub Releases の最新の版の情報（Actions が作る。アプリの更新と同じファイル。FN0904-BR02）
 const RELEASE_LATEST: &str =
-    "https://github.com/NaoyaYokoyama/ari-docs-releases/releases/latest/download/latest.json";
+    "https://github.com/NaoyaYokoyama/ari-works-releases/releases/latest/download/latest.json";
 // latest.json の platforms の中の、サーバー一式の名前
 pub const PLATFORM: &str = "server-linux-x86_64";
 // サーバー一式の中の実行ファイルの名前
@@ -179,7 +179,7 @@ pub fn verify(pubkey: &str, signature: &str, data: &[u8]) -> Result<(), String> 
         .and_then(|text| minisign_verify::Signature::decode(&text).ok())
         .ok_or("署名を読めません（.sig のファイルを選んでください）")?;
     key.verify(data, &signature, true).map_err(|_| {
-        "署名が合いません。ari-docs の配布物ではないか、ファイルが壊れています".to_string()
+        "署名が合いません。ari-works の配布物ではないか、ファイルが壊れています".to_string()
     })
 }
 
@@ -226,7 +226,9 @@ fn binary_version(binary: &Path) -> Result<Version, String> {
     }
     stdout
         .trim()
-        .strip_prefix("ari-docs ")
+        // MIGRATION-0.6.0: v0.5.9 は前の名前（ari-docs）で版を出すので、両方を読む。v0.6.0 の正式版で ari-works だけにする
+        .strip_prefix("ari-works ")
+        .or_else(|| stdout.trim().strip_prefix("ari-docs "))
         .and_then(|version| Version::parse(version.trim()).ok())
         .ok_or_else(|| {
             format!(
@@ -440,7 +442,8 @@ pub fn cleanup(config: &AppConfig) {
 mod tests {
     use super::*;
 
-    // `cargo tauri signer generate` で作った試し用の鍵（本番の鍵ではない）で、"ari-docs" に署名したもの
+    // `cargo tauri signer generate` で作った試し用の鍵（本番の鍵ではない）で、"ari-docs" という文字に署名したもの
+    // （名前を ari-works に変える前に作った試しのデータ。中身なので変えない）
     const TEST_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc0MDg4ODc1REYzMTIxMjUKUldRbElUSGZkWWdJZE5RM0wzSytIRS9iaWlRQjFmNlU0MWd2aGdqUlp3dmFQWitqZC9DMDRqei8K";
     const TEST_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbElUSGZkWWdJZEdhRjhlUjhNSkNGeWVWSlZTMlpERWpyWjJia1ZwNmJxRVk5bCswU1NiUGY4QUxCVG1XaWtBUys2TER3VTRWRzJQejlOd0VEVVpiNlllVEVSLzVGT0FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NDQ2NTY1CWZpbGU6aGVsbG8udHh0Cm9QSVFobGZaSFlncXU3U2N5ZjcvcENseHEwN25Vc1lhaDBBVC9wQTZBZlIvYytYb2JoL3FEbzZBVFg4OTJ5SUxncGNSYmcxakJjSnRRUUpYQTlIb0F3PT0K";
     const TEST_DATA: &[u8] = b"ari-docs";
@@ -459,8 +462,8 @@ mod tests {
     #[test]
     fn sibling_adds_suffix() {
         assert_eq!(
-            sibling(Path::new("/opt/ari-docs/back"), ".old"),
-            PathBuf::from("/opt/ari-docs/back.old")
+            sibling(Path::new("/opt/ari-works/back"), ".old"),
+            PathBuf::from("/opt/ari-works/back.old")
         );
     }
 }
