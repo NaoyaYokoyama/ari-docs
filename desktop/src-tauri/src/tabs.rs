@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{
-  AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Runtime, Url, Webview,
-  WebviewBuilder, WebviewUrl, Window, WindowBuilder,
+  window::Color, AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Runtime,
+  Theme, Url, Webview, WebviewBuilder, WebviewUrl, Window, WindowBuilder,
 };
 
 // タブが変わったとき（並び・選んでいるタブ・題）にそのウィンドウのタブへ送る
@@ -51,6 +51,30 @@ pub struct Tabs {
   windows: Mutex<HashMap<String, WindowTabs>>,
   // 閉じる前の確かめの答えの受け口（番号 → 受け口）
   checks: Mutex<HashMap<u64, mpsc::Sender<(String, Vec<String>)>>>,
+  // 画面の配色が暗いか（画面が知らせる。まだなら None で OS に合わせる）。新しいウィンドウ・タブの下地の色に使う
+  dark: Mutex<Option<bool>>,
+}
+
+// 画面の背景（global.css の --background。ライト oklch(1 0 0)・ダーク oklch(0.145 0 0)）。
+// ウィンドウとタブの画面の下地をこの色にして、新しいタブが描き終わるまでの間に黒や白が見えないようにする
+fn background(dark: bool) -> Color {
+  if dark {
+    Color(10, 10, 10, 255)
+  } else {
+    Color(255, 255, 255, 255)
+  }
+}
+
+fn current_dark<R: Runtime>(app: &AppHandle<R>, window: Option<&Window<R>>) -> bool {
+  if let Some(dark) = *lock(&app.state::<Tabs>().dark) {
+    return dark;
+  }
+  window.and_then(|window| window.theme().ok()).is_some_and(|theme| theme == Theme::Dark)
+}
+
+// 起動したとき（画面が知らせる前）に、保存した配色を入れる（lib.rs。「OS に合わせる」なら呼ばない）
+pub fn set_initial_dark<R: Runtime>(app: &AppHandle<R>, dark: bool) {
+  *lock(&app.state::<Tabs>().dark) = Some(dark);
 }
 
 #[derive(Clone, Serialize)]
@@ -222,6 +246,8 @@ fn add_tab<R: Runtime>(
     .map_err(|e| format!("タブを開けません: {e}"))?;
   let builder = WebviewBuilder::new(&label, WebviewUrl::App(url.into()))
     .auto_resize()
+    // 描き終わるまでの下地を画面の背景の色にする（暗転させない）
+    .background_color(background(current_dark(app, Some(window))))
     // OS のファイルのドロップを画面に届ける（tauri.conf.json の dragDropEnabled: false と同じ）
     .disable_drag_drop_handler()
     // タブの中はアプリの画面だけ。外のリンクは OS のブラウザで開く（open_outside）
@@ -237,13 +263,8 @@ fn add_tab<R: Runtime>(
       open_outside(&url);
       tauri::webview::NewWindowResponse::Deny
     });
-  window
-    .add_child(
-      builder,
-      LogicalPosition::new(0.0, 0.0),
-      LogicalSize::new(size.width, size.height),
-    )
-    .map_err(|e| format!("タブを開けません: {e}"))?;
+  // 画面を作る前に並びに入れる。画面がすぐ読み込まれて題（set_tab_title）を送ってきたときに、
+  // まだ並びに無いと題を捨ててしまい、タブが「読み込み中…」のままになるため
   {
     let tabs = app.state::<Tabs>();
     let mut windows = lock(&tabs.windows);
@@ -260,6 +281,21 @@ fn add_tab<R: Runtime>(
     if active || state.active.is_empty() {
       state.active = label.clone();
     }
+  }
+  if let Err(e) = window.add_child(
+    builder,
+    LogicalPosition::new(0.0, 0.0),
+    LogicalSize::new(size.width, size.height),
+  ) {
+    let tabs = app.state::<Tabs>();
+    let mut windows = lock(&tabs.windows);
+    if let Some(state) = windows.get_mut(window.label()) {
+      state.tabs.retain(|tab| tab.label != label);
+      if state.active == label {
+        state.active = state.tabs.first().map(|tab| tab.label.clone()).unwrap_or_default();
+      }
+    }
+    return Err(format!("タブを開けません: {e}"));
   }
   let active_label = {
     let tabs = app.state::<Tabs>();
@@ -307,11 +343,17 @@ fn build_window<R: Runtime>(
     .inner_size(size.width, size.height)
     .resizable(true)
     // OS の枠は出さず、タブの帯がアプリの名前・ ─ □ × を描く（ブラウザと同じ。画面の WindowFrame.tsx）
-    .decorations(false);
+    .decorations(false)
+    // タブの画面ができるまでの下地（暗転させない）。OS に合わせる配色でまだ画面が知らせていなければ、作った後に合わせる
+    .background_color(background(current_dark(app, None)));
   if let Some(position) = position {
     builder = builder.position(position.x, position.y);
   }
-  builder.build().map_err(|e| format!("新しいウィンドウを開けません: {e}"))
+  let window = builder.build().map_err(|e| format!("新しいウィンドウを開けません: {e}"))?;
+  if lock(&app.state::<Tabs>().dark).is_none() && current_dark(app, Some(&window)) {
+    let _ = window.set_background_color(Some(background(true)));
+  }
+  Ok(window)
 }
 
 // タブを別のウィンドウへ移す（帯のドラッグ。ブラウザと同じ）。画面（webview）をそのまま移すので、
@@ -517,6 +559,26 @@ pub fn create_main_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> 
 }
 
 // ---- 画面から呼ぶコマンド ----
+
+// 画面の配色が変わった（theme.ts）。開いているウィンドウ・タブの下地も合わせる
+#[tauri::command]
+pub fn set_theme_dark(dark: bool, app: AppHandle) {
+  {
+    let tabs = app.state::<Tabs>();
+    let mut current = lock(&tabs.dark);
+    if *current == Some(dark) {
+      return;
+    }
+    *current = Some(dark);
+  }
+  let color = Some(background(dark));
+  for window in app.windows().values() {
+    let _ = window.set_background_color(color);
+  }
+  for webview in app.webviews().values() {
+    let _ = webview.set_background_color(color);
+  }
+}
 
 // 呼んだタブのウィンドウのタブの並び
 #[tauri::command]

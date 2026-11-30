@@ -1,3 +1,4 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 
 import { personalSettingsChanged } from "@/app/personalSettings";
@@ -31,10 +32,12 @@ function resolve(value: ThemePreference): "light" | "dark" {
 }
 
 function apply() {
-  document.documentElement.classList.toggle(
-    "dark",
-    resolve(preference) === "dark",
-  );
+  const dark = resolve(preference) === "dark";
+  document.documentElement.classList.toggle("dark", dark);
+  // デスクトップアプリのウィンドウ・新しいタブの下地も同じ色にする（描き終わるまでの暗転を防ぐ。tabs.rs）
+  if (isTauri()) {
+    void invoke("set_theme_dark", { dark }).catch(console.error);
+  }
   listeners.forEach((listener) => listener());
 }
 

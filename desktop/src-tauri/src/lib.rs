@@ -1242,6 +1242,14 @@ pub fn run() {
       std::thread::spawn(|| remove_old_downloads(&std::env::temp_dir().join("ari-docs"), WATCH_LIMIT));
       // 最初のウィンドウ（タブを持てる窓。tabs.rs）。画面が呼ぶ状態をすべて用意してから作る。
       // tauri.conf.json の windows は作らない（create: false）
+      // 保存した配色（「OS に合わせる」でなければ）で、最初のウィンドウの下地を決める（暗転させない）
+      if let Some(path) = preferences_path(&app.state::<AppData>()) {
+        match read_preferences(&path).get("theme").map(String::as_str) {
+          Some("dark") => tabs::set_initial_dark(app.handle(), true),
+          Some("light") => tabs::set_initial_dark(app.handle(), false),
+          _ => {}
+        }
+      }
       tabs::create_main_window(app.handle())?;
       Ok(())
     })
@@ -1266,6 +1274,7 @@ pub fn run() {
       tabs::open_window,
       tabs::other_window_count,
       tabs::open_tab,
+      tabs::set_theme_dark,
       tabs::tab_list,
       tabs::activate_tab,
       tabs::step_tab,
