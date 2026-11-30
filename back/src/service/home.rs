@@ -17,8 +17,15 @@ use crate::{
 
 // 中身で見つかったファイルを返す最大の件数（FN0202-BR07）
 const CONTENT_LIMIT: i64 = 200;
-// 種類で絞り込むときに、中身の検索から取り出す件数（絞り込んだあとに 200 件を残すため、多めに取る）
+// 名前（・説明）で見つかったファイル・フォルダを返す最大の件数。よくある文字で探したときに、
+// 何万件も実体を確かめて画面に送らないように（多ければ先頭だけを返し、絞り込むよう画面に出す）
+const NAME_LIMIT: i64 = 300;
+// 見つかった Note・Wiki をそれぞれ返す最大の件数
+const CONTENT_ITEM_LIMIT: i64 = 200;
+// 種類・期間・対象外で絞り込むときに、検索から取り出す件数（絞り込んだあとに上の件数を残すため、多めに取る）
 const FILTERED_CONTENT_LIMIT: i64 = 20_000;
+// 検索語の長さの上限（長すぎる語で検索が重くならないように）
+pub const KEYWORD_MAX_CHARS: usize = 200;
 // 最近の更新に出すファイルの件数と、検索の対象外があるときに取り出す件数（FN0201-BR07）
 const RECENT_FILES: i64 = 10;
 const RECENT_FILES_FILTERED: i64 = 500;
@@ -99,7 +106,8 @@ fn file_seconds(metadata: &std::fs::Metadata) -> Option<i64> {
 // ノードは同期バッチで登録したものを使うが、消えたファイルも残るため、実体があるものだけを返す。
 // types は探す種類（空ならすべて。FN0201-BR09）。
 // name_only はファイル名・フォルダ名だけで探す（パスの最後の名前に合うものだけ。説明・中身・Note・Wiki は探さない。FN0201-BR10）。
-// period は更新日の期間。期間があれば検索語は空でもよい（その期間に更新したものを新しい順に出す。BR11）
+// period は更新日の期間。期間があれば検索語は空でもよい（その期間に更新したものを新しい順に出す。BR11）。
+// 種類ごとに返す件数に上限があり、超えたら先頭だけを返して truncated にする
 pub fn search(
     conn: &Connection,
     user_id: &str,
@@ -109,80 +117,99 @@ pub fn search(
     period: &Period,
     folder_root: &str,
 ) -> rusqlite::Result<SearchResponse> {
+    let mut response = SearchResponse {
+        search_items: Vec::new(),
+        truncated: false,
+    };
     let period_only = keyword.is_empty();
     if period_only && period.is_all() {
-        return Ok(SearchResponse {
-            search_items: Vec::new(),
-        });
+        return Ok(response);
     }
     let filter = Filter(types);
-    let notes = if !name_only && filter.allows(kind::NOTE) {
-        note_repo::find_by_search(conn, user_id, keyword)?
-    } else {
-        Vec::new()
-    };
-    let wikis = if !name_only && filter.allows(kind::WIKI) {
-        wiki_repo::find_by_search(conn, keyword)?
-    } else {
-        Vec::new()
-    };
     // 検索の対象外（全員の分と本人の分。FN0202-BR16・BR17）
     let exclusions = search_exclusion::load(conn, Some(user_id))?;
-    let nodes = if period_only {
-        node_repo::find_modified_between(
-            conn,
-            period.from.unwrap_or(0),
-            period.to.unwrap_or(i64::MAX),
-            PERIOD_ONLY_LIMIT * 3,
-        )?
-    } else {
-        node_repo::find_by_search(conn, keyword)?
+    // 取り出したあとで絞り込むなら、多めに取り出す
+    let narrowed = !filter.is_all() || !exclusions.is_empty() || !period.is_all();
+    let fetch = |limit: i64| {
+        if narrowed {
+            FILTERED_CONTENT_LIMIT
+        } else {
+            limit * 2
+        }
     };
-    let mut search_items: Vec<SearchItem> = Vec::new();
 
-    for note in notes {
-        let seconds = utc_text_seconds(&note.updated_at);
-        if period.contains(seconds) {
-            search_items.push(SearchItem {
-                view_type: "note".to_string(),
-                name: note.title.to_string(),
-                node_id: "".to_string(),
-                note_id: note.note_id.to_string(),
-                wiki_id: "".to_string(),
-                node_type: "".to_string(),
-                match_type: "".to_string(),
-                updated_at: local_text(seconds),
-            });
+    if !name_only && filter.allows(kind::NOTE) {
+        let notes = note_repo::find_by_search(conn, user_id, keyword, fetch(CONTENT_ITEM_LIMIT))?;
+        let mut count = 0;
+        for note in notes {
+            let seconds = utc_text_seconds(&note.updated_at);
+            if !period.contains(seconds) {
+                continue;
+            }
+            if count >= CONTENT_ITEM_LIMIT {
+                response.truncated = true;
+                break;
+            }
+            count += 1;
+            response
+                .search_items
+                .push(content_item("note", note.note_id, note.title, seconds));
+        }
+    }
+    if !name_only && filter.allows(kind::WIKI) {
+        let wikis = wiki_repo::find_by_search(conn, keyword, fetch(CONTENT_ITEM_LIMIT))?;
+        let mut count = 0;
+        for wiki in wikis {
+            let seconds = utc_text_seconds(&wiki.updated_at);
+            if !period.contains(seconds) {
+                continue;
+            }
+            if count >= CONTENT_ITEM_LIMIT {
+                response.truncated = true;
+                break;
+            }
+            count += 1;
+            response
+                .search_items
+                .push(content_item("wiki", wiki.wiki_id, wiki.title, seconds));
         }
     }
 
-    for wiki in wikis {
-        let seconds = utc_text_seconds(&wiki.updated_at);
-        if period.contains(seconds) {
-            search_items.push(SearchItem {
-                view_type: "wiki".to_string(),
-                name: wiki.title.to_string(),
-                node_id: "".to_string(),
-                note_id: "".to_string(),
-                wiki_id: wiki.wiki_id.to_string(),
-                node_type: "".to_string(),
-                match_type: "".to_string(),
-                updated_at: local_text(seconds),
-            });
-        }
-    }
-
+    let (nodes, node_limit) = if period_only {
+        (
+            node_repo::find_modified_between(
+                conn,
+                period.from.unwrap_or(0),
+                period.to.unwrap_or(i64::MAX),
+                PERIOD_ONLY_LIMIT * 3,
+            )?,
+            PERIOD_ONLY_LIMIT,
+        )
+    } else {
+        (
+            node_repo::find_by_search(conn, keyword, name_only, fetch(NAME_LIMIT))?,
+            NAME_LIMIT,
+        )
+    };
+    // SQL が上限まで返したなら、その先にもまだある
+    let fetched_all = (nodes.len() as i64)
+        < if period_only {
+            PERIOD_ONLY_LIMIT * 3
+        } else {
+            fetch(NAME_LIMIT)
+        };
+    response.truncated |= !fetched_all;
     let mut found = HashSet::new();
     let mut node_count = 0;
     for (node_id, path) in nodes {
-        if period_only && node_count >= PERIOD_ONLY_LIMIT {
-            break;
-        }
         if exclusions.excludes(&path) || (name_only && !name_matches(&path, keyword)) {
             continue;
         }
-        let full_path = Path::new(folder_root).join(&path);
-        let Ok(metadata) = std::fs::metadata(&full_path) else {
+        // 種類で絞るとき、フォルダも出さず拡張子も合わなければ、実体を見に行かない
+        if !filter.allows(kind::FOLDER) && !filter.allows(kind::file_kind(&path)) {
+            continue;
+        }
+        let Ok(metadata) = std::fs::metadata(Path::new(folder_root).join(&path)) else {
             continue;
         };
         let seconds = file_seconds(&metadata);
@@ -197,14 +224,18 @@ pub fn search(
         }) {
             continue;
         }
+        if node_count >= node_limit {
+            response.truncated = true;
+            break;
+        }
         node_count += 1;
         found.insert(node_id.clone());
-        search_items.push(SearchItem {
+        response.search_items.push(SearchItem {
             view_type: "node".to_string(),
             name: path,
             node_id,
-            note_id: "".to_string(),
-            wiki_id: "".to_string(),
+            note_id: String::new(),
+            wiki_id: String::new(),
             node_type: if is_dir { "folder" } else { "file" }.to_string(),
             match_type: if period_only { "" } else { "name" }.to_string(),
             updated_at: local_text(seconds),
@@ -212,54 +243,71 @@ pub fn search(
     }
 
     if name_only || period_only {
-        return Ok(SearchResponse { search_items });
+        return Ok(response);
     }
 
     // ファイルの中身（FN0202）。名前で見つかったものは除く。単語の区切りに失敗しても、名前の検索の結果は返す
-    match index::current_tokenizer(conn) {
-        Ok(tokenizer) => {
-            let words = tokenizer.query_words(keyword);
-            // 絞り込むとき（種類・本人の対象外・期間）は多めに取る
-            let limit = if filter.is_all() && exclusions.is_empty() && period.is_all() {
-                CONTENT_LIMIT
-            } else {
-                FILTERED_CONTENT_LIMIT
-            };
-            let mut count = 0;
-            for (node_id, path) in search_repo::find_nodes_by_words(conn, &words, limit)? {
-                if count >= CONTENT_LIMIT {
-                    break;
-                }
-                if found.contains(&node_id)
-                    || exclusions.excludes(&path)
-                    || !filter.allows(kind::file_kind(&path))
-                {
-                    continue;
-                }
-                let Ok(metadata) = std::fs::metadata(Path::new(folder_root).join(&path)) else {
-                    continue;
-                };
-                let seconds = file_seconds(&metadata);
-                if !metadata.is_file() || !period.contains(seconds) {
-                    continue;
-                }
-                count += 1;
-                search_items.push(SearchItem {
-                    view_type: "node".to_string(),
-                    name: path,
-                    node_id,
-                    note_id: "".to_string(),
-                    wiki_id: "".to_string(),
-                    node_type: "file".to_string(),
-                    match_type: "content".to_string(),
-                    updated_at: local_text(seconds),
-                });
-            }
+    let tokenizer = match index::current_tokenizer(conn) {
+        Ok(tokenizer) => tokenizer,
+        Err(e) => {
+            crate::elog!("search tokenizer error: {e}");
+            return Ok(response);
         }
-        Err(e) => crate::elog!("search tokenizer error: {e}"),
+    };
+    let words = tokenizer.query_words(keyword);
+    let matched = search_repo::find_nodes_by_words(conn, &words, fetch(CONTENT_LIMIT))?;
+    response.truncated |= matched.len() as i64 >= fetch(CONTENT_LIMIT);
+    let mut count = 0;
+    for (node_id, path) in matched {
+        if found.contains(&node_id)
+            || exclusions.excludes(&path)
+            || !filter.allows(kind::file_kind(&path))
+        {
+            continue;
+        }
+        let Ok(metadata) = std::fs::metadata(Path::new(folder_root).join(&path)) else {
+            continue;
+        };
+        let seconds = file_seconds(&metadata);
+        if !metadata.is_file() || !period.contains(seconds) {
+            continue;
+        }
+        if count >= CONTENT_LIMIT {
+            response.truncated = true;
+            break;
+        }
+        count += 1;
+        response.search_items.push(SearchItem {
+            view_type: "node".to_string(),
+            name: path,
+            node_id,
+            note_id: String::new(),
+            wiki_id: String::new(),
+            node_type: "file".to_string(),
+            match_type: "content".to_string(),
+            updated_at: local_text(seconds),
+        });
     }
+    Ok(response)
+}
 
-    Ok(SearchResponse { search_items })
+// 検索の結果の Note・Wiki の 1 行
+fn content_item(view_type: &str, id: String, title: String, seconds: Option<i64>) -> SearchItem {
+    let (note_id, wiki_id) = if view_type == "note" {
+        (id, String::new())
+    } else {
+        (String::new(), id)
+    };
+    SearchItem {
+        view_type: view_type.to_string(),
+        name: title,
+        node_id: String::new(),
+        note_id,
+        wiki_id,
+        node_type: String::new(),
+        match_type: String::new(),
+        updated_at: local_text(seconds),
+    }
 }
 
 // パスの最後の名前（ファイル名・フォルダ名）に検索語が入っているか。

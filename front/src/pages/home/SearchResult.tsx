@@ -15,6 +15,8 @@ type Props = {
   // 更新日の期間の名前（指定なしは空文字。FN0201-BR11）
   period: string;
   items: SearchItem[];
+  // 多すぎて先頭の分だけを出している（サーバーが決める）
+  truncated: boolean;
 };
 
 const GROUPS = [
@@ -86,7 +88,7 @@ function useBoost(): Boost {
   return { favorites, recent };
 }
 
-function SearchResult({ keyword, period, items }: Props) {
+function SearchResult({ keyword, period, items, truncated }: Props) {
   const boost = useBoost();
   // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
   const navigate = useGuardedNavigate();
@@ -119,8 +121,13 @@ function SearchResult({ keyword, period, items }: Props) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        {condition}の検索結果 {items.length} 件
+        {condition}の検索結果 {items.length} 件{truncated && " 以上"}
       </p>
+      {truncated && (
+        <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">
+          見つかったものが多いため、先頭の分だけを出しています。語を足すか、種類・期間で絞り込んでください
+        </p>
+      )}
 
       {places.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="場所で絞り込み">

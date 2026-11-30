@@ -89,12 +89,12 @@ pub fn find_by_wiki_ids(conn: &Connection, wiki_ids: &[String]) -> Result<Vec<Wi
     Ok(wikis)
 }
 
-pub fn find_by_search(conn: &Connection, keyword: &str) -> Result<Vec<Wiki>> {
+// タイトルか本文に keyword を含む Wiki（limit 件まで。本文は返さない）
+pub fn find_by_search(conn: &Connection, keyword: &str, limit: i64) -> Result<Vec<Wiki>> {
     let sql = "
         SELECT
           wiki_id,
           title,
-          content,
           updated_at
         FROM
           wiki
@@ -103,18 +103,19 @@ pub fn find_by_search(conn: &Connection, keyword: &str) -> Result<Vec<Wiki>> {
           OR content LIKE '%' || ?1 || '%' ESCAPE '\\'
         -- タイトルに合うものを先に、同じなら新しい順（FN0201-BR03）
         ORDER BY (title LIKE '%' || ?1 || '%' ESCAPE '\\') DESC, updated_at DESC
+        LIMIT ?2
         ";
 
     let mut stmt = conn.prepare(sql)?;
 
     let wiki = stmt
-        .query_map(params![super::search::escape_like(keyword)], |row| {
+        .query_map(params![super::search::escape_like(keyword), limit], |row| {
             Ok(Wiki {
                 wiki_id: row.get(0)?,
                 user_id: String::new(),
                 title: row.get(1)?,
-                content: row.get(2)?,
-                updated_at: row.get(3)?,
+                content: String::new(),
+                updated_at: row.get(2)?,
             })
         })?
         .collect::<Result<Vec<_>>>()?;

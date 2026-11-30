@@ -7,6 +7,8 @@ pub struct ContentState {
     pub size: i64,
     pub status: String,
     pub dictionary_version: i64,
+    // 取り込んだ日時（UNIX 時間の秒）
+    pub indexed_at: i64,
 }
 
 pub fn find_all_content_states(conn: &Connection) -> Result<HashMap<String, ContentState>> {
@@ -16,7 +18,8 @@ pub fn find_all_content_states(conn: &Connection) -> Result<HashMap<String, Cont
           modified_at,
           size,
           status,
-          dictionary_version
+          dictionary_version,
+          COALESCE(CAST(strftime('%s', indexed_at) AS INTEGER), 0)
         FROM
           node_content
         ";
@@ -29,6 +32,7 @@ pub fn find_all_content_states(conn: &Connection) -> Result<HashMap<String, Cont
                 size: row.get(2)?,
                 status: row.get(3)?,
                 dictionary_version: row.get(4)?,
+                indexed_at: row.get(5)?,
             },
         ))
     })?

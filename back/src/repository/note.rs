@@ -27,7 +27,13 @@ pub fn find_by_user_id(conn: &Connection, user_id: &str) -> Result<Vec<Note>> {
     Ok(notes)
 }
 
-pub fn find_by_search(conn: &Connection, user_id: &str, keyword: &str) -> Result<Vec<Note>> {
+// タイトルか本文に keyword を含む本人の Note（limit 件まで）
+pub fn find_by_search(
+    conn: &Connection,
+    user_id: &str,
+    keyword: &str,
+    limit: i64,
+) -> Result<Vec<Note>> {
     let sql = "
         SELECT
           note_id,
@@ -43,11 +49,12 @@ pub fn find_by_search(conn: &Connection, user_id: &str, keyword: &str) -> Result
           )
         -- タイトルに合うものを先に、同じなら新しい順（FN0201-BR03）
         ORDER BY (title LIKE '%' || ?1 || '%' ESCAPE '\\') DESC, updated_at DESC
+        LIMIT ?3
         ";
     let mut stmt = conn.prepare(sql)?;
     let notes = stmt
         .query_map(
-            params![super::search::escape_like(keyword), user_id],
+            params![super::search::escape_like(keyword), user_id, limit],
             |row| {
                 Ok(Note {
                     note_id: row.get(0)?,
@@ -220,7 +227,7 @@ mod tests {
             )
             .unwrap();
         }
-        let ids: Vec<String> = find_by_search(&conn, "local", "議事録")
+        let ids: Vec<String> = find_by_search(&conn, "local", "議事録", 100)
             .unwrap()
             .into_iter()
             .map(|note| note.note_id)

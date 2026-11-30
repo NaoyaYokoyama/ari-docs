@@ -21,6 +21,8 @@ pub struct SearchItem {
 #[serde(rename_all = "camelCase")]
 pub struct SearchResponse {
     pub search_items: Vec<SearchItem>,
+    // 多すぎて、どれかの種類を先頭の分だけにした（画面は絞り込むよう出す）
+    pub truncated: bool,
 }
 
 #[derive(Serialize)]

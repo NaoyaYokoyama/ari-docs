@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { search } from "@/api/home";
 import { useApp } from "@/app/AppContext";
@@ -18,6 +18,9 @@ import SearchTypeFilter from "@/pages/home/SearchTypeFilter";
 import { useNavigation } from "@/shortcut/useNavigation";
 import type { SearchItem } from "@/types/searchItem";
 
+// 検索語の長さの上限（サーバーの service/home.rs の KEYWORD_MAX_CHARS と同じ）
+const KEYWORD_MAX_CHARS = 200;
+
 // 画面の移動の数字はヘッダーに出ている画面の数（Docs を使う設定かで変わる）
 const tips = (pages: number): { keys: string[]; label: string }[] => [
   { keys: ["Ctrl", "P"], label: "探して開く" },
@@ -28,7 +31,14 @@ const tips = (pages: number): { keys: string[]; label: string }[] => [
 function Home() {
   const { showMessage } = useApp();
   const navigation = useNavigation();
-  const [result, setResult] = useState<{ keyword: string; period: string; items: SearchItem[] } | null>(null);
+  const [result, setResult] = useState<{
+    keyword: string;
+    period: string;
+    items: SearchItem[];
+    truncated: boolean;
+  } | null>(null);
+  // 続けて探したとき、前の検索の答えが後から届いても使わない（最後に探したものだけを出す）
+  const searchSeq = useRef(0);
   // 更新日の期間（覚えない。FN0201-BR11）
   const [period, setPeriod] = useState<SearchPeriod>(NO_PERIOD);
   const [searching, setSearching] = useState(false);
@@ -50,19 +60,32 @@ function Home() {
       openAriLink(link);
       return;
     }
+    if ([...keyword].length > KEYWORD_MAX_CHARS) {
+      showMessage("error", `検索語は ${KEYWORD_MAX_CHARS} 文字までにしてください`);
+      return;
+    }
+    const seq = ++searchSeq.current;
     setSearching(true);
     try {
       const response = await search(keyword, types, nameOnly, periodRange(searchPeriod));
+      if (seq !== searchSeq.current) {
+        return;
+      }
       setResult({
         keyword,
         period: searchPeriod.preset ? periodLabel(searchPeriod) : "",
         items: response.searchItems,
+        truncated: response.truncated,
       });
     } catch (error) {
       console.error(error);
-      showMessage("error", "検索に失敗しました");
+      if (seq === searchSeq.current) {
+        showMessage("error", "検索に失敗しました");
+      }
     } finally {
-      setSearching(false);
+      if (seq === searchSeq.current) {
+        setSearching(false);
+      }
     }
   };
 
@@ -120,7 +143,12 @@ function Home() {
 
           {result ? (
             <div className="mx-auto mt-8 max-w-2xl">
-              <SearchResult keyword={result.keyword} period={result.period} items={result.items} />
+              <SearchResult
+                keyword={result.keyword}
+                period={result.period}
+                items={result.items}
+                truncated={result.truncated}
+              />
             </div>
           ) : (
             <>

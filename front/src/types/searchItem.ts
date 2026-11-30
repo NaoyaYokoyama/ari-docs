@@ -16,4 +16,6 @@ export interface SearchItem {
 
 export interface SearchResponse {
   searchItems: SearchItem[];
+  // 多すぎて、どれかの種類を先頭の分だけにした（Note・Wiki は 200 件、名前は 300 件、中身は 200 件まで）
+  truncated: boolean;
 }

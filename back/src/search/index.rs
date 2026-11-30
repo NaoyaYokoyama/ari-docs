@@ -53,8 +53,15 @@ pub fn execute(conn: &Connection, folder_root: &str) -> Result<RunSummary, Strin
     if RUNNING.swap(true, Ordering::SeqCst) {
         return Err("前回の取り込みが終わっていません".to_string());
     }
+    // 抜けるときに印を外す（読めないファイルで panic しても、次の回から取り込みが止まったままにならないように）
+    struct Running;
+    impl Drop for Running {
+        fn drop(&mut self) {
+            RUNNING.store(false, Ordering::SeqCst);
+        }
+    }
+    let _running = Running;
     let result = run(conn, folder_root, TIME_BUDGET);
-    RUNNING.store(false, Ordering::SeqCst);
     if let Ok(summary) = &result {
         *LAST_RUN.write().unwrap() = Some(summary.clone());
     }
@@ -74,7 +81,7 @@ fn run(conn: &Connection, folder_root: &str, budget: Duration) -> Result<RunSumm
     let started = Instant::now();
     let tokenizer = current_tokenizer(conn)?;
     let version = tokenizer.version;
-    let nodes = node_repo::find_all(conn).map_err(|e| e.to_string())?;
+    let nodes = node_repo::find_all_with_modified(conn).map_err(|e| e.to_string())?;
     let states = search_repo::find_all_content_states(conn).map_err(|e| e.to_string())?;
     // 全員の検索の対象外は取り込まない（FN0202-BR16）
     let exclusions = search_exclusion::load(conn, None).map_err(|e| e.to_string())?;
@@ -82,12 +89,24 @@ fn run(conn: &Connection, folder_root: &str, budget: Duration) -> Result<RunSumm
     // node に無いノードの状態・単語の対応を消す（毎回すべてを見る。FN0202-BR08）
     let mut removed = search_repo::delete_orphans(conn).map_err(|e| e.to_string())?;
     let mut targets = Vec::new();
-    for (node_id, relative_path) in nodes {
+    for (node_id, relative_path, recorded_at) in nodes {
         let path = Path::new(folder_root).join(&relative_path);
+        let wanted = extract::is_supported(&path) && !exclusions.excludes(&relative_path);
+        // 見張り・同期が記録した更新日時が取り込んだときと同じで、版も同じなら、ファイルを見に行かない
+        // （毎分すべてのファイルを OS に問い合わせると、ファイルが多いときに重い）。
+        // 取り込んだのと同じ秒に書き換えたものは更新日時（秒）が変わらないので、取り込みより 2 秒以上前の更新日時のときだけ
+        let settled = wanted
+            && states.get(&node_id).is_some_and(|state| {
+                state.modified_at == recorded_at
+                    && recorded_at < state.indexed_at - 1
+                    && (state.dictionary_version == file_version(&path, version)
+                        || state.status == "too_large")
+            });
+        if settled {
+            continue;
+        }
         let metadata = std::fs::metadata(&path).ok().filter(|m| m.is_file());
-        let Some(metadata) = metadata
-            .filter(|_| extract::is_supported(&path) && !exclusions.excludes(&relative_path))
-        else {
+        let Some(metadata) = metadata.filter(|_| wanted) else {
             // 消えた・フォルダ・対象外の形式・検索の対象外
             if states.contains_key(&node_id) {
                 search_repo::delete_node_index(conn, &node_id).map_err(|e| e.to_string())?;
@@ -221,6 +240,7 @@ mod tests {
             include_str!("../data/migration/T002_create_user.sql"),
             include_str!("../data/migration/T004_create_node.sql"),
             include_str!("../data/migration/T009_create_search_index.sql"),
+            include_str!("../data/migration/T012_add_node_modified_at.sql"),
             include_str!("../data/migration/T018_create_search_exclusion.sql"),
         ] {
             conn.execute_batch(sql).unwrap();
@@ -344,6 +364,41 @@ mod tests {
         search_repo::delete_dictionary_word(&conn, "ありドックス連携基盤").unwrap();
         let summary = run(&conn, root, Duration::ZERO).unwrap();
         assert_eq!((summary.processed, summary.pending), (0, 1));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // 見張り・同期が記録した更新日時が取り込んだときと同じなら、ファイルを見に行かない。変わったら見に行く
+    #[test]
+    fn run_skips_files_whose_recorded_time_is_unchanged() {
+        let dir = std::env::temp_dir().join(format!("ari-index-settled-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("memo.txt");
+        fs::write(&file, "議事録").unwrap();
+        // 取り込みより前に書いたファイルにする
+        let past = std::time::SystemTime::now() - Duration::from_secs(100);
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(past)
+            .unwrap();
+        let root = dir.to_str().unwrap();
+        let conn = connect();
+        node_repo::create_node(&conn, "n1", "memo.txt").unwrap();
+        let recorded = crate::batch::node_sync::modified_at(&file);
+        node_repo::update_modified_at(&conn, "memo.txt", recorded).unwrap();
+        assert_eq!(run(&conn, root, TIME_BUDGET).unwrap().processed, 1);
+
+        // ファイルを消しても、記録が同じうちは見に行かない（状態が残る）
+        fs::remove_file(&file).unwrap();
+        run(&conn, root, TIME_BUDGET).unwrap();
+        assert_eq!(search(&conn, "議事録"), ["memo.txt"]);
+
+        // 見張りが記録を変えたら見に行き、消えたことに気づく
+        node_repo::update_modified_at(&conn, "memo.txt", recorded + 1).unwrap();
+        run(&conn, root, TIME_BUDGET).unwrap();
+        assert!(search(&conn, "議事録").is_empty());
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -1,3 +1,4 @@
+use crate::database::transaction::atomic;
 use crate::model::node::Node;
 use rusqlite::{Connection, OptionalExtension, Result, params_from_iter};
 
@@ -28,6 +29,13 @@ pub fn find_all(conn: &Connection) -> Result<Vec<(String, String)>> {
     let mut stmt = conn.prepare(sql)?;
     let nodes = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
     nodes.collect()
+}
+
+// すべてのノード。戻り値は (node_id, path, 更新日時（UNIX 時間の秒。見張り・同期が記録したもの）)
+pub fn find_all_with_modified(conn: &Connection) -> Result<Vec<(String, String, i64)>> {
+    let mut stmt = conn.prepare("SELECT node_id, path, modified_at FROM node")?;
+    let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+    rows.collect()
 }
 
 // すべてのノードの path -> 更新日時（UNIX 時間の秒）
@@ -118,9 +126,16 @@ pub fn find_by_node_ids(conn: &Connection, node_ids: &[String]) -> Result<Vec<No
     Ok(nodes)
 }
 
-// パスか説明にキーワードを含むノード（ファイル名・フォルダ名・説明での検索。FN0301-BR33）
-// 戻り値は (node_id, path)
-pub fn find_by_search(conn: &Connection, keyword: &str) -> Result<Vec<(String, String)>> {
+// パスか説明にキーワードを含むノード（ファイル名・フォルダ名・説明での検索。FN0301-BR33）。
+// name_only なら、パスの最後の名前（ファイル名・フォルダ名）に含むものだけ（FN0201-BR10）。
+// 名前に含むものを先に（フォルダの名前に合っただけの中のファイルより前に）、同じならパスの順。limit 件まで。
+// 戻り値は (node_id, path)。名前は「最後の / より後ろ」（rtrim で / より後ろの文字を消した長さの次から）
+pub fn find_by_search(
+    conn: &Connection,
+    keyword: &str,
+    name_only: bool,
+    limit: i64,
+) -> Result<Vec<(String, String)>> {
     let sql = "
         SELECT
           node_id,
@@ -128,15 +143,26 @@ pub fn find_by_search(conn: &Connection, keyword: &str) -> Result<Vec<(String, S
         FROM
           node
         WHERE
-          path LIKE '%' || ?1 || '%' ESCAPE '\\'
-          OR description LIKE '%' || ?1 || '%' ESCAPE '\\'
-        ORDER BY path ASC
+          substr(path, length(rtrim(path, replace(path, '/', ''))) + 1) LIKE '%' || ?1 || '%' ESCAPE '\\'
+          OR (
+            ?2 = 0
+            AND (
+              path LIKE '%' || ?1 || '%' ESCAPE '\\'
+              OR description LIKE '%' || ?1 || '%' ESCAPE '\\'
+            )
+          )
+        ORDER BY
+          substr(path, length(rtrim(path, replace(path, '/', ''))) + 1) LIKE '%' || ?1 || '%' ESCAPE '\\' DESC,
+          path ASC
+        LIMIT ?3
     ";
 
     // 検索語の % _ は文字として探す（API0201）
     let mut stmt = conn.prepare(sql)?;
     let keyword = super::search::escape_like(keyword);
-    let nodes = stmt.query_map([keyword], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    let nodes = stmt.query_map(rusqlite::params![keyword, name_only, limit], |row| {
+        Ok((row.get(0)?, row.get(1)?))
+    })?;
     nodes.collect()
 }
 
@@ -229,59 +255,94 @@ pub fn create_node(conn: &Connection, node_id: &str, path: &str) -> Result<i64> 
     Ok(conn.execute(sql, [node_id, path])? as i64)
 }
 
-// 指定パスのノードと、その配下（フォルダの中身）のノードを削除する。
-// 先に、それらを指すお気に入り（全ユーザー分。ノードは全員で共有するため）と、
-// 中身の検索の取り込みの状態・単語の対応を削除する（FN0202-BR08。残すと「取り込み直し待ち」に数え続けるため）
-pub fn delete_with_descendants(conn: &Connection, path: &str) -> Result<usize> {
-    // LIKE だと名前の % や _ がワイルドカードになるため、先頭一致は substr で比べる
-    let target = "
+// path と、その中（フォルダの中身）のノードを選ぶ副問い合わせ（?1 = path、?2 = OS の区切り、?3 = その次の文字）。
+// 先頭一致は範囲（「path/」以上「path0」未満。「0」は「/」の次の文字）で比べ、path の索引を使う
+// （LIKE だと名前の % や _ がワイルドカードになり、substr だと表を全部読むため）。
+// 古い版が Windows の区切り（\）で登録した行も拾う
+const TARGET: &str = "
         SELECT
           node_id
         FROM
           node
         WHERE
           path = ?1
-          OR substr(path, 1, length(?1) + 1) = ?1 || '/'
-          OR substr(path, 1, length(?1) + 1) = ?1 || ?2
+          OR (path >= ?1 || '/' AND path < ?1 || '0')
+          OR (path >= ?1 || ?2 AND path < ?1 || ?3)
     ";
-    let separator = std::path::MAIN_SEPARATOR.to_string();
-    conn.execute(
-        &format!("DELETE FROM favorite WHERE node_id IN ({target})"),
-        [path, &separator],
-    )?;
-    for table in ["node_keyword", "node_content"] {
+
+// OS の区切りと、その次の文字（範囲の終わり）
+fn separator_range() -> [String; 2] {
+    let separator = std::path::MAIN_SEPARATOR;
+    let next = char::from_u32(separator as u32 + 1).unwrap_or(separator);
+    [separator.to_string(), next.to_string()]
+}
+
+// 指定パスのノードと、その配下（フォルダの中身）のノードを削除する。
+// 先に、それらを指すお気に入り（全ユーザー分。ノードは全員で共有するため）と、
+// 中身の検索の取り込みの状態・単語の対応を削除する（FN0202-BR08。残すと「取り込み直し待ち」に数え続けるため）。
+// まとめて行う（途中で失敗したら、お気に入りだけ消えたりしない）
+pub fn delete_with_descendants(conn: &Connection, path: &str) -> Result<usize> {
+    let target = TARGET;
+    let [separator, next] = separator_range();
+    let params = [path, &separator, &next];
+    atomic(conn, |conn| {
         conn.execute(
-            &format!("DELETE FROM {table} WHERE node_id IN ({target})"),
-            [path, &separator],
+            &format!("DELETE FROM favorite WHERE node_id IN ({target})"),
+            params,
         )?;
-    }
-    conn.execute(
-        &format!("DELETE FROM node WHERE node_id IN ({target})"),
-        [path, &separator],
-    )
+        for table in ["node_keyword", "node_content"] {
+            conn.execute(
+                &format!("DELETE FROM {table} WHERE node_id IN ({target})"),
+                params,
+            )?;
+        }
+        conn.execute(
+            &format!("DELETE FROM node WHERE node_id IN ({target})"),
+            params,
+        )
+    })
+}
+
+// パスの一覧（そのものだけ。中は含めない）のノードを削除する（同期で消えたと分かったもの。お気に入り・中身の検索も）。
+// 消えたフォルダの中のものも一覧に入っているので、1 つずつ path の索引で消す（中を探して表を何度も読まないように）
+pub fn delete_paths(conn: &Connection, paths: &[String]) -> Result<usize> {
+    let mut removed = 0;
+    atomic(conn, |conn| {
+        for path in paths {
+            let Some(node_id) = find_node_id_by_node_path(conn, path)? else {
+                continue;
+            };
+            for table in ["favorite", "node_keyword", "node_content", "node"] {
+                removed += conn.execute(
+                    &format!("DELETE FROM {table} WHERE node_id = ?1"),
+                    [&node_id],
+                )?;
+            }
+        }
+        Ok(removed)
+    })
 }
 
 // 移した・名前を変えたノード（フォルダなら中のものも）のパスを変える（node_id はそのまま）。
 // 移動先に実体の無い古い行があれば先に消す（パスが重ならないように）
 pub fn move_paths(conn: &Connection, old: &str, new: &str) -> Result<usize> {
-    let tx = conn.unchecked_transaction()?;
-    delete_with_descendants(&tx, new)?;
-    let separator = std::path::MAIN_SEPARATOR.to_string();
-    let result = tx.execute(
-        "
-        UPDATE
-          node
-        SET
-          path = ?2 || substr(path, length(?1) + 1)
-        WHERE
-          path = ?1
-          OR substr(path, 1, length(?1) + 1) = ?1 || '/'
-          OR substr(path, 1, length(?1) + 1) = ?1 || ?3
-        ",
-        [old, new, &separator],
-    )?;
-    tx.commit()?;
-    Ok(result)
+    let [separator, next] = separator_range();
+    atomic(conn, |conn| {
+        delete_with_descendants(conn, new)?;
+        conn.execute(
+            "
+            UPDATE
+              node
+            SET
+              path = ?2 || substr(path, length(?1) + 1)
+            WHERE
+              path = ?1
+              OR (path >= ?1 || '/' AND path < ?1 || '0')
+              OR (path >= ?1 || ?3 AND path < ?1 || ?4)
+            ",
+            [old, new, &separator, &next],
+        )
+    })
 }
 
 #[cfg(test)]
@@ -344,7 +405,7 @@ mod tests {
             create_node(&conn, id, path).unwrap();
         }
         let paths = |keyword: &str| -> Vec<String> {
-            find_by_search(&conn, keyword)
+            find_by_search(&conn, keyword, false, 100)
                 .unwrap()
                 .into_iter()
                 .map(|(_, path)| path)
