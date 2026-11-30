@@ -25,8 +25,34 @@ pub fn connect() -> Connection {
     // 取り込みバッチ（BAT0302）が書き込み中でも、API が待ってから読み書きできるようにする
     conn.busy_timeout(std::time::Duration::from_secs(10))
         .expect("Failed to set busy timeout");
+    // WAL（use_wal）では、確定のたびにディスクへ書き切るのを省いても DB は壊れない（停電の直前の確定が失われることはある）。
+    // 書き込みが速くなる
+    if let Err(e) = conn.pragma_update(None, "synchronous", "NORMAL") {
+        crate::elog!("synchronous error: {e}");
+    }
     harden(&conn);
     conn
+}
+
+// 読み書きを同時にできる方式（WAL）にする（起動したとき・復元したあと）。書き込みは横の ari.db-wal に書きためて、
+// あとでまとめて ari.db に反映するので、書いている間も読める・読んでいる間も書ける（取り込みバッチと画面の操作が待ち合わない）。
+// DB のファイルに記録されるので、次からも WAL のまま。使えない場所（一部のネットワークのフォルダ）なら今の方式のまま動く
+pub fn use_wal(conn: &Connection) {
+    match conn.query_row("PRAGMA journal_mode = WAL", [], |row| {
+        row.get::<_, String>(0)
+    }) {
+        Ok(mode) if mode.eq_ignore_ascii_case("wal") => {}
+        Ok(mode) => crate::elog!("WAL にできませんでした（今の方式: {mode}）"),
+        Err(e) => crate::elog!("WAL にできませんでした: {e}"),
+    }
+}
+
+// DB の大きさ（ari.db と、WAL の書きためのファイル ari.db-wal の合計）
+pub fn database_bytes(path: &std::path::Path) -> u64 {
+    let size = |path: &std::path::Path| std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    let mut wal = path.as_os_str().to_owned();
+    wal.push("-wal");
+    size(path) + size(std::path::Path::new(&wal))
 }
 
 // SQL インジェクションの守り（SQL は「?」で値を渡し、組み立ててよい名前は sql_guard のテストで縛る）。
@@ -76,6 +102,33 @@ fn authorize(context: AuthContext<'_>) -> Authorization {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn use_wal_switches_the_file_to_wal_and_keeps_it() {
+        let dir = std::env::temp_dir().join(format!("ari-wal-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ari.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            use_wal(&conn);
+            conn.execute_batch("CREATE TABLE t (x INTEGER); INSERT INTO t VALUES (1);")
+                .unwrap();
+            assert!(database_bytes(&path) > 0);
+        }
+        // 開き直しても WAL のまま。閉じたときに書きためが ari.db に反映されている
+        let conn = Connection::open(&path).unwrap();
+        let mode: String = conn
+            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(mode, "wal");
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM t", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
+        drop(conn);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn init_can_change_database_path() {

@@ -9,6 +9,7 @@
   - 開発サーバーは Docker（`docker compose` の `frontend`、コンテナ名 `ari-docs`）で動く。`node_modules` はコンテナ内の別ボリュームなので、依存を追加したら `docker compose exec frontend npm install` → `docker compose restart frontend` も行う
 - `back/` : Rust（axum + rusqlite / SQLite）。ライブラリ `ari_back`（`src/lib.rs`、起動は `server::start`）と開発用バイナリ（`src/main.rs`、`cargo run`）
   - `api/<機能>/{handler,request,response}.rs` → `service/` → `repository/`（SQL）→ `model/`（テーブル対応）
+  - DB は WAL で動かす（`database/connection.rs` の `use_wal`。起動したとき・復元したあと。各接続は `synchronous=NORMAL`）。DB のファイルを手で置き換える手順を書くときは、横の `ari.db-wal`・`ari.db-shm` を消すことも書く
   - マイグレーション: `back/src/data/migration/T00x_*.sql`。実行ファイルに埋め込む（rust-embed）。空の DB でも通るよう `DROP TABLE IF EXISTS` を使う
   - 開発時の設定は `back/config.toml`（`folder_root`・`database_path`・`docs_default_root`）。DB は `back/data/ari.db`
 - `desktop/src-tauri/` : デスクトップアプリ（Tauri 2）。バックエンドを同じプロセスで起動する。exe と同じフォルダの `config.toml` に作業フォルダ（既定 `"."` = exe のフォルダ）を書き、`<作業フォルダ>/folder`・`<作業フォルダ>/.ari-docs/ari.db` を使う。作業フォルダは設定画面から変えられ、変えると再起動する。デバッグビルドは `back/config.toml` で動く（docs の FN0002）

@@ -136,9 +136,7 @@ pub async fn get_info(
         folder_root: config.folder_root.clone(),
         data_dir: config.data_dir().display().to_string(),
         database_path: config.database_path.clone(),
-        database_bytes: std::fs::metadata(&config.database_path)
-            .map(|meta| meta.len())
-            .unwrap_or(0),
+        database_bytes: connection::database_bytes(std::path::Path::new(&config.database_path)),
         log_dir: crate::common::error_log::dir()
             .map(|dir| dir.display().to_string())
             .unwrap_or_default(),

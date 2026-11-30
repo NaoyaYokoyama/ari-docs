@@ -25,6 +25,7 @@ pub async fn start(config: AppConfig, port: u16) -> Result<(), String> {
     // DB の作成とマイグレーション。ローカルモードではユーザー local も作る
     connection::init(&config.database_path);
     let conn = connection::connect();
+    connection::use_wal(&conn);
     migration::migrate(&conn);
     if config.mode.is_local() {
         user_repo::ensure_local_user(&conn)

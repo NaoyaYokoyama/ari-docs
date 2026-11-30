@@ -397,6 +397,8 @@ pub fn restore_backup(
         put_back();
         return Err(format!("DB を復元できませんでした（元に戻しました）: {e}"));
     }
+    // 古いバックアップ（WAL にする前のもの）を戻しても WAL のままにする
+    crate::database::connection::use_wal(conn);
     migration::migrate(conn);
     restore_tables(conn, &kept).map_err(|e| e.to_string())?;
     if let Some(row) = &restorer {
@@ -617,6 +619,8 @@ mod tests {
         };
         fs::create_dir_all(dir.join("data")).unwrap();
         let mut conn = Connection::open(&config.database_path).unwrap();
+        // 本番と同じく WAL で動かす
+        crate::database::connection::use_wal(&conn);
         migration::migrate(&conn);
         conn.execute(
             "INSERT INTO note (note_id, user_id, title) VALUES ('nt_1', 'local', 'v1')",
@@ -642,6 +646,17 @@ mod tests {
             .query_row("SELECT title FROM note", [], |row| row.get(0))
             .unwrap();
         assert_eq!(title, "v1");
+        // 復元したあとも WAL のまま。ほかの接続（ほかの要求）からも復元した中身が見える
+        let mode: String = conn
+            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(mode, "wal");
+        let other = Connection::open(&config.database_path).unwrap();
+        let seen: String = other
+            .query_row("SELECT title FROM note", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(seen, "v1");
+        drop(other);
         // 手動と、復元の前の自動の 2 件
         let kinds: Vec<String> = backup_repo::find_all(&conn)
             .unwrap()
@@ -678,6 +693,8 @@ mod tests {
             ocr_models_dir: String::new(),
         };
         let mut conn = Connection::open(&config.database_path).unwrap();
+        // 本番と同じく WAL で動かす
+        crate::database::connection::use_wal(&conn);
         migration::migrate(&conn);
         crate::repository::user::ensure_local_user(&conn).unwrap();
         conn.execute(
