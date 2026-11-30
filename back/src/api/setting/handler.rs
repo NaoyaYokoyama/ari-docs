@@ -70,7 +70,10 @@ pub async fn update_password(
     )?;
     // ほかの PC のログインを切る（パスワードを知られたときに締め出せるように。FN0101-BR13）
     if let Some(session_id) = auth::get_session_id(&headers) {
-        let _ = crate::repository::session::delete_others(&conn, &user.user_id, &session_id);
+        if let Err(e) = crate::repository::session::delete_others(&conn, &user.user_id, &session_id)
+        {
+            crate::elog!("change_password logout others error: {:?}", e);
+        }
     }
 
     let response = ApiResponse {

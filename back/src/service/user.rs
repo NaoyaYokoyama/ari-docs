@@ -2,6 +2,7 @@ use rusqlite::Connection;
 
 use crate::{
     api::user::response::UserItem,
+    database::transaction::atomic,
     model::user::User,
     repository::{
         session as session_repo, setting as setting_repo, user as user_repo,
@@ -86,21 +87,25 @@ pub fn create_user(
     Ok(())
 }
 
-// 自分は削除できない（管理者が 1 人もいなくなるのを防ぐため）。削除したユーザーはログアウトさせる
+// 自分は削除できない（管理者が 1 人もいなくなるのを防ぐため）。削除したユーザーはログアウトさせる。
+// ユーザーとその人だけのデータ・ログイン・見張り（FN0603）をまとめて消す（途中で失敗したら何も消さない）
 pub fn delete_user(conn: &Connection, login_user_id: &str, user_id: &str) -> Result<(), UserError> {
     if user_id == login_user_id {
         return Err(UserError::Invalid("自分は削除できません".to_string()));
     }
-    if user_id == "local" || user_repo::delete_user(conn, user_id)? == 0 {
+    if user_id == "local" {
         return Err(UserError::NotFound);
     }
-    let _ = session_repo::delete_by_user(conn, user_id);
-    // 見張り（FN0603）はその人だけのもの
-    let _ = crate::repository::watch::delete_user(conn, user_id);
-    Ok(())
+    atomic(conn, |conn| {
+        if user_repo::delete_user(conn, user_id)? == 0 {
+            return Err(UserError::NotFound);
+        }
+        session_repo::delete_by_user(conn, user_id)?;
+        crate::repository::watch::delete_user(conn, user_id)?;
+        Ok(())
+    })
 }
 
-// 管理者がパスワードを再設定する。そのユーザーはログアウトさせる
 // 管理者・利用者を切り替える（FN0102-BR10）。自分は変えられない（管理者がいなくならないように、自分を外させない）
 pub fn change_role(
     conn: &Connection,
@@ -114,14 +119,16 @@ pub fn change_role(
         ));
     }
     let role = if admin { ROLE_ADMIN } else { ROLE_USER };
-    if user_repo::update_role(conn, user_id, role)? == 0 {
-        return Err(UserError::NotFound);
-    }
-    // 利用者にしたら、管理者の PC の登録も消す（FN0102-BR12）
-    if !admin {
-        crate::repository::admin_device::delete_by_user(conn, user_id)?;
-    }
-    Ok(())
+    atomic(conn, |conn| {
+        if user_repo::update_role(conn, user_id, role)? == 0 {
+            return Err(UserError::NotFound);
+        }
+        // 利用者にしたら、管理者の PC の登録も消す（FN0102-BR12）
+        if !admin {
+            crate::repository::admin_device::delete_by_user(conn, user_id)?;
+        }
+        Ok(())
+    })
 }
 
 // 利用者に許可を付ける・外す（FN0102-BR11）。管理者はすべてできるので付けられない
@@ -157,14 +164,19 @@ pub fn set_permissions(
     Ok(())
 }
 
+// 管理者がパスワードを再設定する。そのユーザーはログアウトさせる（ログアウトさせられなければ、再設定もしない）
 pub fn reset_password(conn: &Connection, user_id: &str, password: &str) -> Result<(), UserError> {
-    if user_id == "local"
-        || setting_repo::update_password(conn, user_id, &hash_password(password))? == 0
-    {
+    if user_id == "local" {
         return Err(UserError::NotFound);
     }
-    let _ = session_repo::delete_by_user(conn, user_id);
-    Ok(())
+    let hash = hash_password(password);
+    atomic(conn, |conn| {
+        if setting_repo::update_password(conn, user_id, &hash)? == 0 {
+            return Err(UserError::NotFound);
+        }
+        session_repo::delete_by_user(conn, user_id)?;
+        Ok(())
+    })
 }
 
 // 本人がパスワードを変える。現在のパスワードと確認用の一致を確かめる

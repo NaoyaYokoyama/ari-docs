@@ -294,6 +294,18 @@ pub fn create_router() -> Router<AppState> {
         .route("/api/server-update", get(server_update::get_status))
         .route("/api/server-update/apply", post(server_update::apply))
         .route("/api/server-update/upload", post(server_update::upload))
+        // 処理の途中で panic したら（DB を開けないなど）、接続を切らずに 500 を返してログに残す
+        .layer(tower_http::catch_panic::CatchPanicLayer::custom(
+            |panic: Box<dyn std::any::Any + Send + 'static>| {
+                let message = panic
+                    .downcast_ref::<String>()
+                    .map(String::as_str)
+                    .or_else(|| panic.downcast_ref::<&str>().copied())
+                    .unwrap_or("");
+                crate::elog!("panic in request: {message}");
+                StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            },
+        ))
         // 受け取る大きさの上限。axum の既定（2 MB）では大きなファイルをアップロードできないため広げる（FN0301-BR29）
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(cors)

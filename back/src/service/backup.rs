@@ -345,6 +345,8 @@ pub fn restore_backup(
     let old = work.join("old");
     fs::create_dir_all(&old).map_err(|e| e.to_string())?;
     let root = Path::new(&config.folder_root);
+    // 復元から folder/ に置いたものの名前（戻すときに、これだけを消す。まだ控えていない元のものは消さない）
+    let mut placed = Vec::new();
     let swap = (|| -> io::Result<()> {
         for entry in fs::read_dir(root)?.flatten() {
             move_path(&entry.path(), &old.join(entry.file_name()))?;
@@ -353,32 +355,48 @@ pub fn restore_backup(
         if restored_folder.is_dir() {
             for entry in fs::read_dir(&restored_folder)?.flatten() {
                 move_path(&entry.path(), &root.join(entry.file_name()))?;
+                placed.push(entry.file_name());
             }
         }
         Ok(())
     })();
-    if let Err(e) = swap {
-        // 入れ替えの途中で失敗したら、元のものを戻す
+    // 入れ替えたものを元に戻す（復元から置いたものを消して、控えた元のものを戻す）。
+    // 戻しきれなかった元のものがあれば、作業用のフォルダを消さずに残す（元のファイルを失わないように）
+    let put_back = || {
+        for name in &placed {
+            let _ = crate::common::fs_util::remove_path(&root.join(name));
+        }
         if let Ok(entries) = fs::read_dir(&old) {
             for entry in entries.flatten() {
-                let target = root.join(entry.file_name());
-                let _ = crate::common::fs_util::remove_path(&target);
-                let _ = move_path(&entry.path(), &target);
+                let _ = move_path(&entry.path(), &root.join(entry.file_name()));
             }
         }
-        cleanup(&work);
+        if fs::read_dir(&old).is_ok_and(|mut entries| entries.next().is_none()) {
+            cleanup(&work);
+        } else {
+            crate::elog!(
+                "restore: 元のファイルを戻しきれませんでした（{}）",
+                old.display()
+            );
+        }
+    };
+    if let Err(e) = swap {
+        put_back();
         return Err(format!(
             "ファイルを入れ替えられませんでした（元に戻しました）: {e}"
         ));
     }
 
-    // 5. DB を入れ替える（SQLite のバックアップ機能で、使っている途中の DB にも安全に書き込む）
-    conn.restore(
+    // 5. DB を入れ替える（SQLite のバックアップ機能で、使っている途中の DB にも安全に書き込む）。
+    // できなければ folder/ も元に戻す（ファイルだけ復元した状態にしない）
+    if let Err(e) = conn.restore(
         MAIN_DB,
         &restored_db,
         None::<fn(rusqlite::backup::Progress)>,
-    )
-    .map_err(|e| format!("DB を復元できませんでした: {e}"))?;
+    ) {
+        put_back();
+        return Err(format!("DB を復元できませんでした（元に戻しました）: {e}"));
+    }
     migration::migrate(conn);
     restore_tables(conn, &kept).map_err(|e| e.to_string())?;
     if let Some(row) = &restorer {

@@ -1,3 +1,4 @@
+use crate::database::transaction::atomic;
 use rusqlite::{Connection, Result, params};
 
 use crate::model::user::User;
@@ -134,7 +135,6 @@ pub fn create_first_user(
     conn.execute(sql, params![user_id, password_hash, display_name, role_id])
 }
 
-// ユーザーと、そのユーザーだけのデータ（Note・お気に入り・設定・検索の対象外）を削除する。Wiki は共有のため残す
 // 管理者・利用者を切り替える（ユーザー local は対象外）
 pub fn update_role(conn: &Connection, user_id: &str, role_id: &str) -> Result<usize> {
     conn.execute(
@@ -143,8 +143,12 @@ pub fn update_role(conn: &Connection, user_id: &str, role_id: &str) -> Result<us
     )
 }
 
+// ユーザーと、そのユーザーだけのデータ（Note・お気に入り・設定・検索の対象外など）を削除する。Wiki は共有のため残す
 pub fn delete_user(conn: &Connection, user_id: &str) -> Result<usize> {
-    let tx = conn.unchecked_transaction()?;
+    atomic(conn, |tx| delete_user_rows(tx, user_id))
+}
+
+fn delete_user_rows(tx: &Connection, user_id: &str) -> Result<usize> {
     tx.execute(
         "DELETE FROM favorite WHERE user_id = ?1 OR note_id IN (SELECT note_id FROM note WHERE user_id = ?1)",
         [user_id],
@@ -173,7 +177,5 @@ pub fn delete_user(conn: &Connection, user_id: &str) -> Result<usize> {
     tx.execute("DELETE FROM node_lock WHERE user_id = ?1", [user_id])?;
     // その人のタスク（FN0602）
     tx.execute("DELETE FROM task WHERE user_id = ?1", [user_id])?;
-    let result = tx.execute("DELETE FROM user WHERE user_id = ?1", [user_id])?;
-    tx.commit()?;
-    Ok(result)
+    tx.execute("DELETE FROM user WHERE user_id = ?1", [user_id])
 }

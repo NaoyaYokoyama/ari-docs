@@ -9,6 +9,7 @@ use crate::{
         id::generate_trash_id,
     },
     config::app::AppConfig,
+    database::transaction::atomic,
     repository::{node as node_repo, trash as trash_repo},
     service::node::{resolve, validate_name},
 };
@@ -55,30 +56,38 @@ pub fn move_to_trash(
     } else {
         node_type
     };
-    move_path(&full_path, &item_path(config, &trash_id, name))?;
-    trash_repo::create(
-        conn,
-        &trash_id,
-        &relative_path,
-        name,
-        node_type,
-        size,
-        user_id,
-    )
-    .map_err(db_error)?;
-    // ファイルは移っているので、失敗してもログに出すだけにする。お気に入りは元に戻すときのために控えてから消す（FN0302-BR08）
-    if !relative_path.is_empty() {
-        if let Err(e) = trash_repo::save_favorites(conn, &trash_id, &relative_path) {
-            crate::elog!("move_to_trash favorites error: {:?}", e);
+    let trashed = item_path(config, &trash_id, name);
+    move_path(&full_path, &trashed)?;
+    // ゴミ箱の行と、お気に入り・説明・以前の版の控え（元に戻すときのため。FN0302-BR08・FN0301-BR39）、
+    // node の行の削除をまとめて行う。できなければファイルを元の場所に戻す（ゴミ箱にも一覧にも出ないファイルを作らない）
+    let recorded = atomic(conn, |conn| -> rusqlite::Result<()> {
+        trash_repo::create(
+            conn,
+            &trash_id,
+            &relative_path,
+            name,
+            node_type,
+            size,
+            user_id,
+        )?;
+        if !relative_path.is_empty() {
+            trash_repo::save_favorites(conn, &trash_id, &relative_path)?;
+            trash_repo::save_descriptions(conn, &trash_id, &relative_path)?;
+            crate::service::node_version::to_trash(conn, &trash_id, &relative_path)?;
+            node_repo::delete_with_descendants(conn, &relative_path)?;
         }
-        if let Err(e) = trash_repo::save_descriptions(conn, &trash_id, &relative_path) {
-            crate::elog!("move_to_trash descriptions error: {:?}", e);
+        Ok(())
+    });
+    if let Err(e) = recorded {
+        if let Err(back) = move_path(&trashed, &full_path) {
+            crate::elog!(
+                "move_to_trash rollback error: {:?} ({})",
+                back,
+                trashed.display()
+            );
         }
-        // 以前の版（FN0301-BR39）は、元に戻したときのためにゴミ箱の中のものとして控える
-        crate::service::node_version::to_trash(conn, &trash_id, &relative_path);
-        if let Err(e) = node_repo::delete_with_descendants(conn, &relative_path) {
-            crate::elog!("move_to_trash cleanup error: {:?}", e);
-        }
+        let _ = std::fs::remove_dir_all(trash_dir(config).join(&trash_id));
+        return Err(db_error(e));
     }
     Ok(trash_id)
 }

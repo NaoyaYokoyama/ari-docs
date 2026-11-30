@@ -281,18 +281,15 @@ pub fn cleanup(conn: &Connection, config: &AppConfig) -> usize {
 }
 
 // ゴミ箱へ移すとき: 中のファイルの版を、ゴミ箱の中のものとして控える（元に戻したら付け直す）
-pub fn to_trash(conn: &Connection, trash_id: &str, path: &str) {
-    let result = conn.execute(
+pub fn to_trash(conn: &Connection, trash_id: &str, path: &str) -> rusqlite::Result<usize> {
+    conn.execute(
         "UPDATE node_version SET node_id = 'trash:' || ?2 || ':' ||
            CASE WHEN node.path = ?1 THEN '' ELSE substr(node.path, length(?1) + 2) END
          FROM node
          WHERE node.node_id = node_version.node_id
            AND (node.path = ?1 OR substr(node.path, 1, length(?1) + 1) = ?1 || '/')",
         params![path, trash_id],
-    );
-    if let Err(e) = result {
-        crate::elog!("version to trash error: {e:?}");
-    }
+    )
 }
 
 // ゴミ箱から戻したとき: 戻した場所のファイルに付け直す
@@ -412,7 +409,7 @@ mod tests {
             [],
         )
         .unwrap();
-        to_trash(&conn, "t1", "a/trashed.txt");
+        to_trash(&conn, "t1", "a/trashed.txt").unwrap();
         fs::write(versions_dir(&config).join("stray"), "x").unwrap();
         assert_eq!(cleanup(&conn, &config), 2);
         assert_eq!(list(&conn, "a/kept.txt").unwrap().len(), 1);
@@ -431,12 +428,12 @@ mod tests {
         fs::write(&file, "old").unwrap();
         keep_before_overwrite(&conn, &config, "u1", "a/memo.txt", &file);
         fs::write(&file, "new").unwrap();
-        to_trash(&conn, "t1", "a");
+        to_trash(&conn, "t1", "a").unwrap();
         node_repo::delete_with_descendants(&conn, "a").unwrap();
         assert!(list(&conn, "a/memo.txt").unwrap().is_empty());
         from_trash(&conn, "t1", "a (2)");
         assert_eq!(list(&conn, "a (2)/memo.txt").unwrap().len(), 1);
-        to_trash(&conn, "t2", "a (2)/memo.txt");
+        to_trash(&conn, "t2", "a (2)/memo.txt").unwrap();
         delete_trashed(&conn, &config, "t2");
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM node_version", [], |row| row.get(0))

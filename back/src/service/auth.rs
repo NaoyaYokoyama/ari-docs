@@ -65,12 +65,15 @@ pub fn login(
         .as_ref()
         .is_some_and(|user| verify_password(password, &user.passwd));
     if !ok {
-        let _ = session_repo::record_failure(
+        // 記録できないとロックが効かないので、ログに残す
+        if let Err(e) = session_repo::record_failure(
             conn,
             user_id,
             settings.max_failures,
             settings.lock_minutes,
-        );
+        ) {
+            crate::elog!("login record_failure error: {:?}", e);
+        }
         return Err(
             if session_repo::locked_until(conn, user_id, settings.lock_minutes)
                 .ok()
