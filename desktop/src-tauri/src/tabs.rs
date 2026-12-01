@@ -625,16 +625,22 @@ async fn close_reasons<R: Runtime>(app: &AppHandle<R>, labels: Vec<String>) -> V
   for label in &labels {
     let _ = app.emit_to(EventTarget::webview(label), CLOSE_CHECK_EVENT, CloseCheck { id });
   }
-  let count = labels.len();
+  // 聞いたタブからの返事だけを、タブごとに 1 回だけ数える（ほかのタブの返事で数がそろって、
+  // 保存していない変更のあるタブを確かめずに閉じないように）
   let answers = tauri::async_runtime::spawn_blocking(move || {
     let deadline = Instant::now() + CLOSE_CHECK_WAIT;
+    let mut waiting: HashSet<String> = labels.into_iter().collect();
     let mut answers = Vec::new();
-    while answers.len() < count {
+    while !waiting.is_empty() {
       let Some(left) = deadline.checked_duration_since(Instant::now()) else {
         break;
       };
       match receiver.recv_timeout(left) {
-        Ok(answer) => answers.push(answer),
+        Ok((label, texts)) => {
+          if waiting.remove(&label) {
+            answers.push((label, texts));
+          }
+        }
         Err(_) => break,
       }
     }

@@ -1,8 +1,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 
 import { AppContext } from "@/app/AppContext";
+import { listenHere } from "@/app/tabs";
 import { useAuth } from "@/app/useAuth";
 import { useConfirmDialog } from "@/app/useConfirmDialog";
 import { useMessage } from "@/app/useMessage";
@@ -86,17 +86,17 @@ export default function App() {
         : []),
     ];
     const stops = [
-      listen<{ id: number }>("ari-works://close-check", (event) => {
+      listenHere<{ id: number }>("ari-works://close-check", (event) => {
         void invoke("close_check_reply", { id: event.payload.id, reasons: reasons() }).catch(console.error);
       }),
-      listen<{ reasons: string[] }>("ari-works://confirm-close", (event) => {
+      listenHere<{ reasons: string[] }>("ari-works://confirm-close", (event) => {
         void closeState.current
           .showConfirm(`${event.payload.reasons.join("")}このウィンドウを閉じますか？`)
           .then((ok) => ok && invoke("close_window"))
           .catch(console.error);
       }),
       // タブを選んだとき: 窓に戻ってきたときと同じに扱う（一覧を読み直すなど。windows.ts の onNodesChanged）
-      listen("ari-works://tab-activated", () => window.dispatchEvent(new Event("focus"))),
+      listenHere("ari-works://tab-activated", () => window.dispatchEvent(new Event("focus"))),
     ];
     return () => {
       for (const stop of stops) {

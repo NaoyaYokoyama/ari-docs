@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import type { EventCallback } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type React from "react";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -110,6 +111,13 @@ export function tabsAvailable() {
   return isTauri();
 }
 
+// このタブ（画面）宛ての知らせだけを受ける（tabs.rs の emit_to）。@tauri-apps/api/event の listen は宛先を見ずに
+// ほかのタブ宛ての知らせも受けるので、タブ宛ての知らせには使わない（ほかのウィンドウのタブの並びが帯に映る・
+// 閉じる前の確かめにほかのタブが答えるなど。2026-12-01）。デスクトップアプリだけで呼ぶ
+export function listenHere<T>(event: string, handler: EventCallback<T>) {
+  return getCurrentWebview().listen<T>(event, handler);
+}
+
 export function getTabList() {
   return invoke<TabList | null>("tab_list");
 }
@@ -132,7 +140,7 @@ function startTabList() {
   }
   tabListStarted = true;
   // 先に知らせを受け始めてから今の並びを聞く（間の変更を取りこぼさない）。知らせが先に届いていれば、それが新しい
-  void listen<TabList>(TABS_EVENT, (event) => {
+  void listenHere<TabList>(TABS_EVENT, (event) => {
     tabListEvent = true;
     setTabList(event.payload);
   })
