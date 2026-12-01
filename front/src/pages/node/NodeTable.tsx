@@ -552,19 +552,36 @@ function NodeTable({
     return false;
   };
 
-  // 背景（表示中のフォルダ）へのドロップ。このウィンドウの同じフォルダの行なら何もしない。
-  // ほかのウィンドウ（FN0301-BR36）から運んだ行は、表示中のフォルダへ移す（Ctrl でコピー）
+  // 背景（表示中のフォルダ）へ行を落としても何も起きないか。移すときに、このフォルダにあるものしか運んでいなければ
+  // 何もしない。Ctrl のコピーは同じフォルダにも「 - コピー」の名前で作る（エクスプローラーと同じ。
+  // ほかのタブ・ウィンドウの同じフォルダへ Ctrl で落としても何も起きなかった。2026-12-02）。
+  // ほかのウィンドウからの普通の行のドラッグは、落とすまで中身を読めないので、落とせるものとして扱う
+  const isNoopBackgroundDrop = (event: React.DragEvent) => {
+    if (wantsCopy(event)) {
+      return false;
+    }
+    const paths = draggedPaths(event.dataTransfer);
+    return (
+      isDragFrom(currentPath) || (paths.length > 0 && paths.every((path) => parentPath(path) === currentPath))
+    );
+  };
+
+  // 背景（表示中のフォルダ）へのドロップ。ほかのタブ・ウィンドウ（FN0301-BR36）から運んだ行は、
+  // 表示中のフォルダへ移す（Ctrl でコピー）
   const handleBackgroundDrop = async (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setDropTarget(null);
     if (isNodeDrag(event)) {
-      if (isDragFrom(currentPath) || rejectOtherPlace(event)) {
+      if (isNoopBackgroundDrop(event) || rejectOtherPlace(event)) {
         return;
       }
-      // すでにこのフォルダにあるものは除く
-      const paths = draggedPaths(event.dataTransfer).filter((path) => parentPath(path) !== currentPath);
+      const copy = wantsCopy(event);
+      // 移すときは、すでにこのフォルダにあるものは除く
+      const paths = draggedPaths(event.dataTransfer).filter(
+        (path) => copy || parentPath(path) !== currentPath,
+      );
       if (paths.length > 0 && canDropInto(paths, currentPath)) {
-        onDropNodes(paths, currentPath, wantsCopy(event));
+        onDropNodes(paths, currentPath, copy);
       }
       return;
     }
@@ -622,9 +639,9 @@ function NodeTable({
           return;
         }
         event.preventDefault();
-        // 行の移動は、このウィンドウの同じフォルダへは何もしない。ほかのウィンドウからなら表示中のフォルダへ移す
+        // 行の移動は、同じフォルダへは何もしない（落とせないカーソルにする）。ほかのウィンドウからなら表示中のフォルダへ移す
         if (isNodeDrag(event)) {
-          if (isDragFrom(currentPath)) {
+          if (isNoopBackgroundDrop(event)) {
             event.dataTransfer.dropEffect = "none";
             setDropTarget(null);
             return;
