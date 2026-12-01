@@ -484,6 +484,27 @@ fn transfer_tab<R: Runtime>(
   Ok(())
 }
 
+// 画面の作業域（論理の座標）
+struct Area {
+  x: f64,
+  y: f64,
+  width: f64,
+  height: f64,
+}
+
+// ウィンドウを作業域に収める。大きすぎれば作業域の大きさに縮め、はみ出す分だけ内側へずらす
+fn fit_in(
+  area: &Area,
+  position: LogicalPosition<f64>,
+  size: LogicalSize<f64>,
+) -> (LogicalPosition<f64>, LogicalSize<f64>) {
+  let width = size.width.min(area.width);
+  let height = size.height.min(area.height);
+  let x = position.x.min(area.x + area.width - width).max(area.x);
+  let y = position.y.min(area.y + area.height - height).max(area.y);
+  (LogicalPosition::new(x, y), LogicalSize::new(width, height))
+}
+
 // 点（画面の座標）がウィンドウの中か
 fn window_contains<R: Runtime>(window: &Window<R>, x: f64, y: f64) -> bool {
   if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
@@ -884,16 +905,36 @@ pub async fn tab_drag_end(label: String, dropped: bool, app: AppHandle) -> Resul
     return transfer_tab(&app, &label, &target, None);
   }
   // 落としたところの画面の倍率で位置を決める（倍率の違う画面へ出したときにずれないように）
-  let scale = app
-    .monitor_from_point(cursor.x, cursor.y)
-    .ok()
-    .flatten()
+  let monitor = app.monitor_from_point(cursor.x, cursor.y).ok().flatten();
+  let scale = monitor
+    .as_ref()
     .map(|monitor| monitor.scale_factor())
     .or_else(|| from.scale_factor().ok())
     .unwrap_or(1.0);
   // 帯をつかんだあたりが指したところに来るよう、少し左上から開く
   let position = tauri::PhysicalPosition::new(cursor.x, cursor.y).to_logical::<f64>(scale);
   let position = LogicalPosition::new(position.x - 80.0, position.y - 16.0);
+  let size = from
+    .inner_size()
+    .ok()
+    .zip(from.scale_factor().ok())
+    .map(|(size, scale)| size.to_logical::<f64>(scale))
+    .unwrap_or(LogicalSize::new(1200.0, 800.0));
+  // 落とした画面の作業域（タスクバーを除く）に収める。はみ出したウィンドウは Windows が作った後に直し、
+  // そのときの知らせがタブの付け替えと重なって落ちたため（vendor/README.md）
+  let area = monitor.as_ref().map(|monitor| {
+    let area = monitor.work_area();
+    Area {
+      x: area.position.x as f64 / scale,
+      y: area.position.y as f64 / scale,
+      width: area.size.width as f64 / scale,
+      height: area.size.height as f64 / scale,
+    }
+  });
+  let (position, size) = match area {
+    Some(area) => fit_in(&area, position, size),
+    None => (position, size),
+  };
   let only = lock(&tabs.windows).get(&from_label).is_some_and(|state| state.tabs.len() <= 1);
   if only {
     // タブが 1 つだけなら、そのウィンドウを動かす（最大化していたら戻してから）
@@ -903,12 +944,6 @@ pub async fn tab_drag_end(label: String, dropped: bool, app: AppHandle) -> Resul
     let _ = from.set_position(position);
     return Ok(());
   }
-  let size = from
-    .inner_size()
-    .ok()
-    .zip(from.scale_factor().ok())
-    .map(|(size, scale)| size.to_logical::<f64>(scale))
-    .unwrap_or(LogicalSize::new(1200.0, 800.0));
   let window = build_window(&app, None, Some(position), size)?;
   if let Err(e) = transfer_tab(&app, &label, &window, None) {
     // 移せなければ、作ったウィンドウを閉じる（中身の無いウィンドウを残さない）
@@ -1078,6 +1113,26 @@ mod tests {
     assert_eq!(indexed_tab(&state, -1).as_deref(), Some("c"));
     assert_eq!(indexed_tab(&state, 5), None);
     assert_eq!(stepped_tab(&WindowTabs::default(), 1), None);
+  }
+
+  #[test]
+  fn windows_fit_in_the_work_area() {
+    let area = Area { x: 0.0, y: 0.0, width: 1920.0, height: 1040.0 };
+    // 右下へはみ出す位置は、収まるところまで戻す
+    let (position, size) = fit_in(&area, LogicalPosition::new(1500.0, 900.0), LogicalSize::new(1200.0, 800.0));
+    assert_eq!((position.x, position.y), (720.0, 240.0));
+    assert_eq!((size.width, size.height), (1200.0, 800.0));
+    // 左上へはみ出す位置は、作業域の端に寄せる
+    let (position, _) = fit_in(&area, LogicalPosition::new(-50.0, -10.0), LogicalSize::new(800.0, 600.0));
+    assert_eq!((position.x, position.y), (0.0, 0.0));
+    // 作業域より大きいウィンドウは縮める
+    let (position, size) = fit_in(&area, LogicalPosition::new(100.0, 100.0), LogicalSize::new(2500.0, 1400.0));
+    assert_eq!((position.x, position.y), (0.0, 0.0));
+    assert_eq!((size.width, size.height), (1920.0, 1040.0));
+    // 2 つ目の画面（左に置いた画面）でも同じ
+    let left = Area { x: -1280.0, y: 0.0, width: 1280.0, height: 984.0 };
+    let (position, _) = fit_in(&left, LogicalPosition::new(-300.0, 500.0), LogicalSize::new(1200.0, 800.0));
+    assert_eq!((position.x, position.y), (-1200.0, 184.0));
   }
 
   #[test]

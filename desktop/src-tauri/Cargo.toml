@@ -38,3 +38,8 @@ drag = "2.1.1"
 # 開発用のビルドでも外部の部品は最適化する（文字認識・PDF の描画・単語の区切りは、最適化しないと数倍遅いため）
 [profile.dev.package."*"]
 opt-level = 2
+
+# Tauri の部品（tauri-runtime-wry）を、タブの付け替え（reparent）だけ直した写しに差し替える（vendor/README.md）。
+# Windows でタブを別のウィンドウへ移すと固まる・落ちるため。Tauri を上げるときは、写しも同じ版で作り直す
+[patch.crates-io]
+tauri-runtime-wry = { path = "vendor/tauri-runtime-wry" }
