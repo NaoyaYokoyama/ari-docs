@@ -24,6 +24,27 @@ fn stage_root() -> PathBuf {
   std::env::temp_dir().join("ari-works")
 }
 
+// Windows のシェル（エクスプローラー）が扱えないパスか。drag はシェルが受け取れないパスを渡すと、エラーにせず
+// アプリごと落ちる（装置の名前（CON など）・末尾の「.」や空白・制御文字の名前、260 文字を超える場所。2026-12-02）。
+// 前もって確かめて、運ばずに理由を返す。Linux（GTK）はこうした名前も運べるので確かめない
+fn check_shell_path(path: &Path, names: &[&str]) -> Result<(), String> {
+  if !cfg!(windows) {
+    return Ok(());
+  }
+  for name in names {
+    if ari_back::validate_new_name(name).is_err() {
+      return Err(format!(
+        "「{name}」は Windows で扱えない名前のため、外へ運べません。名前を変えてから運んでください"
+      ));
+    }
+  }
+  // MAX_PATH（終わりの 0 を含めて 260）
+  if path.as_os_str().to_string_lossy().encode_utf16().count() >= 260 {
+    return Err("フォルダが深い（場所が長すぎる）ため、外へ運べません".to_string());
+  }
+  Ok(())
+}
+
 // 自分の PC のファイル（folder/ からの相対パス）の絶対パス。folder/ の外は断る
 fn resolve_local(root: &Path, relative: &str) -> Result<PathBuf, String> {
   let bad = relative.is_empty()
@@ -40,6 +61,8 @@ fn resolve_local(root: &Path, relative: &str) -> Result<PathBuf, String> {
   if !path.starts_with(root) {
     return Err("パスが正しくありません".to_string());
   }
+  // 途中のフォルダの名前も見る（シェルは場所のどこかに扱えない名前があれば受け取れない）
+  check_shell_path(&path, &relative.split('/').collect::<Vec<_>>())?;
   Ok(path)
 }
 
@@ -62,6 +85,8 @@ fn resolve_staged(path: &str) -> Result<PathBuf, String> {
 #[tauri::command]
 pub async fn stage_drag_file(request: Request<'_>) -> Result<String, String> {
   let (name, data) = crate::downloaded_file(&request)?;
+  // 共有サーバー（Linux）には Windows で扱えない名前のファイルもある。一時フォルダに書く前に断る
+  check_shell_path(Path::new(&name), &[&name])?;
   // 同じ名前のファイルを運んでも上書きしないよう、ファイルごとにフォルダを分ける（名前は数字だけ。消すときの目印）
   let millis = std::time::SystemTime::now()
     .duration_since(std::time::UNIX_EPOCH)
@@ -92,7 +117,9 @@ pub fn start_drag_out(
     }
   }
   for path in &staged {
-    files.push(resolve_staged(path)?);
+    let path = resolve_staged(path)?;
+    check_shell_path(&path, &[])?;
+    files.push(path);
   }
   if files.is_empty() {
     return Err("運ぶファイルがありません".to_string());
@@ -102,29 +129,30 @@ pub fn start_drag_out(
   window
     .run_on_main_thread(move || {
       let end_app = app.clone();
-      let result = drag::start_drag(
-        #[cfg(target_os = "linux")]
-        &match drag_window.gtk_window() {
-          Ok(gtk) => gtk,
-          Err(_) => {
-            let _ = app.emit("ari-works://drag-out-end", ());
-            return;
-          }
-        },
-        #[cfg(not(target_os = "linux"))]
-        &drag_window,
-        drag::DragItem::Files(files),
-        drag::Image::Raw(include_bytes!("../icons/32x32.png").to_vec()),
-        move |_, _| {
-          let _ = end_app.emit("ari-works://drag-out-end", ());
-        },
-        // 運んだ先で元のファイルを消されないよう、コピーだけにする
-        drag::Options {
-          mode: drag::DragMode::Copy,
-          ..Default::default()
-        },
-      );
-      if result.is_err() {
+      // drag は中で失敗すると panic する（シェルが受け取れないパスなど）。UI のスレッドの中の panic は止められず
+      // アプリごと落ちるので、ここで受け止めてドラッグをやめる（前もって check_shell_path で確かめた上の備え）
+      let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        drag::start_drag(
+          #[cfg(target_os = "linux")]
+          &match drag_window.gtk_window() {
+            Ok(gtk) => gtk,
+            Err(_) => return Err(drag::Error::UnsupportedWindowHandle),
+          },
+          #[cfg(not(target_os = "linux"))]
+          &drag_window,
+          drag::DragItem::Files(files),
+          drag::Image::Raw(include_bytes!("../icons/32x32.png").to_vec()),
+          move |_, _| {
+            let _ = end_app.emit("ari-works://drag-out-end", ());
+          },
+          // 運んだ先で元のファイルを消されないよう、コピーだけにする
+          drag::Options {
+            mode: drag::DragMode::Copy,
+            ..Default::default()
+          },
+        )
+      }));
+      if !matches!(result, Ok(Ok(_))) {
         let _ = app.emit("ari-works://drag-out-end", ());
       }
     })
@@ -147,6 +175,41 @@ mod tests {
       assert!(resolve_local(&root, bad).is_err(), "{bad}");
     }
     std::fs::remove_dir_all(&dir).unwrap();
+  }
+
+  // Windows のシェルが扱えないパスは運ばない（drag に渡すとアプリが落ちた。2026-12-02）
+  #[test]
+  fn check_shell_path_rejects_names_the_windows_shell_cannot_take() {
+    let path = Path::new("C:/a/memo.txt");
+    assert!(check_shell_path(path, &["a", "memo.txt"]).is_ok());
+    let long = PathBuf::from(format!("C:/{}", "d".repeat(300)));
+    for (path, names) in [
+      (path, vec!["CON"]),
+      (path, vec!["a", "com1.txt"]),
+      (path, vec!["trail.", "memo.txt"]),
+      (path, vec!["space "]),
+      (path, vec!["tab\there"]),
+      (long.as_path(), vec![]),
+    ] {
+      assert_eq!(check_shell_path(path, &names).is_err(), cfg!(windows), "{names:?}");
+    }
+  }
+
+  // 実際にある CON・末尾が「.」のファイル（\\?\ を付ければ作れる）も、drag に渡す前に断る
+  #[cfg(windows)]
+  #[test]
+  fn resolve_local_rejects_files_the_windows_shell_cannot_take() {
+    let dir = std::env::temp_dir().join(format!("ari-drag-shell-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let root = crate::simplify(std::fs::canonicalize(&dir).unwrap());
+    let verbatim = PathBuf::from(format!(r"\\?\{}", root.display()));
+    for name in ["CON", "trail.", "ok.txt"] {
+      std::fs::write(verbatim.join(name), "x").unwrap();
+    }
+    assert!(resolve_local(&root, "ok.txt").is_ok());
+    assert!(resolve_local(&root, "CON").is_err());
+    assert!(resolve_local(&root, "trail.").is_err());
+    std::fs::remove_dir_all(&verbatim).unwrap();
   }
 
   #[test]
