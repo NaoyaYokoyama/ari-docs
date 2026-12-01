@@ -39,8 +39,9 @@ function validate(name: string) {
   if (/[/\\:*?"<>|]/.test(name)) {
     return '名前に / \\ : * ? " < > | は使えません';
   }
+  // サーバーの char::is_control と同じ範囲（C0・DEL・C1）
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(name)) {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(name)) {
     return "名前に制御文字（タブ・改行など）は使えません";
   }
   if (/[. ]$/.test(name)) {

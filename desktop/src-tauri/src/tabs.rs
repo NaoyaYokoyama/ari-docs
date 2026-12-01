@@ -441,7 +441,7 @@ fn transfer_tab<R: Runtime>(
   // 読む set_size・set_position は前のウィンドウから見た位置を使い、呼ぶたびに 2 つのウィンドウの位置の差だけずれる。
   // 位置と大きさを一度に渡す set_bounds で合わせる（今の位置を読まない）。WebView2 は大きさが同じだと描き直さないので、
   // いったん隠して 1 画素違う大きさを経てから合わせ、見せ直す（見せるのは refresh_view。選んでいるタブだけを見せる）
-  on_main(app, move || -> Result<(), String> {
+  let moved = on_main(app, move || -> Result<(), String> {
     let size = target.inner_size().map_err(|_| "移す先のウィンドウが閉じています".to_string())?;
     let _ = webview.hide();
     webview.reparent(&target).map_err(|e| format!("タブを移せません: {e}"))?;
@@ -452,7 +452,13 @@ fn transfer_tab<R: Runtime>(
     let _ = webview.set_bounds(bounds(size.width.saturating_sub(1).max(1)));
     let _ = webview.set_bounds(bounds(size.width));
     Ok(())
-  })??;
+  })
+  .and_then(|result| result);
+  if let Err(e) = moved {
+    // 付け替えられなかったタブは前のウィンドウに残る。隠したままだと前のウィンドウが真っ白になるので見せ直す
+    refresh_view(app, &from_label, false);
+    return Err(e);
+  }
   let emptied = {
     let mut windows = lock(&tabs.windows);
     let title = windows
