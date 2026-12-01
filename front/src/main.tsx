@@ -1,6 +1,4 @@
 import "@/styles/global.css";
-// MIGRATION-0.6.0: 保存した値のキーを新しい名前にする（ほかのモジュールより先に）。v0.6.0 の正式版で消す
-import "@/app/renameMigration";
 
 import { restorePersonalSettings } from "@/app/personalSettings";
 

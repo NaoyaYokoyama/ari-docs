@@ -29,8 +29,6 @@ Function AriModePageCreate
   StrCpy $AriMode ""
   ${If} ${Silent}
   ${OrIf} ${FileExists} "$INSTDIR\config.toml"
-  ; MIGRATION-0.6.0: 前の名前（ari-docs）のアプリを使っていれば聞かない（アプリが起動したときに前の設定を移す）。v0.6.0 の正式版で消す
-  ${OrIf} ${FileExists} "$INSTDIR\..\ari-docs\config.toml"
     Abort
   ${EndIf}
 
@@ -147,13 +145,12 @@ Function AriModePageLeave
 FunctionEnd
 
 ;; 共有サーバーに接続できるかを確かめる（FN0002-BR18）。<URL>/api/server-info が ari-works の共有モードと答えれば OK。
-;; MIGRATION-0.6.0: 名前を変える前の版（ari-docs）のサーバーも受ける。v0.6.0 の正式版で消す
 ;; Windows に入っている PowerShell で問い合わせる（インストーラーに部品を足さないため）。
 ;; URL は環境変数で渡す（入力した文字をコマンドに埋め込まないため）。確かめられなければ、進むか（あとで設定画面で直せる）を聞く
 Function AriCheckServer
   System::Call 'Kernel32::SetEnvironmentVariable(t "ARI_SERVER_URL", t "$AriServerUrl")'
   ; NSIS の文字列は ` で囲む（中で " と ' を使うため）。$$ は PowerShell の $
-  nsExec::ExecToStack `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $$r = Invoke-RestMethod -Uri ($$env:ARI_SERVER_URL + '/api/server-info') -TimeoutSec 5 -UseBasicParsing; if ($$r.app -ne 'ari-works' -and $$r.app -ne 'ari-docs') { exit 2 }; if ($$r.mode -ne 'shared') { exit 3 }; exit 0 } catch { exit 1 }"`
+  nsExec::ExecToStack `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $$r = Invoke-RestMethod -Uri ($$env:ARI_SERVER_URL + '/api/server-info') -TimeoutSec 5 -UseBasicParsing; if ($$r.app -ne 'ari-works') { exit 2 }; if ($$r.mode -ne 'shared') { exit 3 }; exit 0 } catch { exit 1 }"`
   Pop $0
   Pop $1
   ${If} $0 == 0
@@ -196,17 +193,6 @@ FunctionEnd
       FileWrite $0 'server_url = "$AriServerUrl"$\r$\n'
     ${EndIf}
     FileClose $0
-  ${EndIf}
-  ; MIGRATION-0.6.0: 前の名前（ari-docs）のアプリから更新で入れると、Tauri のテンプレートは更新（/UPDATE）では
-  ; ショートカットを作らないため、ari-works のショートカットが無く、前の名前のショートカットが前のアプリを開き続ける（2026-12-01）。
-  ; 前の名前のショートカットがあれば、同じ場所に ari-works のものを作って置き換える。v0.6.0 の正式版で消す
-  ${If} ${FileExists} "$SMPROGRAMS\ari-docs.lnk"
-    CreateShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-    Delete "$SMPROGRAMS\ari-docs.lnk"
-  ${EndIf}
-  ${If} ${FileExists} "$DESKTOP\ari-docs.lnk"
-    CreateShortcut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-    Delete "$DESKTOP\ari-docs.lnk"
   ${EndIf}
   ; アイコンを変えた版に上げても、タスクバー・スタートメニューは Windows が覚えている古い絵を出し続けるため、
   ; 読み直しを頼む（SHCNE_ASSOCCHANGED と ie4uinit。できなくてもインストールは続ける）

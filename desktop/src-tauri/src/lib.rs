@@ -35,8 +35,7 @@ fn ari_works_is_running(port: u16) -> bool {
   }
   let mut text = String::new();
   let _ = stream.take(4096).read_to_string(&mut text);
-  // MIGRATION-0.6.0: 名前を変える前の版（ari-docs）が動いていても見つける。v0.6.0 の正式版で消す
-  text.contains("\"app\":\"ari-works\"") || text.contains("\"app\":\"ari-docs\"")
+  text.contains("\"app\":\"ari-works\"")
 }
 
 fn port_is_free(port: u16) -> bool {
@@ -497,7 +496,6 @@ fn prepare_workspace(workspace: &Path) -> Result<(), String> {
   if !workspace.is_dir() {
     return Err(format!("フォルダが見つかりません: {}", workspace.display()));
   }
-  migrate_data_folder(workspace);
   for dir in ["folder", ".ari-works"] {
     fs::create_dir_all(workspace.join(dir))
       .map_err(|e| format!("{dir} を作れませんでした（{}）: {e}", workspace.display()))?;
@@ -550,93 +548,9 @@ fn normalize_server_url(url: &str) -> Result<String, String> {
   Ok(url.to_string())
 }
 
-// ---- 名前を ari-docs から ari-works に変えたときの移し替え（2026-11-30）----
-// MIGRATION-0.6.0: v0.5.9 と v0.6.0 のプレリリースだけで行う。v0.6.0 の正式版で消す
-
-// 作業フォルダの .ari-docs（前の名前の DB・ゴミ箱・以前の版など）を .ari-works にする（まだ無いときだけ）
-fn migrate_data_folder(workspace: &Path) {
-  let old = workspace.join(".ari-docs");
-  let new = workspace.join(".ari-works");
-  if old.is_dir() && !new.exists() {
-    match fs::rename(&old, &new) {
-      Ok(()) => log::info!("前の名前のデータを移しました: {}", new.display()),
-      Err(e) => log::warn!("前の名前のデータを移せませんでした（{}）: {e}", old.display()),
-    }
-  }
-}
-
-// Windows のインストール先は名前のフォルダ（%LOCALAPPDATA%\ari-docs → ari-works）なので、新しいフォルダに設定が無く、
-// 隣の前の名前のフォルダにあれば、設定・個人の設定・ファイル・データを移す。設定（config.toml）は最後に移す
-// （途中で失敗しても、次に起動したときにやり直せる）。前の名前のアプリ（exe）はそのまま残す（利用者がアンインストールする）
-// 手でインストールすると、インストーラーが使い方のページで新しいフォルダに config.toml を書くため、
-// config.toml があるかでは決めない（それで移らなかった。2026-12-01）。新しいフォルダにまだデータ（.ari-works）が無ければ、
-// インストーラーの書いた config.toml より前の設定（作業フォルダ・共有サーバーの一覧）を使う
-fn migrate_install_folder(app_dir: &Path) {
-  let Some(old_dir) = app_dir.parent().map(|parent| parent.join("ari-docs")) else {
-    return;
-  };
-  if old_dir == app_dir || !old_dir.join("config.toml").is_file() {
-    return;
-  }
-  let fresh = !app_dir.join(".ari-works").exists();
-  for name in ["folder", ".ari-docs", "preferences.json", "config.toml"] {
-    let from = old_dir.join(name);
-    let to = app_dir.join(if name == ".ari-docs" { ".ari-works" } else { name });
-    if !from.exists() {
-      continue;
-    }
-    if to.exists() {
-      // 新しいフォルダの空の folder（インストーラー・初回の起動が作る）と、インストーラーの書いた config.toml は置き換える
-      let replace = fresh
-        && match name {
-          "config.toml" => true,
-          "folder" => fs::read_dir(&to).is_ok_and(|mut entries| entries.next().is_none()),
-          _ => false,
-        };
-      if !replace {
-        continue;
-      }
-      let removed = if to.is_dir() { fs::remove_dir(&to) } else { fs::remove_file(&to) };
-      if let Err(e) = removed {
-        log::warn!("前の名前のデータを移せませんでした（{}）: {e}", to.display());
-        return;
-      }
-    }
-    if let Err(e) = fs::rename(&from, &to) {
-      log::warn!("前の名前のデータを移せませんでした（{}）: {e}", from.display());
-      return;
-    }
-  }
-  log::info!("前の名前のデータを移しました: {} → {}", old_dir.display(), app_dir.display());
-}
-
-// 前の識別子（io.github.naoyayokoyama.aridocs）のアプリのデータのフォルダ（画面の保存＝ログイン・管理者の PC の鍵・
-// 最近開いたもの）を、新しい識別子の名前にする。新しいフォルダがまだ無い（か空の）ときだけ。画面を作る前に呼ぶ
-const OLD_IDENTIFIER: &str = "io.github.naoyayokoyama.aridocs";
-
-fn migrate_identifier_folder(new: &Path) {
-  let Some(old) = new.parent().map(|parent| parent.join(OLD_IDENTIFIER)) else {
-    return;
-  };
-  if old == new || !old.is_dir() {
-    return;
-  }
-  if new.exists() {
-    let empty = fs::read_dir(new).is_ok_and(|mut entries| entries.next().is_none());
-    if !empty || fs::remove_dir(new).is_err() {
-      return;
-    }
-  }
-  match fs::rename(&old, new) {
-    Ok(()) => log::info!("前の名前の画面のデータを移しました: {}", new.display()),
-    Err(e) => log::warn!("前の名前の画面のデータを移せませんでした（{}）: {e}", old.display()),
-  }
-}
-
 // 起動時に設定を読み、自分の PC の作業フォルダでバックエンドを起動する。
 // 共有サーバーを使う設定でも、自分の PC はいつも使えるようにする（docs の FN0002-BR20）
 fn start(app_dir: &Path, models_dir: &Path) -> SetupStatus {
-  migrate_install_folder(app_dir);
   let mut status = SetupStatus {
     can_change_places: true,
     ..Default::default()
@@ -733,10 +647,7 @@ fn setup_status(data: State<AppData>) -> SetupStatus {
 #[tauri::command]
 async fn inspect_workspace(path: String) -> WorkspaceInfo {
   WorkspaceInfo {
-    // MIGRATION-0.6.0: 前の名前（.ari-docs）のデータがあるフォルダも、使っていたフォルダとして扱う。v0.6.0 の正式版で消す
-    has_ari_works: [".ari-works", ".ari-docs"]
-      .iter()
-      .any(|name| Path::new(&path).join(name).is_dir()),
+    has_ari_works: Path::new(&path).join(".ari-works").is_dir(),
   }
 }
 
@@ -1294,13 +1205,6 @@ pub fn run() {
         )?;
       }
 
-      // MIGRATION-0.6.0: 前の名前（ari-docs）の画面のデータを移す（Windows は Roaming と Local の 2 か所）。v0.6.0 の正式版で消す
-      if !cfg!(debug_assertions) {
-        for dir in [app.path().app_data_dir(), app.path().app_local_data_dir()].into_iter().flatten() {
-          migrate_identifier_folder(&dir);
-        }
-      }
-
       // バックエンドを起動してから画面を出す
       let (app_dir, status) = if cfg!(debug_assertions) {
         (None, start_dev())
@@ -1455,82 +1359,6 @@ mod tests {
     fs::remove_dir_all(&dir).unwrap();
 
     assert!(prepare_workspace(Path::new("/no/such/folder")).is_err());
-  }
-
-  // MIGRATION-0.6.0: 前の名前（ari-docs）のデータを移す。v0.6.0 の正式版でテストごと消す
-  #[test]
-  fn prepare_workspace_moves_the_old_data_folder() {
-    let dir = temp_dir("migrate-workspace");
-    fs::create_dir_all(dir.join(".ari-docs")).unwrap();
-    fs::write(dir.join(".ari-docs/ari.db"), "db").unwrap();
-    prepare_workspace(&dir).unwrap();
-    assert!(!dir.join(".ari-docs").exists());
-    assert_eq!(fs::read_to_string(dir.join(".ari-works/ari.db")).unwrap(), "db");
-    fs::remove_dir_all(&dir).unwrap();
-  }
-
-  #[test]
-  fn start_moves_the_old_install_folder_next_to_it() {
-    let root = temp_dir("migrate-install");
-    let (old, new) = (root.join("ari-docs"), root.join("ari-works"));
-    fs::create_dir_all(old.join("folder")).unwrap();
-    fs::create_dir_all(old.join(".ari-docs")).unwrap();
-    fs::write(old.join("folder/memo.txt"), "memo").unwrap();
-    fs::write(old.join(".ari-docs/ari.db"), "db").unwrap();
-    fs::write(old.join("preferences.json"), "{}").unwrap();
-    fs::write(old.join("config.toml"), "workspace = \".\"\n").unwrap();
-    fs::write(old.join("ari-docs.exe"), "").unwrap();
-    fs::create_dir_all(&new).unwrap();
-    migrate_install_folder(&new);
-    assert_eq!(fs::read_to_string(new.join("folder/memo.txt")).unwrap(), "memo");
-    assert_eq!(fs::read_to_string(new.join(".ari-works/ari.db")).unwrap(), "db");
-    assert!(new.join("preferences.json").is_file());
-    assert!(new.join("config.toml").is_file());
-    // 前の名前のアプリはそのまま（利用者がアンインストールする）
-    assert!(old.join("ari-docs.exe").is_file());
-    // 新しいフォルダを使い始めていれば（データがあれば）、設定は置き換えない
-    fs::write(old.join("config.toml"), "").unwrap();
-    migrate_install_folder(&new);
-    assert!(old.join("config.toml").is_file());
-    fs::remove_dir_all(&root).unwrap();
-  }
-
-  // 手でインストールしたとき（インストーラーが config.toml と空の folder を先に作る）も移し、前の設定を使う
-  #[test]
-  fn start_moves_the_old_install_folder_after_the_installer_wrote_config() {
-    let root = temp_dir("migrate-install-config");
-    let (old, new) = (root.join("ari-docs"), root.join("ari-works"));
-    fs::create_dir_all(old.join("folder")).unwrap();
-    fs::create_dir_all(old.join(".ari-docs")).unwrap();
-    fs::write(old.join("folder/memo.txt"), "memo").unwrap();
-    fs::write(old.join(".ari-docs/ari.db"), "db").unwrap();
-    fs::write(old.join("config.toml"), "workspace = \"D:/shared\"\n").unwrap();
-    fs::create_dir_all(new.join("folder")).unwrap();
-    fs::write(new.join("config.toml"), "mode = \"local\"\nworkspace = \".\"\n").unwrap();
-    migrate_install_folder(&new);
-    assert_eq!(fs::read_to_string(new.join("folder/memo.txt")).unwrap(), "memo");
-    assert_eq!(fs::read_to_string(new.join(".ari-works/ari.db")).unwrap(), "db");
-    assert_eq!(fs::read_to_string(new.join("config.toml")).unwrap(), "workspace = \"D:/shared\"\n");
-    assert!(!old.join("config.toml").exists());
-    fs::remove_dir_all(&root).unwrap();
-  }
-
-  #[test]
-  fn identifier_folder_is_renamed_when_the_new_one_is_missing_or_empty() {
-    let root = temp_dir("migrate-identifier");
-    let old = root.join(OLD_IDENTIFIER);
-    let new = root.join("io.github.naoyayokoyama.ariworks");
-    fs::create_dir_all(old.join("EBWebView")).unwrap();
-    // 空のフォルダが先にできていても移す
-    fs::create_dir_all(&new).unwrap();
-    migrate_identifier_folder(&new);
-    assert!(new.join("EBWebView").is_dir());
-    assert!(!old.exists());
-    // 新しいフォルダに中身があれば何もしない
-    fs::create_dir_all(old.join("EBWebView")).unwrap();
-    migrate_identifier_folder(&new);
-    assert!(old.join("EBWebView").is_dir());
-    fs::remove_dir_all(&root).unwrap();
   }
 
   #[test]

@@ -12,8 +12,7 @@ export async function checkServer(url: string) {
     );
   }
   const info = await response.json().catch(() => null);
-  // MIGRATION-0.6.0: 名前を変える前の版（ari-docs）のサーバーも受ける。v0.6.0 の正式版で消す
-  if (!response.ok || (info?.app !== "ari-works" && info?.app !== "ari-docs")) {
+  if (!response.ok || info?.app !== "ari-works") {
     throw new Error("この URL は ari-works のサーバーではありません");
   }
   if (info.mode !== "shared") {

@@ -330,8 +330,7 @@ export function importSettings(text: string) {
   } catch {
     throw new Error("設定のファイルを読めません（JSON ではありません）");
   }
-  // MIGRATION-0.6.0: 名前を変える前の版（ari-docs）で書き出した設定も読む。v0.6.0 の正式版で消す
-  if (data?.app !== "ari-works" && (data?.app as string | undefined) !== "ari-docs") {
+  if (data?.app !== "ari-works") {
     throw new Error("ari-works の設定のファイルではありません");
   }
   preferences = sanitize(data.preferences);

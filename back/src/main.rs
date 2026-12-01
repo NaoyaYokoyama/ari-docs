@@ -9,9 +9,7 @@ async fn main() {
     let arg = std::env::args().nth(1);
     // サーバーの更新で、新しい版がこの PC で動くかを確かめるのにも使う（FN0904-BR16）
     if arg.as_deref() == Some("--version") {
-        // MIGRATION-0.6.0: v0.5.9 の前の共有サーバーは、入れ替える前に新しい版が「ari-docs <版>」と答えるかを確かめるので、
-        // 前の名前で答える（v0.5.8 から自分で更新できるように）。v0.6.0 の正式版で「ari-works <版>」にする
-        println!("ari-docs {}", env!("CARGO_PKG_VERSION"));
+        println!("ari-works {}", env!("CARGO_PKG_VERSION"));
         return;
     }
     let config = match arg {

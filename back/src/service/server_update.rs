@@ -226,9 +226,7 @@ fn binary_version(binary: &Path) -> Result<Version, String> {
     }
     stdout
         .trim()
-        // MIGRATION-0.6.0: v0.5.9 は前の名前（ari-docs）で版を出すので、両方を読む。v0.6.0 の正式版で ari-works だけにする
         .strip_prefix("ari-works ")
-        .or_else(|| stdout.trim().strip_prefix("ari-docs "))
         .and_then(|version| Version::parse(version.trim()).ok())
         .ok_or_else(|| {
             format!(
