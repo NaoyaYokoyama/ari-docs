@@ -25,7 +25,10 @@ const TYPES = [
   { value: NodeType.File, label: "ファイル", icon: FileText },
 ];
 
-// サーバーと同じ規則（back の service/node.rs の validate_name）。先に画面で知らせる
+// Windows の装置の名前（拡張子が付いていても使えない）
+const RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
+// サーバーと同じ規則（back の service/node.rs の validate_new_name）。先に画面で知らせる
 function validate(name: string) {
   if (!name.trim()) {
     return "";
@@ -35,6 +38,16 @@ function validate(name: string) {
   }
   if (/[/\\:*?"<>|]/.test(name)) {
     return '名前に / \\ : * ? " < > | は使えません';
+  }
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(name)) {
+    return "名前に制御文字（タブ・改行など）は使えません";
+  }
+  if (/[. ]$/.test(name)) {
+    return "名前の最後に「.」や空白は使えません";
+  }
+  if (RESERVED_NAME.test(name.split(".")[0].trimEnd())) {
+    return `「${name}」は Windows で使えない名前です`;
   }
   return "";
 }

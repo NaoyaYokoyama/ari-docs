@@ -107,6 +107,7 @@
 - パスは `folder/` からの相対パスで、先頭に `/` を付けない（例: `a/b/memo.txt`）。OS によらず `/` 区切り。`Path` から作るときは `common/fs_util.rs` の `relative_slash_path`（`to_string_lossy` だと Windows で `\` 区切りになる）
 - 削除 API は `parentPath` + `name` で対象を特定する。`name` が空・`.`・`..`・`/` を含む場合は 400
 - ノードの API はパスに `..`・絶対パスを含むものを 400 にする（`service/node.rs` の `resolve`。`folder/` の外を操作させない）。作成は同名があれば 409 で、上書きしない
+- Windows で扱えるようにする（2026-12-01 の Windows での試験）: 新しく付ける名前（作成・名前の変更の後の名前）は `validate_new_name`（末尾の `.`・空白、制御文字、`CON`・`NUL`・`COM1` などを 400。画面は `CreateNodeDialog.tsx` で同じ規則。FN0301-BR12）、既にある名前は `validate_name`（緩いまま。そうした名前のファイルも変えたり消したりできるように）。ファイルを移すのは `fs_util::move_path`（コピーに切り替えるのは別のドライブのときだけ。消す途中で失敗したら元に戻す）、まとめて移すときは途中で失敗したら移したものを戻す（`move_nodes`）。ほかのアプリが開いていて操作できないとき（Windows のエラー 32・33）は 423 で「ほかのアプリで開いているため…」（`fs_util::is_in_use`）。OS に渡すパスは `resolve` の形（区切りは OS のもの）で、Windows の `\\?\` は付けない（`config/loader.rs`）
 - 削除したら `node` の行と全ユーザーのお気に入りも消す（フォルダなら配下も。`repository/node.rs` の `delete_with_descendants`）
 - `node.path` は一意（T019 の `idx_node_path`）。登録は `INSERT OR IGNORE`（見張りと同期が同時に登録するため）
 - ファイル・フォルダの説明（FN0301-BR33）: `node.description`（200 文字まで。だれでも書ける）。詳細のダイアログで書き（`/api/nodes/description`）、一覧・右のプレビュー・ホームの名前の検索に使う。ゴミ箱へ移すと `trash_description` に控えて、元に戻したら入れ直す。状態（`node.status`）は持たない

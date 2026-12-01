@@ -22,6 +22,13 @@ use tokio::io::AsyncWriteExt;
 // ノードの操作のエラーを、画面に出す文言付きの応答にする
 fn to_api_error(e: std::io::Error) -> ApiError {
     crate::elog!("node error: {:?}", e);
+    // Windows はほかのアプリ（Excel など）が開いているファイル・その入ったフォルダを移せない・消せない
+    if crate::common::fs_util::is_in_use(&e) {
+        return ApiError::new(
+            StatusCode::LOCKED,
+            "ほかのアプリで開いているため操作できません。閉じてからもう一度試してください",
+        );
+    }
     match e.kind() {
         ErrorKind::InvalidInput => ApiError::new(StatusCode::BAD_REQUEST, e.to_string()),
         ErrorKind::AlreadyExists => ApiError::new(StatusCode::CONFLICT, e.to_string()),
@@ -30,6 +37,11 @@ fn to_api_error(e: std::io::Error) -> ApiError {
         ErrorKind::NotFound => {
             ApiError::new(StatusCode::NOT_FOUND, "ファイル・フォルダが見つかりません")
         }
+        // Windows は中のファイルを開いているフォルダの移動・名前の変更も「アクセスが拒否された」になる
+        ErrorKind::PermissionDenied if cfg!(windows) => ApiError::new(
+            StatusCode::FORBIDDEN,
+            "操作できません。ほかのアプリで開いていないか、権限があるかを確かめてください",
+        ),
         ErrorKind::PermissionDenied => ApiError::new(
             StatusCode::FORBIDDEN,
             "ファイル・フォルダを操作する権限がありません",
@@ -656,11 +668,14 @@ pub async fn reveal_node(
 
 // Windows・macOS はそのファイルを選んだ状態で開く。それ以外は入っているフォルダを開く
 fn reveal(path: &std::path::Path) -> std::io::Result<()> {
+    // 引数は /select,"パス" の形でそのまま渡す。arg() は空白を含むと全体を "/select,…" と囲み、
+    // エクスプローラーはそれを読めずにドキュメントを開くため（2026-12-01。Windows のパスに " は使えない）
     #[cfg(windows)]
     {
-        let mut arg = std::ffi::OsString::from("/select,");
-        arg.push(path);
-        std::process::Command::new("explorer").arg(arg).spawn()?;
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer")
+            .raw_arg(format!("/select,\"{}\"", path.display()))
+            .spawn()?;
         Ok(())
     }
     #[cfg(target_os = "macos")]

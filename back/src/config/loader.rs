@@ -37,10 +37,23 @@ pub fn load_file(path: &Path) -> Result<AppConfig, String> {
 
 fn resolve(base: &Path, value: &str) -> String {
     let path = base.join(value);
-    fs::canonicalize(&path)
+    let path = fs::canonicalize(&path)
         .unwrap_or(path)
         .to_string_lossy()
-        .to_string()
+        .to_string();
+    without_verbatim_prefix(&path)
+}
+
+// Windows の canonicalize は \\?\C:\… の形を返す。エクスプローラー（/select,）などの OS の機能はこの形を受けないため、
+// 普通の形（C:\…、\\server\share\…）に戻す（デスクトップアプリの lib.rs の simplify と同じ。2026-12-01）
+fn without_verbatim_prefix(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = path.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        path.to_string()
+    }
 }
 
 #[cfg(test)]
@@ -59,7 +72,20 @@ mod tests {
         assert!(database.ends_with("back/data/ari.db"));
         assert_eq!(
             Path::new(&config.docs_default_root),
-            back.parent().unwrap().join("docs")
+            Path::new(&without_verbatim_prefix(
+                &back.parent().unwrap().join("docs").to_string_lossy()
+            ))
         );
+        assert!(!config.folder_root.starts_with(r"\\?\"));
+    }
+
+    #[test]
+    fn verbatim_prefix_is_removed() {
+        assert_eq!(without_verbatim_prefix(r"\\?\C:\a\b"), r"C:\a\b");
+        assert_eq!(
+            without_verbatim_prefix(r"\\?\UNC\server\share\a"),
+            r"\\server\share\a"
+        );
+        assert_eq!(without_verbatim_prefix("/srv/ari"), "/srv/ari");
     }
 }

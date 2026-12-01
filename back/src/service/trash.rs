@@ -57,7 +57,11 @@ pub fn move_to_trash(
         node_type
     };
     let trashed = item_path(config, &trash_id, name);
-    move_path(&full_path, &trashed)?;
+    if let Err(e) = move_path(&full_path, &trashed) {
+        // 移せなかった（Windows でほかのアプリが開いているなど）。作ったゴミ箱の空のフォルダを残さない
+        let _ = std::fs::remove_dir_all(trash_dir(config).join(&trash_id));
+        return Err(e);
+    }
     // ゴミ箱の行と、お気に入り・説明・以前の版の控え（元に戻すときのため。FN0302-BR08・FN0301-BR39）、
     // node の行の削除をまとめて行う。できなければファイルを元の場所に戻す（ゴミ箱にも一覧にも出ないファイルを作らない）
     let recorded = atomic(conn, |conn| -> rusqlite::Result<()> {

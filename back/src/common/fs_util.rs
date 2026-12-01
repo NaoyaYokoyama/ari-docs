@@ -15,18 +15,65 @@ pub fn relative_slash_path(root: &Path, path: &Path) -> Option<String> {
     )
 }
 
-// 移す。別のディスク（ドライブ）へは rename できないため、コピーしてから消す
+// 移す。別のディスク（ドライブ）へは rename できないため、そのときだけコピーしてから消す。
+// それ以外の失敗（Windows でほかのアプリが開いている・権限が無いなど）はそのまま返す。
+// コピーに切り替えると、消す途中で開いているファイルに当たって止まり、元の一部だけが消えるため（2026-12-01）
 pub fn move_path(from: &Path, to: &Path) -> io::Result<()> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
     }
     match fs::rename(from, to) {
         Ok(()) => Ok(()),
-        Err(_) => {
-            copy_recursive(from, to)?;
-            remove_path(from)
+        Err(e) if crosses_devices(&e) => copy_then_remove(from, to),
+        Err(e) => Err(e),
+    }
+}
+
+// 別のディスクへの rename の失敗か（Windows は ERROR_NOT_SAME_DEVICE = 17、Unix は EXDEV = 18）
+fn crosses_devices(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::CrossesDevices
+        || e.raw_os_error() == Some(if cfg!(windows) { 17 } else { 18 })
+}
+
+// コピーしてから元を消す。消す途中で失敗したら（元の一部が消えている）、消えたものをコピーから戻し、
+// コピーを消して、元をそのままにする
+fn copy_then_remove(from: &Path, to: &Path) -> io::Result<()> {
+    if let Err(e) = copy_recursive(from, to) {
+        let _ = remove_path(to);
+        return Err(e);
+    }
+    match remove_path(from) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            if let Err(back) = restore_missing(to, from) {
+                crate::elog!("move_path restore error: {:?} ({})", back, from.display());
+                // 戻せなかったものがあるので、コピーは消さずに残す
+                return Err(e);
+            }
+            let _ = remove_path(to);
+            Err(e)
         }
     }
+}
+
+// copy にあって original に無いもの（消えてしまったもの）を戻す
+fn restore_missing(copy: &Path, original: &Path) -> io::Result<()> {
+    if !original.exists() {
+        return copy_recursive(copy, original);
+    }
+    if copy.is_dir() {
+        for entry in fs::read_dir(copy)? {
+            let entry = entry?;
+            restore_missing(&entry.path(), &original.join(entry.file_name()))?;
+        }
+    }
+    Ok(())
+}
+
+// Windows で、ほかのアプリがファイルを開いているために操作できなかったか
+// （ERROR_SHARING_VIOLATION = 32、ERROR_LOCK_VIOLATION = 33）
+pub fn is_in_use(e: &io::Error) -> bool {
+    cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33))
 }
 
 pub fn copy_recursive(from: &Path, to: &Path) -> io::Result<()> {
@@ -110,6 +157,53 @@ mod tests {
         assert_eq!(size_of(&dir), 6);
         move_path(&dir.join("a"), &dir.join("b/c")).unwrap();
         assert!(dir.join("b/c/x.txt").exists() && !dir.join("a").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // 消す途中で失敗しても、元は全部残り、コピーも残らない（Windows でほかのアプリが開いているときの形）
+    #[test]
+    fn restore_missing_puts_back_removed_files() {
+        let dir = std::env::temp_dir().join(format!("ari-fsutil-restore-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src/inner")).unwrap();
+        fs::write(dir.join("src/a.txt"), "a").unwrap();
+        fs::write(dir.join("src/inner/b.txt"), "b").unwrap();
+        copy_recursive(&dir.join("src"), &dir.join("copy")).unwrap();
+        // 途中まで消えた形
+        fs::remove_file(dir.join("src/a.txt")).unwrap();
+        fs::remove_dir_all(dir.join("src/inner")).unwrap();
+        restore_missing(&dir.join("copy"), &dir.join("src")).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("src/a.txt")).unwrap(), "a");
+        assert_eq!(
+            fs::read_to_string(dir.join("src/inner/b.txt")).unwrap(),
+            "b"
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // Windows: 開いているファイルの入ったフォルダは移せず、元の中身はそのまま残る
+    #[cfg(windows)]
+    #[test]
+    fn move_path_keeps_folder_with_open_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("ari-fsutil-open-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src/inner")).unwrap();
+        fs::write(dir.join("src/a_first.txt"), "a").unwrap();
+        fs::write(dir.join("src/inner/z_open.txt"), "z").unwrap();
+        // Excel などと同じく、読み取りだけを許して開いておく（FILE_SHARE_READ = 1）
+        let open = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(1)
+            .open(dir.join("src/inner/z_open.txt"))
+            .unwrap();
+        let error = move_path(&dir.join("src"), &dir.join("trash/src")).unwrap_err();
+        assert!(error.raw_os_error().is_some(), "{error:?}");
+        assert!(dir.join("src/a_first.txt").exists());
+        assert!(dir.join("src/inner/z_open.txt").exists());
+        assert!(!dir.join("trash/src").exists());
+        drop(open);
         fs::remove_dir_all(&dir).unwrap();
     }
 }

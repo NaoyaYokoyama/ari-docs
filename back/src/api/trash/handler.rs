@@ -67,6 +67,14 @@ fn db_error(e: rusqlite::Error) -> ApiError {
 }
 
 fn io_error(e: std::io::Error) -> ApiError {
+    // Windows で、戻す・消すものをほかのアプリが開いている
+    if crate::common::fs_util::is_in_use(&e) {
+        crate::elog!("trash error: {:?}", e);
+        return ApiError::new(
+            StatusCode::LOCKED,
+            "ほかのアプリで開いているため操作できません。閉じてからもう一度試してください",
+        );
+    }
     match e.kind() {
         std::io::ErrorKind::NotFound => ApiError::new(StatusCode::NOT_FOUND, e.to_string()),
         std::io::ErrorKind::InvalidInput => ApiError::new(StatusCode::BAD_REQUEST, e.to_string()),

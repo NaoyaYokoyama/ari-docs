@@ -140,7 +140,7 @@ pub fn create_node(
     node_type: &str,
     name: &str,
 ) -> std::io::Result<()> {
-    validate_name(name)?;
+    validate_new_name(name)?;
     let parent = resolve(folder_root, parent_path)?;
     if !parent.is_dir() {
         return Err(not_found("作成先のフォルダが見つかりません"));
@@ -215,7 +215,7 @@ pub fn rename_node(
     new_name: &str,
 ) -> std::io::Result<()> {
     validate_name(name)?;
-    validate_name(new_name)?;
+    validate_new_name(new_name)?;
     let parent = resolve(folder_root, parent_path)?;
     let from = parent.join(name);
     let to = parent.join(new_name);
@@ -267,8 +267,22 @@ pub fn move_nodes(
         }
         moves.push((from, to));
     }
-    for (from, to) in &moves {
-        fs::rename(from, to)?;
+    // 途中で移せないもの（Windows でほかのアプリが開いているなど）があれば、移したものを元に戻して何も移さない
+    for (index, (from, to)) in moves.iter().enumerate() {
+        if let Err(e) = fs::rename(from, to) {
+            for (done_from, done_to) in moves[..index].iter().rev() {
+                if let Err(back) = fs::rename(done_to, done_from) {
+                    crate::elog!(
+                        "move_nodes rollback error: {:?} ({})",
+                        back,
+                        done_to.display()
+                    );
+                    continue;
+                }
+                update_node_paths(conn, folder_root, done_to, done_from);
+            }
+            return Err(e);
+        }
         update_node_paths(conn, folder_root, from, to);
     }
     Ok(moves.len())
@@ -364,13 +378,51 @@ fn not_found(message: &str) -> std::io::Error {
 // ".."・絶対パス・ドライブ指定を含むものはルートの外を指せるため弾く（先頭の "/" は取り除く）
 pub fn resolve(folder_root: &str, relative: &str) -> std::io::Result<PathBuf> {
     let relative = Path::new(relative.trim_start_matches(['/', '\\']));
-    if relative
-        .components()
-        .any(|component| !matches!(component, Component::Normal(_) | Component::CurDir))
-    {
-        return Err(invalid("パスが正しくありません"));
+    // 部分ごとに足し直す。Windows でも区切りが \ に揃い、エクスプローラー（/select,）などの OS の機能にそのまま渡せる
+    // （画面のパスは / 区切りで、Path::join は / を残すため。2026-12-01）
+    let mut full = PathBuf::from(folder_root);
+    for component in relative.components() {
+        match component {
+            // Windows の ":" は代替データストリーム（a.txt:secret）を指すので断る
+            Component::Normal(part) if cfg!(windows) && part.to_string_lossy().contains(':') => {
+                return Err(invalid("パスが正しくありません"));
+            }
+            Component::Normal(part) => full.push(part),
+            Component::CurDir => {}
+            _ => return Err(invalid("パスが正しくありません")),
+        }
     }
-    Ok(PathBuf::from(folder_root).join(relative))
+    Ok(full)
+}
+
+// 新しく付ける名前（作る・名前を変える）。validate_name に加えて、Windows が付けられない・付けると変えてしまう名前を弾く。
+// 共有サーバー（Linux）でも、ダウンロードした Windows の PC で扱えるよう同じ決まりにする。
+// 既にある名前（変える前の名前・消すもの）には使わない（そうした名前のファイルも変えたり消したりできるように）
+pub fn validate_new_name(name: &str) -> std::io::Result<()> {
+    validate_name(name)?;
+    if name.chars().any(|c| c.is_control()) {
+        return Err(invalid("名前に制御文字（タブ・改行など）は使えません"));
+    }
+    // Windows は末尾の "." と空白を黙って取り除く（「memo.」を作ると「memo」になる）
+    if name.ends_with(['.', ' ']) {
+        return Err(invalid("名前の最後に「.」や空白は使えません"));
+    }
+    // Windows の装置の名前（拡張子が付いていても使えない。ほかのアプリで開けない・消せないことがある）
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.len() == 4
+            && stem.as_bytes()[3].is_ascii_digit()
+            && stem.as_bytes()[3] != b'0');
+    if reserved {
+        return Err(invalid(&format!("「{name}」は Windows で使えない名前です")));
+    }
+    Ok(())
 }
 
 // ファイル・フォルダの名前。Windows で使えない文字も弾く
@@ -399,6 +451,53 @@ mod tests {
         assert!(resolve("/r", "..").is_err());
         assert!(resolve("/r", "a/../../b").is_err());
         assert!(resolve("/r", "//etc").is_ok_and(|p| p == *"/r/etc"));
+    }
+
+    #[test]
+    fn validate_new_name_rejects_names_windows_cannot_keep() {
+        for name in [
+            "memo.txt",
+            "CONTACT.txt",
+            "com0",
+            "COM10",
+            "a.con",
+            "nulls",
+            " lead",
+        ] {
+            assert!(validate_new_name(name).is_ok(), "{name}");
+        }
+        for name in [
+            "CON",
+            "con.txt",
+            "Nul",
+            "aux.md",
+            "PRN",
+            "COM1",
+            "lpt9.log",
+            "con .txt",
+            "trail.",
+            "space ",
+            "tab\tname",
+            "line\nbreak",
+            "a/b",
+        ] {
+            assert!(validate_new_name(name).is_err(), "{name}");
+        }
+        // 既にある名前の確かめ（変える前・消すもの）は緩いまま
+        assert!(validate_name("CON").is_ok());
+    }
+
+    // 区切りは OS の区切りに揃う（Windows のエクスプローラーに渡すため）
+    #[test]
+    fn resolve_uses_os_separator() {
+        let path = resolve("root", "a/b c/d.txt").unwrap();
+        assert_eq!(path, Path::new("root").join("a").join("b c").join("d.txt"));
+        #[cfg(windows)]
+        {
+            assert_eq!(path.to_str().unwrap(), r"root\a\b c\d.txt");
+            assert!(resolve("root", "a.txt:secret").is_err());
+            assert!(resolve("root", "C:/x").is_err());
+        }
     }
 
     #[test]
