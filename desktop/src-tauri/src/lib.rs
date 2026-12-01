@@ -568,21 +568,39 @@ fn migrate_data_folder(workspace: &Path) {
 // Windows のインストール先は名前のフォルダ（%LOCALAPPDATA%\ari-docs → ari-works）なので、新しいフォルダに設定が無く、
 // 隣の前の名前のフォルダにあれば、設定・個人の設定・ファイル・データを移す。設定（config.toml）は最後に移す
 // （途中で失敗しても、次に起動したときにやり直せる）。前の名前のアプリ（exe）はそのまま残す（利用者がアンインストールする）
+// 手でインストールすると、インストーラーが使い方のページで新しいフォルダに config.toml を書くため、
+// config.toml があるかでは決めない（それで移らなかった。2026-12-01）。新しいフォルダにまだデータ（.ari-works）が無ければ、
+// インストーラーの書いた config.toml より前の設定（作業フォルダ・共有サーバーの一覧）を使う
 fn migrate_install_folder(app_dir: &Path) {
-  if app_dir.join("config.toml").exists() {
-    return;
-  }
   let Some(old_dir) = app_dir.parent().map(|parent| parent.join("ari-docs")) else {
     return;
   };
   if old_dir == app_dir || !old_dir.join("config.toml").is_file() {
     return;
   }
+  let fresh = !app_dir.join(".ari-works").exists();
   for name in ["folder", ".ari-docs", "preferences.json", "config.toml"] {
     let from = old_dir.join(name);
     let to = app_dir.join(if name == ".ari-docs" { ".ari-works" } else { name });
-    if !from.exists() || to.exists() {
+    if !from.exists() {
       continue;
+    }
+    if to.exists() {
+      // 新しいフォルダの空の folder（インストーラー・初回の起動が作る）と、インストーラーの書いた config.toml は置き換える
+      let replace = fresh
+        && match name {
+          "config.toml" => true,
+          "folder" => fs::read_dir(&to).is_ok_and(|mut entries| entries.next().is_none()),
+          _ => false,
+        };
+      if !replace {
+        continue;
+      }
+      let removed = if to.is_dir() { fs::remove_dir(&to) } else { fs::remove_file(&to) };
+      if let Err(e) = removed {
+        log::warn!("前の名前のデータを移せませんでした（{}）: {e}", to.display());
+        return;
+      }
     }
     if let Err(e) = fs::rename(&from, &to) {
       log::warn!("前の名前のデータを移せませんでした（{}）: {e}", from.display());
@@ -1470,10 +1488,30 @@ mod tests {
     assert!(new.join("config.toml").is_file());
     // 前の名前のアプリはそのまま（利用者がアンインストールする）
     assert!(old.join("ari-docs.exe").is_file());
-    // 新しいフォルダに設定があれば何もしない
+    // 新しいフォルダを使い始めていれば（データがあれば）、設定は置き換えない
     fs::write(old.join("config.toml"), "").unwrap();
     migrate_install_folder(&new);
     assert!(old.join("config.toml").is_file());
+    fs::remove_dir_all(&root).unwrap();
+  }
+
+  // 手でインストールしたとき（インストーラーが config.toml と空の folder を先に作る）も移し、前の設定を使う
+  #[test]
+  fn start_moves_the_old_install_folder_after_the_installer_wrote_config() {
+    let root = temp_dir("migrate-install-config");
+    let (old, new) = (root.join("ari-docs"), root.join("ari-works"));
+    fs::create_dir_all(old.join("folder")).unwrap();
+    fs::create_dir_all(old.join(".ari-docs")).unwrap();
+    fs::write(old.join("folder/memo.txt"), "memo").unwrap();
+    fs::write(old.join(".ari-docs/ari.db"), "db").unwrap();
+    fs::write(old.join("config.toml"), "workspace = \"D:/shared\"\n").unwrap();
+    fs::create_dir_all(new.join("folder")).unwrap();
+    fs::write(new.join("config.toml"), "mode = \"local\"\nworkspace = \".\"\n").unwrap();
+    migrate_install_folder(&new);
+    assert_eq!(fs::read_to_string(new.join("folder/memo.txt")).unwrap(), "memo");
+    assert_eq!(fs::read_to_string(new.join(".ari-works/ari.db")).unwrap(), "db");
+    assert_eq!(fs::read_to_string(new.join("config.toml")).unwrap(), "workspace = \"D:/shared\"\n");
+    assert!(!old.join("config.toml").exists());
     fs::remove_dir_all(&root).unwrap();
   }
 

@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{
   window::Color, AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager,
-  PhysicalPosition, Runtime, Theme, Url, Webview, WebviewBuilder, WebviewUrl, Window, WindowBuilder,
+  PhysicalPosition, PhysicalSize, Runtime, Theme, Url, Webview, WebviewBuilder, WebviewUrl, Window,
+  WindowBuilder,
 };
 
 // タブが変わったとき（並び・選んでいるタブ・題）にそのウィンドウのタブへ送る
@@ -434,10 +435,16 @@ fn transfer_tab<R: Runtime>(
   // 移す先が閉じかけていないかを先に確かめる（閉じかけのウィンドウへ付け替えると、Tauri の中でタブの画面が消え、
   // アプリが落ちる）。UI のスレッドの中なので、確かめてから付け替えるまでの間にウィンドウが閉じることは無い。
   // 大きさは移した先のウィンドウいっぱいにする（ウィンドウの大きさに合わせて広げる割合も、移した先で決め直される）
+  //
+  // Windows（WebView2）は付け替えた画面を描き直さず、移した先が真っ白・前のウィンドウの位置のままずれて出ることがあった
+  // （大きさが同じだと大きさ合わせが何もしない。2026-12-01）。いったん隠して、1 画素違う大きさを経てから合わせ、見せ直す
+  // （見せるのは refresh_view。選んでいるタブだけを見せる）
   on_main(app, move || -> Result<(), String> {
     let size = target.inner_size().map_err(|_| "移す先のウィンドウが閉じています".to_string())?;
+    let _ = webview.hide();
     webview.reparent(&target).map_err(|e| format!("タブを移せません: {e}"))?;
     let _ = webview.set_position(PhysicalPosition::new(0, 0));
+    let _ = webview.set_size(PhysicalSize::new(size.width.saturating_sub(1).max(1), size.height));
     let _ = webview.set_size(size);
     Ok(())
   })??;

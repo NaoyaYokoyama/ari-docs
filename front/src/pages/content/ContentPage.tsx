@@ -658,8 +658,9 @@ export default function ContentPage({ kind }: Props) {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         {selected ? (
           <>
-            <div className="flex shrink-0 items-start gap-3 border-b border-border px-5 pt-3 pb-2">
-              <div className="min-w-0 flex-1">
+            {/* 狭いとき（Windows で画面の半分に並べたときなど）はボタンを次の行へ回し、タイトルの幅を残す（2026-12-01） */}
+            <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-1 border-b border-border px-5 pt-3 pb-2">
+              <div className="min-w-60 flex-1">
                 <input
                   ref={titleRef}
                   value={selected.title}
@@ -681,7 +682,7 @@ export default function ContentPage({ kind }: Props) {
                     mode !== "preview" && "hover:bg-accent/50 focus:bg-accent/50",
                   )}
                 />
-                <div className="mt-0.5 flex items-center gap-3 px-1 text-xs text-muted-foreground">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 px-1 text-xs whitespace-nowrap text-muted-foreground">
                   {isDirty ? (
                     <span className="flex items-center gap-1 text-warning">
                       <span className="size-1.5 rounded-full bg-warning" />

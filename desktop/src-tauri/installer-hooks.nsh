@@ -29,6 +29,8 @@ Function AriModePageCreate
   StrCpy $AriMode ""
   ${If} ${Silent}
   ${OrIf} ${FileExists} "$INSTDIR\config.toml"
+  ; MIGRATION-0.6.0: 前の名前（ari-docs）のアプリを使っていれば聞かない（アプリが起動したときに前の設定を移す）。v0.6.0 の正式版で消す
+  ${OrIf} ${FileExists} "$INSTDIR\..\ari-docs\config.toml"
     Abort
   ${EndIf}
 
@@ -194,6 +196,17 @@ FunctionEnd
       FileWrite $0 'server_url = "$AriServerUrl"$\r$\n'
     ${EndIf}
     FileClose $0
+  ${EndIf}
+  ; MIGRATION-0.6.0: 前の名前（ari-docs）のアプリから更新で入れると、Tauri のテンプレートは更新（/UPDATE）では
+  ; ショートカットを作らないため、ari-works のショートカットが無く、前の名前のショートカットが前のアプリを開き続ける（2026-12-01）。
+  ; 前の名前のショートカットがあれば、同じ場所に ari-works のものを作って置き換える。v0.6.0 の正式版で消す
+  ${If} ${FileExists} "$SMPROGRAMS\ari-docs.lnk"
+    CreateShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    Delete "$SMPROGRAMS\ari-docs.lnk"
+  ${EndIf}
+  ${If} ${FileExists} "$DESKTOP\ari-docs.lnk"
+    CreateShortcut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    Delete "$DESKTOP\ari-docs.lnk"
   ${EndIf}
   ; アイコンを変えた版に上げても、タスクバー・スタートメニューは Windows が覚えている古い絵を出し続けるため、
   ; 読み直しを頼む（SHCNE_ASSOCCHANGED と ie4uinit。できなくてもインストールは続ける）
