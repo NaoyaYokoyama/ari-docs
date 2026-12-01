@@ -436,16 +436,21 @@ fn transfer_tab<R: Runtime>(
   // アプリが落ちる）。UI のスレッドの中なので、確かめてから付け替えるまでの間にウィンドウが閉じることは無い。
   // 大きさは移した先のウィンドウいっぱいにする（ウィンドウの大きさに合わせて広げる割合も、移した先で決め直される）
   //
-  // Windows（WebView2）は付け替えた画面を描き直さず、移した先が真っ白・前のウィンドウの位置のままずれて出ることがあった
-  // （大きさが同じだと大きさ合わせが何もしない。2026-12-01）。いったん隠して、1 画素違う大きさを経てから合わせ、見せ直す
-  // （見せるのは refresh_view。選んでいるタブだけを見せる）
+  // Windows では、移した先が真っ白になり、タブの画面が右下へずれて出ていた（2026-12-01）。wry（0.55）の付け替えは、
+  // ウィンドウの中の画面だと OS の親だけを変え、wry が覚えている親を前のウィンドウのままにする。そのため、今の位置を
+  // 読む set_size・set_position は前のウィンドウから見た位置を使い、呼ぶたびに 2 つのウィンドウの位置の差だけずれる。
+  // 位置と大きさを一度に渡す set_bounds で合わせる（今の位置を読まない）。WebView2 は大きさが同じだと描き直さないので、
+  // いったん隠して 1 画素違う大きさを経てから合わせ、見せ直す（見せるのは refresh_view。選んでいるタブだけを見せる）
   on_main(app, move || -> Result<(), String> {
     let size = target.inner_size().map_err(|_| "移す先のウィンドウが閉じています".to_string())?;
     let _ = webview.hide();
     webview.reparent(&target).map_err(|e| format!("タブを移せません: {e}"))?;
-    let _ = webview.set_position(PhysicalPosition::new(0, 0));
-    let _ = webview.set_size(PhysicalSize::new(size.width.saturating_sub(1).max(1), size.height));
-    let _ = webview.set_size(size);
+    let bounds = |width: u32| tauri::Rect {
+      position: PhysicalPosition::new(0, 0).into(),
+      size: PhysicalSize::new(width, size.height).into(),
+    };
+    let _ = webview.set_bounds(bounds(size.width.saturating_sub(1).max(1)));
+    let _ = webview.set_bounds(bounds(size.width));
     Ok(())
   })??;
   let emptied = {
