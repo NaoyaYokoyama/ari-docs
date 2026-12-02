@@ -21,13 +21,7 @@ export function targetOf(item: {
   wikiId: string;
   nodeId: string;
   name: string;
-  sheetId?: string;
-  rowId?: string;
 }): [string, NavigateOptions] | null {
-  // 表のページ（FN1101-BR10）。行なら開いて行の画面を出す
-  if (item.sheetId) {
-    return [`/table?sheet=${encodeURIComponent(item.sheetId)}`, { state: item.rowId ? { rowId: item.rowId } : {} }];
-  }
   if (item.wikiId) {
     return ["/wiki", { state: { wikiId: item.wikiId } }];
   }

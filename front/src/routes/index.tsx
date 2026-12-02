@@ -7,7 +7,6 @@ import Home from "@/pages/home/Home";
 import Folder from "@/pages/node/Node";
 import Note from "@/pages/note/Note";
 import Setting from "@/pages/setting/Setting";
-import Table from "@/pages/table/Table";
 import Task from "@/pages/task/Task";
 import Tool from "@/pages/tool/Tool";
 import Wiki from "@/pages/wiki/Wiki";
@@ -24,8 +23,6 @@ function AppRoutes() {
       <Route path="/task" element={<Task />} />
       {/* 便利な道具（時報・ポモドーロタイマー。FN1001・FN1003・FN1004） */}
       <Route path="/tool" element={<Tool />} />
-      {/* 表のページ（軽いデータベース。FN1101） */}
-      <Route path="/table" element={<Table />} />
       {/* Docs を使わない設定（既定）では開けないので Home へ */}
       <Route path="/docs" element={user?.docsEnabled ? <Docs /> : <Navigate to="/" replace />} />
       <Route path="/setting" element={<Setting />} />

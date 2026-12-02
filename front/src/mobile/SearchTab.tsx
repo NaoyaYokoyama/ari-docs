@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Folder, NotebookPen, Search, Sheet } from "lucide-react";
+import { BookOpen, FileText, Folder, NotebookPen, Search } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -91,10 +91,6 @@ function ResultRow({ item, canDownload }: { item: SearchItem; canDownload: boole
         {body(wiki ? <BookOpen size={18} /> : <NotebookPen size={18} />, item.name, `${wiki ? "Wiki" : "Note"}・${item.updatedAt}`)}
       </Link>
     );
-  }
-  // 表のページはスマホでは開かない（FN1201-BR08）
-  if (item.viewType === "table") {
-    return <div className={row}>{body(<Sheet size={18} />, item.name, `表のページ・PC で開いてください`)}</div>;
   }
   const name = item.name.split("/").pop() ?? item.name;
   const folder = item.name.split("/").slice(0, -1).join("/") || "folder";

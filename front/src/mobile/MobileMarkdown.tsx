@@ -28,7 +28,7 @@ function MobileLink({ href, children, ...props }: LinkProps) {
           if (link && (link.kind === "wiki" || link.kind === "note")) {
             navigate(`/read/${link.kind}/${link.id}`);
           } else {
-            showMessage("info", "ファイル・フォルダ・表のページは PC の ari-works で開いてください");
+            showMessage("info", "ファイル・フォルダは PC の ari-works で開いてください");
           }
         }}
       >

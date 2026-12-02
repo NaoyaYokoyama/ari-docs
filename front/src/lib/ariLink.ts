@@ -6,8 +6,6 @@
 //   ari://file/{パス}     ファイル（入っているフォルダを開いて選ぶ）
 //   ari://wiki/{wikiId}
 //   ari://note/{noteId}   （本人しか開けない）
-//   ari://table/{sheetId}           表のページ（FN1101-BR10）
-//   ari://table/{sheetId}/{rowId}   表のページの行（開くと行の画面を出す）
 //
 // パスは読めるように日本語はそのまま書き、空白・括弧など、チャットや Markdown のリンクで切れる文字だけを %xx にする
 //
@@ -17,8 +15,6 @@
 export type AriLink = (
   | { kind: "folder" | "file"; path: string }
   | { kind: "wiki" | "note"; id: string }
-  // 表のページ（FN1101-BR10）。row は行（無ければ表のページ）
-  | { kind: "table"; id: string; row?: string }
 ) & {
   // 作った場所（共有サーバーの ID か "local"）。無ければ今の場所
   server?: string;
@@ -60,14 +56,13 @@ export function toAriLink(link: AriLink) {
   if ("path" in link) {
     return `${ARI_LINK_PREFIX}${link.kind}/${encodePath(link.path)}${query}`;
   }
-  const row = link.kind === "table" && link.row ? `/${link.row}` : "";
-  return `${ARI_LINK_PREFIX}${link.kind}/${link.id}${row}${query}`;
+  return `${ARI_LINK_PREFIX}${link.kind}/${link.id}${query}`;
 }
 
 // 1 つのリンクだけが書かれていれば、その中身。前後の空白・<> は除く
 export function parseAriLink(text: string): AriLink | null {
   const value = text.trim().replace(/^<(.*)>$/, "$1");
-  const match = /^ari:\/\/(folder|file|wiki|note|table)\/(.*)$/i.exec(value);
+  const match = /^ari:\/\/(folder|file|wiki|note)\/(.*)$/i.exec(value);
   if (!match || /\s/.test(match[2])) {
     return null;
   }
@@ -96,14 +91,6 @@ export function parseAriLink(text: string): AriLink | null {
     return { kind, path, server };
   }
   const id = rest.replace(/\/+$/, "");
-  if (kind === "table") {
-    const [sheet, row, ...extra] = id.split("/");
-    const valid = (part: string) => /^[A-Za-z0-9_-]+$/.test(part);
-    if (extra.length > 0 || !valid(sheet) || (row !== undefined && !valid(row))) {
-      return null;
-    }
-    return row ? { kind, id: sheet, row, server } : { kind, id: sheet, server };
-  }
   return /^[A-Za-z0-9_-]+$/.test(id) ? { kind, id, server } : null;
 }
 
@@ -111,9 +98,6 @@ export function parseAriLink(text: string): AriLink | null {
 export function ariLinkLabel(link: AriLink) {
   if ("path" in link) {
     return link.path.split("/").pop() || "folder";
-  }
-  if (link.kind === "table") {
-    return link.row ? "表のページの行" : "表のページ";
   }
   return link.kind === "wiki" ? "Wiki" : "Note";
 }
@@ -125,9 +109,6 @@ export function ariLinkTarget(link: AriLink): { path: string; state: Record<stri
       return { path: "/wiki", state: { wikiId: link.id } };
     case "note":
       return { path: "/note", state: { noteId: link.id } };
-    case "table":
-      // 表のページは URL で開く。行は開いた後に Table が state から出す
-      return { path: `/table?sheet=${encodeURIComponent(link.id)}`, state: link.row ? { rowId: link.row } : {} };
     case "folder":
       return { path: "/folder", state: { nodePath: link.path, nodeAction: "open" } };
     case "file":

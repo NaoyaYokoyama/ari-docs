@@ -24,8 +24,8 @@ use crate::api::{
     backup::handler as backup, content_folder::handler as content_folder,
     content_image::handler as content_image, docs::handler as docs, favorite::handler as favorite,
     home::handler as home, node::handler as node, note::handler as note, search::handler as search,
-    setting::handler as setting, sheet::handler as sheet, system::handler as system,
-    task::handler as task, trash::handler as trash, user::handler as user, wiki::handler as wiki,
+    setting::handler as setting, system::handler as system, task::handler as task,
+    trash::handler as trash, user::handler as user, wiki::handler as wiki,
 };
 
 // 受け取る大きさの上限（1 GB）。ファイルのアップロードはサーバーの設定の上限を使う（FN0902-BR07）
@@ -192,16 +192,6 @@ pub fn create_router() -> Router<AppState> {
         .route("/api/backups/download", get(backup::download_backup))
         // Note
         // 個人のタスク（FN0602）
-        // 表のページ（FN1101）
-        .route("/api/sheets", get(sheet::get_sheets))
-        .route("/api/sheet/{sheet_id}", get(sheet::get_sheet))
-        .route("/api/sheets/create", post(sheet::create_sheet))
-        .route("/api/sheets/update", post(sheet::update_sheet))
-        .route("/api/sheets/delete", post(sheet::delete_sheet))
-        .route("/api/sheets/rows/create", post(sheet::create_row))
-        .route("/api/sheets/rows/update", post(sheet::update_row))
-        .route("/api/sheets/rows/delete", post(sheet::delete_row))
-        .route("/api/sheets/rows/order", post(sheet::reorder_rows))
         .route("/api/tasks", get(task::get_tasks))
         .route("/api/tasks/create", post(task::create_task))
         .route("/api/tasks/update", post(task::update_task))

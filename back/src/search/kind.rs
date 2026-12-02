@@ -14,8 +14,6 @@ pub const OTHER: &str = "other";
 pub const FOLDER: &str = "folder";
 pub const NOTE: &str = "note";
 pub const WIKI: &str = "wiki";
-// 表のページ（FN1101-BR10）
-pub const TABLE: &str = "table";
 
 const KINDS: &[(&str, &[&str])] = &[
     (EXCEL, &["xlsx", "xlsm", "xlsb", "xls", "ods", "csv", "tsv"]),

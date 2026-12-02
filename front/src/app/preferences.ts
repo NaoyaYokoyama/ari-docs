@@ -10,7 +10,7 @@ import { DEFAULT_VIM_SETTINGS, getVimSettings, replaceVimSettings, type VimSetti
 // この PC（ブラウザの localStorage）だけに保存する、画面の使い方の設定（FN0701）。
 // サーバーには送らないため、PC ごとに変えられる（家と会社で文字の大きさを変える、など）
 export type FontSize = "small" | "normal" | "large" | "xlarge";
-export type StartPage = "home" | "folder" | "note" | "wiki" | "task" | "tool" | "table" | "docs" | "last";
+export type StartPage = "home" | "folder" | "note" | "wiki" | "task" | "tool" | "docs" | "last";
 // system は OS の「アニメーションを減らす」（Windows の「アニメーション効果」など）に合わせる
 export type ReduceMotion = "system" | "on" | "off";
 export type UpdateCheck = "ask" | "on" | "off";
@@ -27,8 +27,7 @@ export type SearchType =
   | "other"
   | "folder"
   | "note"
-  | "wiki"
-  | "table";
+  | "wiki";
 
 // 時報（FN1003）。決めた時刻・曜日に画面の右下へ知らせる
 export type Chime = {
@@ -180,7 +179,6 @@ export const SEARCH_TYPES: { value: SearchType; label: string; description: stri
   { value: "folder", label: "フォルダ", description: "名前で見つかったフォルダ" },
   { value: "note", label: "Note", description: "自分の Note" },
   { value: "wiki", label: "Wiki", description: "全員の Wiki" },
-  { value: "table", label: "表のページ", description: "表のページの名前と、行の名前・値・本文" },
 ];
 
 export const FONT_SIZES: { value: FontSize; label: string; px: number }[] = [
@@ -203,7 +201,6 @@ export const START_PAGES: { value: StartPage; label: string; path?: string }[] =
   { value: "wiki", label: "Wiki", path: "/wiki" },
   { value: "task", label: "Task", path: "/task" },
   { value: "tool", label: "Tool", path: "/tool" },
-  { value: "table", label: "Table", path: "/table" },
   { value: "docs", label: "Docs", path: "/docs" },
   { value: "last", label: "前回の画面" },
 ];

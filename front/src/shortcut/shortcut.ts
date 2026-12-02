@@ -11,7 +11,6 @@ export type ShortcutPage =
   | "wiki"
   | "task"
   | "tool"
-  | "table"
   | "docs"
   | "setting";
 
@@ -32,7 +31,6 @@ const ALL_PAGES: ShortcutPage[] = [
   "wiki",
   "task",
   "tool",
-  "table",
   "docs",
   "setting",
 ];
@@ -177,7 +175,7 @@ export const SHORTCUT = {
 export const QUICK_OPEN_EVENT = "quick-open";
 
 // 画面移動（ヘッダーのメニューと同じ順。Setting は一番右）
-export type NavigationPage = "home" | "folder" | "note" | "wiki" | "task" | "tool" | "table" | "docs" | "setting";
+export type NavigationPage = "home" | "folder" | "note" | "wiki" | "task" | "tool" | "docs" | "setting";
 
 export type NavigationItem = {
   page: NavigationPage;
@@ -194,14 +192,12 @@ const NAVIGATION_PAGES: { page: NavigationPage; label: string; path: string; des
   { page: "task", label: "Task", path: "/task", description: "タスクへ移動" },
   // 便利な道具（時報・ポモドーロタイマー。FN1001・FN1003・FN1004）
   { page: "tool", label: "Tool", path: "/tool", description: "道具へ移動" },
-  // 表のページ（軽いデータベース。FN1101）
-  { page: "table", label: "Table", path: "/table", description: "表のページへ移動" },
   { page: "docs", label: "Docs", path: "/docs", description: "Docsへ移動" },
   { page: "setting", label: "Setting", path: "/setting", description: "設定へ移動" },
 ];
 
 // Alt+数字は、ヘッダーに出ている画面へ左から順に振る（機能ごとに決めない）。
-// Docs を使わない設定（サーバーの設定。既定）では Docs を出さないので、Setting が Alt+8 になる
+// Docs を使わない設定（サーバーの設定。既定）では Docs を出さないので、Setting が Alt+7 になる
 export function navigationItems(docsEnabled: boolean): NavigationItem[] {
   return NAVIGATION_PAGES.filter((item) => docsEnabled || item.page !== "docs").map((item, index) => ({
     page: item.page,

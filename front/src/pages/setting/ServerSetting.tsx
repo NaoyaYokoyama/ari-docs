@@ -314,7 +314,7 @@ export default function ServerSetting() {
           {flagRow(
             "docsEnabled",
             "Docs（Markdown ビューア）を使う",
-            "設計書などの Markdown を見る画面です。オンにするとヘッダーの Table と Setting の間に出て、Docs が Alt+8、Setting が Alt+9 になります（初期値 オフ）",
+            "設計書などの Markdown を見る画面です。オンにするとヘッダーの Tool と Setting の間に出て、Docs が Alt+7、Setting が Alt+8 になります（初期値 オフ）",
           )}
           {shared &&
             flagRow(

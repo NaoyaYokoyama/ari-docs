@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Folder, SearchX, Sheet, Star } from "lucide-react";
+import { BookOpen, FileText, Folder, SearchX, Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { getFavorites } from "@/api/home";
@@ -22,16 +22,12 @@ type Props = {
 const GROUPS = [
   { viewType: "note", label: "Note" },
   { viewType: "wiki", label: "Wiki" },
-  { viewType: "table", label: "表のページ" },
   { viewType: "node", label: "ファイル・フォルダ" },
 ];
 
 function iconOf(item: SearchItem) {
   if (item.viewType === "wiki") {
     return BookOpen;
-  }
-  if (item.viewType === "table") {
-    return Sheet;
   }
   if (item.viewType === "node" && item.nodeType === "folder") {
     return Folder;
@@ -54,9 +50,6 @@ function itemKey(item: SearchItem) {
   }
   if (item.viewType === "wiki") {
     return `wiki:${item.wikiId}`;
-  }
-  if (item.viewType === "table") {
-    return `table:${item.sheetId}:${item.rowId}`;
   }
   return `node:${item.name}`;
 }
@@ -180,7 +173,7 @@ function SearchResult({ keyword, period, items, truncated }: Props) {
                   item.viewType === "node" ? splitPath(item.name) : [item.name, ""];
                 const target = targetOf(item);
                 return (
-                  <li key={`${item.viewType}-${item.nodeId}-${item.noteId}-${item.wikiId}-${item.sheetId}-${item.rowId}-${item.name}`}>
+                  <li key={`${item.viewType}-${item.nodeId}-${item.noteId}-${item.wikiId}-${item.name}`}>
                     <button
                       type="button"
                       {...linkHandlers((event) => target && void navigate(target[0], target[1], event))}
