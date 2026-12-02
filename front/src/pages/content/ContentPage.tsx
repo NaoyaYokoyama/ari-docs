@@ -47,7 +47,6 @@ import MoveDialog from "@/pages/content/MoveDialog";
 import { todayNoteId } from "@/pages/content/todayNote";
 import { useContentFolders } from "@/pages/content/useContentFolders";
 import { useEditingNotice } from "@/pages/content/useEditingNotice";
-import MindMap from "@/pages/tool/mindmap/MindMap";
 import { rememberOpened, syncRecent } from "@/quickOpen/recent";
 import { isShortcut, SHORTCUT, type Shortcut, shortcutLabel } from "@/shortcut/shortcut";
 import { useFocusNavigation } from "@/shortcut/useFocusNavigation";
@@ -59,15 +58,13 @@ import { useVimSettings } from "@/vim/vimSettings";
 // Vim のエディタ（CodeMirror）は Vim モードのときだけ読み込む（使わない人の起動を重くしないため）
 const VimEditor = lazy(() => import("@/vim/VimEditor"));
 
-// map はマインドマップ（FN1002）。開くたびに選ぶので、次に開くときの表示としては覚えない
-type Mode = EditorMode | "map";
+type Mode = EditorMode;
 
 // hint: 一言の説明（設定の「ボタンの説明を出す」）
 const MODES: { value: Mode; label: string; hint: string }[] = [
   { value: "edit", label: "編集", hint: "本文を広く使って書きます（仕上がりは出しません）" },
   { value: "live", label: "分割", hint: "左で書き、右で仕上がりを見ながら書きます" },
   { value: "preview", label: "プレビュー", hint: "仕上がりだけを読みやすく出します。書き換えはできません（i・F2 で書き始める）" },
-  { value: "map", label: "マップ", hint: "箇条書きをタイトルを根にしたマインドマップで見て、組み立てます（Tab で子を足す）" },
 ];
 
 // 本文の書式のキー（FN0404-BR04）
@@ -157,9 +154,7 @@ export default function ContentPage({ kind }: Props) {
       return;
     }
     setChosenMode(next);
-    if (next !== "map") {
-      setEditorMode(next);
-    }
+    setEditorMode(next);
   };
 
   // 選択（未保存の変更があれば確認する）
@@ -197,10 +192,6 @@ export default function ContentPage({ kind }: Props) {
     const id = location.state?.[kind.stateKey];
     if (id) {
       void select(id);
-    }
-    // Tool のマインドマップから開いたとき（FN1002）
-    if (location.state?.map === true) {
-      setChosenMode("map");
     }
     // 探して開くの「新しい Note を作る」など（FN0003）。作る画面の入力欄にフォーカスを残す
     if (location.state?.create === true) {
@@ -268,10 +259,7 @@ export default function ContentPage({ kind }: Props) {
   // ほかの人が書いている（ロック。FN0501-BR12）。自分が書き始めたあとに分かったときは、保存のときにサーバーが断る
   const locked = !!editingNotice.lockedBy && !isDirty;
   lockedRef.current = locked;
-  // マップはロックの間も読むだけで出す（MindMap の readOnly）
-  const mode: Mode = locked && chosenMode !== "map" ? "preview" : chosenMode;
-  // 本文を文字で書いている（編集・分割）。書式のキー・画像の貼り付けなどはこのときだけ
-  const textEditing = mode === "edit" || mode === "live";
+  const mode: Mode = locked ? "preview" : chosenMode;
 
   const edit = (changes: Partial<ContentDetail>) => {
     if (!selected) {
@@ -406,7 +394,7 @@ export default function ContentPage({ kind }: Props) {
   };
 
   const runCommand = (id: MarkdownCommandId) => {
-    const handle = textEditing ? editorHandle() : null;
+    const handle = mode === "preview" ? null : editorHandle();
     if (!handle) {
       return;
     }
@@ -421,7 +409,7 @@ export default function ContentPage({ kind }: Props) {
   // 画像を縮小して保存し、カーソルの所に ![説明](URL) を入れる（FN0404-BR02）
   const addImages = async (files: File[], alt?: string) => {
     const images = files.filter(isImageFile);
-    if (images.length === 0 || !selected || !textEditing) {
+    if (images.length === 0 || !selected || mode === "preview") {
       if (files.length > 0 && images.length === 0) {
         showMessage("error", "貼り付けられる画像は PNG・JPEG・GIF・WebP・BMP です");
       }
@@ -644,10 +632,9 @@ export default function ContentPage({ kind }: Props) {
         titleRef.current?.select();
       },
       whileTyping: true,
-      enabled: !!selected && !createOpen && mode !== "map",
+      enabled: !!selected && !createOpen,
     },
-    // マップでは Delete・F2 は項目の操作（MindMap が先に受けるが、念のため止める）
-    { shortcut: SHORTCUT.DELETE, handler: remove, enabled: !!selected && !createOpen && mode !== "map" },
+    { shortcut: SHORTCUT.DELETE, handler: remove, enabled: !!selected && !createOpen },
   ]);
 
   return (
@@ -881,7 +868,7 @@ export default function ContentPage({ kind }: Props) {
               )
             )}
 
-            {textEditing && <MarkdownToolbar onCommand={runCommand} onImages={(files) => void addImages(files)} />}
+            {mode !== "preview" && <MarkdownToolbar onCommand={runCommand} onImages={(files) => void addImages(files)} />}
 
             <div
               ref={editorRef}
@@ -893,7 +880,7 @@ export default function ContentPage({ kind }: Props) {
               data-vim-insert
               // 書式のキー（Ctrl+B など）。本文のエディタより先に受ける
               onKeyDownCapture={(event) => {
-                if (!textEditing || event.nativeEvent.isComposing || !editorHandle()?.acceptsShortcuts()) {
+                if (mode === "preview" || event.nativeEvent.isComposing || !editorHandle()?.acceptsShortcuts()) {
                   return;
                 }
                 const found = FORMAT_SHORTCUTS.find(([shortcut]) => isShortcut(event.nativeEvent, shortcut));
@@ -912,14 +899,14 @@ export default function ContentPage({ kind }: Props) {
                   .map((line) => line.trim())
                   .filter(Boolean);
                 const links = lines.map(parseAriLink);
-                if (textEditing && lines.length > 0 && links.every((link) => link !== null)) {
+                if (mode !== "preview" && lines.length > 0 && links.every((link) => link !== null)) {
                   event.preventDefault();
                   event.stopPropagation();
                   void pasteAriLinks(links as AriLink[]);
                   return;
                 }
                 const files = [...event.clipboardData.files].filter(isImageFile);
-                if (!textEditing || files.length === 0 || event.clipboardData.getData("text/plain")) {
+                if (mode === "preview" || files.length === 0 || event.clipboardData.getData("text/plain")) {
                   return;
                 }
                 event.preventDefault();
@@ -927,14 +914,14 @@ export default function ContentPage({ kind }: Props) {
                 void addImages(files, "画像");
               }}
               onDragOverCapture={(event) => {
-                if (textEditing && event.dataTransfer.types.includes("Files")) {
+                if (mode !== "preview" && event.dataTransfer.types.includes("Files")) {
                   event.preventDefault();
                   event.dataTransfer.dropEffect = "copy";
                 }
               }}
               onDropCapture={(event) => {
                 const files = [...event.dataTransfer.files];
-                if (!textEditing || files.length === 0) {
+                if (mode === "preview" || files.length === 0) {
                   return;
                 }
                 event.preventDefault();
@@ -943,17 +930,7 @@ export default function ContentPage({ kind }: Props) {
               }}
             >
               <ImageResizeContext.Provider value={resizeImageTo}>
-              {mode === "map" ? (
-                <MindMap
-                  key={selected.id}
-                  title={selected.title}
-                  source={selected.content}
-                  readOnly={locked}
-                  titleMaxLength={kind.titleMaxLength}
-                  onChange={(content) => edit({ content })}
-                  onTitleChange={(title) => edit({ title })}
-                />
-              ) : vimEditor && mode !== "preview" ? (
+              {vimEditor && mode !== "preview" ? (
                 <div className="flex h-full min-h-0">
                   <div className={twMerge("min-w-0 flex-1", mode === "live" && "border-r border-border")}>
                     <Suspense fallback={<Spinner className="h-full" />}>

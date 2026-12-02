@@ -21,7 +21,7 @@ function AppRoutes() {
       <Route path="/wiki" element={<Wiki />} />
       {/* 個人のタスク（FN0602） */}
       <Route path="/task" element={<Task />} />
-      {/* 便利な道具（マインドマップ・時報。FN1001〜FN1003） */}
+      {/* 便利な道具（時報など。FN1001・FN1003） */}
       <Route path="/tool" element={<Tool />} />
       {/* Docs を使わない設定（既定）では開けないので Home へ */}
       <Route path="/docs" element={user?.docsEnabled ? <Docs /> : <Navigate to="/" replace />} />

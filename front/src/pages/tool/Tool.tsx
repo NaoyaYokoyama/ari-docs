@@ -1,21 +1,14 @@
-import { BellRing, Network } from "lucide-react";
+import { BellRing } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { usePageTitle } from "@/app/tabs";
 import PageSidebar from "@/components/common/PageSidebar";
 import SidebarItem from "@/components/common/SidebarItem";
 import ChimeTool from "@/pages/tool/ChimeTool";
-import MindMapTool from "@/pages/tool/MindMapTool";
 
-// Tool（FN1001〜FN1003）。便利な道具をまとめて置く場所（Microsoft の PowerToys のように）。
+// Tool（FN1001・FN1003）。便利な道具をまとめて置く場所（Microsoft の PowerToys のように）。
 // 道具を足すときは TOOLS に足し、画面を作る。開いている道具は URL の ?tool=
 const TOOLS = [
-  {
-    id: "mindmap",
-    label: "マインドマップ",
-    icon: Network,
-    description: "Note・Wiki の箇条書きを、タイトルを根にした木で見て組み立てます",
-  },
   {
     id: "chime",
     label: "時報",
@@ -28,7 +21,7 @@ type ToolId = (typeof TOOLS)[number]["id"];
 
 export default function Tool() {
   const [params, setParams] = useSearchParams();
-  const current: ToolId = TOOLS.find((tool) => tool.id === params.get("tool"))?.id ?? "mindmap";
+  const current: ToolId = TOOLS.find((tool) => tool.id === params.get("tool"))?.id ?? "chime";
   const tool = TOOLS.find((item) => item.id === current) ?? TOOLS[0];
   usePageTitle(tool.label);
 
@@ -54,7 +47,7 @@ export default function Tool() {
             {tool.label}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{tool.description}</p>
-          <div className="mt-6">{current === "mindmap" ? <MindMapTool /> : <ChimeTool />}</div>
+          <div className="mt-6">{current === "chime" && <ChimeTool />}</div>
         </div>
       </main>
     </div>

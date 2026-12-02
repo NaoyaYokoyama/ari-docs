@@ -190,7 +190,7 @@ const NAVIGATION_PAGES: { page: NavigationPage; label: string; path: string; des
   { page: "note", label: "Note", path: "/note", description: "Noteへ移動" },
   { page: "wiki", label: "Wiki", path: "/wiki", description: "Wikiへ移動" },
   { page: "task", label: "Task", path: "/task", description: "タスクへ移動" },
-  // 便利な道具（マインドマップ・時報。FN1001〜FN1003）
+  // 便利な道具（時報など。FN1001・FN1003）
   { page: "tool", label: "Tool", path: "/tool", description: "道具へ移動" },
   { page: "docs", label: "Docs", path: "/docs", description: "Docsへ移動" },
   { page: "setting", label: "Setting", path: "/setting", description: "設定へ移動" },
