@@ -28,6 +28,7 @@ import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import IconButton from "@/components/common/IconButton";
 import Kbd from "@/components/common/Kbd";
 import PlaceSwitcher from "@/pages/common/PlaceSwitcher";
+import PomodoroBadge from "@/pages/common/PomodoroBadge";
 import { type NavigationPage, SHORTCUT, shortcutLabel } from "@/shortcut/shortcut";
 import { ShortcutContext } from "@/shortcut/ShortcutProvider";
 import { useNavigation } from "@/shortcut/useNavigation";
@@ -122,6 +123,9 @@ export default function Header({
             <Kbd>{shortcutLabel(SHORTCUT.QUICK_OPEN)}</Kbd>
           </span>
         </button>
+
+        {/* ポモドーロタイマーの残り（FN1004） */}
+        <PomodoroBadge />
 
         {/* 拡大・縮小の倍率（100% 以外のときだけ。押すと 100% に戻す。FN0701-BR17） */}
         {zoom !== 100 && (

@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "@/app/AppContext";
 import { startChime } from "@/app/chime";
 import { useDesktop } from "@/app/DesktopContext";
+import { startPomodoroWatch } from "@/app/pomodoro";
 import { getPreferences, rememberLastPage, setPreference, startPath, stepZoom, usePreferences } from "@/app/preferences";
 import { getTabList, openNewTab, reopenTab, selectTab, setBaseTitle, stepTab, tabKeyOf, tabsAvailable } from "@/app/tabs";
 import { startTaskNotice } from "@/app/taskNotice";
@@ -186,6 +187,8 @@ function MainLayout({
   useEffect(() => startTaskNotice(), []);
   // 時報（FN1003）
   useEffect(() => startChime(), []);
+  // ポモドーロタイマーの時間が来たら次へ進めて知らせる（FN1004）
+  useEffect(() => startPomodoroWatch(), []);
   // 見張っているものの変更の通知（デスクトップアプリ・共有サーバー。FN0603）
   const shared = user?.mode === "shared";
   useEffect(() => startWatchNotice(shared), [shared]);

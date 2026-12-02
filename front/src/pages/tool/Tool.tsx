@@ -1,14 +1,21 @@
-import { BellRing } from "lucide-react";
+import { BellRing, Timer } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { usePageTitle } from "@/app/tabs";
 import PageSidebar from "@/components/common/PageSidebar";
 import SidebarItem from "@/components/common/SidebarItem";
 import ChimeTool from "@/pages/tool/ChimeTool";
+import PomodoroTool from "@/pages/tool/PomodoroTool";
 
-// Tool（FN1001・FN1003）。便利な道具をまとめて置く場所（Microsoft の PowerToys のように）。
+// Tool（FN1001・FN1003・FN1004）。便利な道具をまとめて置く場所（Microsoft の PowerToys のように）。
 // 道具を足すときは TOOLS に足し、画面を作る。開いている道具は URL の ?tool=
 const TOOLS = [
+  {
+    id: "pomodoro",
+    label: "ポモドーロタイマー",
+    icon: Timer,
+    description: "集中と休憩を交互に計ります（はじめは 25 分と 5 分）。時間が来たら画面の右下に知らせます",
+  },
   {
     id: "chime",
     label: "時報",
@@ -21,7 +28,7 @@ type ToolId = (typeof TOOLS)[number]["id"];
 
 export default function Tool() {
   const [params, setParams] = useSearchParams();
-  const current: ToolId = TOOLS.find((tool) => tool.id === params.get("tool"))?.id ?? "chime";
+  const current: ToolId = TOOLS.find((tool) => tool.id === params.get("tool"))?.id ?? "pomodoro";
   const tool = TOOLS.find((item) => item.id === current) ?? TOOLS[0];
   usePageTitle(tool.label);
 
@@ -47,7 +54,7 @@ export default function Tool() {
             {tool.label}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{tool.description}</p>
-          <div className="mt-6">{current === "chime" && <ChimeTool />}</div>
+          <div className="mt-6">{current === "pomodoro" ? <PomodoroTool /> : <ChimeTool />}</div>
         </div>
       </main>
     </div>

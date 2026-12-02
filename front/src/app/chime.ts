@@ -62,10 +62,15 @@ export function chimeText(chime: Pick<Chime, "label" | "time">) {
 }
 
 // 知らせる（試しに出すボタンからも呼ぶ）。出せなければ例外（画面に出す文言）
-export async function showChime(chime: Pick<Chime, "label" | "time" | "sound">) {
-  const text = chimeText(chime);
+export function showChime(chime: Pick<Chime, "label" | "time" | "sound">) {
+  return showNotice(chimeText(chime), chime.sound);
+}
+
+// 画面の右下（OS の通知）に知らせる（時報・ポモドーロタイマー）。ブラウザはブラウザの通知を許可したときだけ。
+// 出せなければ例外（画面に出す文言）
+export async function showNotice(text: { title: string; body: string }, sound: boolean) {
   if (isTauri()) {
-    await invoke("notify", { ...text, sound: chime.sound });
+    await invoke("notify", { ...text, sound });
     return;
   }
   if (typeof Notification === "undefined") {
@@ -74,7 +79,7 @@ export async function showChime(chime: Pick<Chime, "label" | "time" | "sound">) 
   if (Notification.permission !== "granted") {
     throw new Error("ブラウザの通知が許可されていません。「ブラウザの通知を許可」を押してください");
   }
-  new Notification(text.title, { body: text.body, silent: !chime.sound });
+  new Notification(text.title, { body: text.body, silent: !sound });
 }
 
 // ブラウザで使うとき、通知を許可してもらう

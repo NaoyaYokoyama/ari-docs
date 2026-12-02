@@ -41,6 +41,28 @@ export type Chime = {
   enabled: boolean;
 };
 
+// ポモドーロタイマー（FN1004）。分と回数
+export type PomodoroSettings = {
+  work: number;
+  short: number;
+  long: number;
+  // 何回の集中ごとに長い休憩にするか
+  rounds: number;
+  // 終わったら知らせに音を付ける
+  sound: boolean;
+  // 終わったら次の段を自分で始める
+  autoStart: boolean;
+};
+
+export const DEFAULT_POMODORO: PomodoroSettings = {
+  work: 25,
+  short: 5,
+  long: 15,
+  rounds: 4,
+  sound: true,
+  autoStart: false,
+};
+
 export type Preferences = {
   fontSize: FontSize;
   // 画面の動き（開く・閉じるの動きなど）を止める
@@ -73,6 +95,8 @@ export type Preferences = {
   zoom: number;
   // 時報（FN1003）
   chimes: Chime[];
+  // ポモドーロタイマー（FN1004）
+  pomodoro: PomodoroSettings;
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -92,7 +116,24 @@ export const DEFAULT_PREFERENCES: Preferences = {
   watchNotify: true,
   zoom: 100,
   chimes: [],
+  pomodoro: DEFAULT_POMODORO,
 };
+
+function sanitizePomodoro(value: unknown): PomodoroSettings {
+  const input = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const minutes = (key: "work" | "short" | "long" | "rounds", max: number) => {
+    const number = Number(input[key]);
+    return Number.isInteger(number) && number >= 1 && number <= max ? number : DEFAULT_POMODORO[key];
+  };
+  return {
+    work: minutes("work", 180),
+    short: minutes("short", 60),
+    long: minutes("long", 120),
+    rounds: minutes("rounds", 12),
+    sound: input.sound !== false,
+    autoStart: input.autoStart === true,
+  };
+}
 
 // 時報は 50 個まで
 export const CHIME_MAX = 50;
@@ -204,6 +245,7 @@ function sanitize(value: unknown): Preferences {
     taskWbs: pick("taskWbs", [true, false]),
     zoom: pick("zoom", ZOOM_LEVELS),
     chimes: sanitizeChimes(input.chimes),
+    pomodoro: sanitizePomodoro(input.pomodoro),
     // 知らない種類・重なりは除く。すべて選んでいれば「すべて」（空）と同じ
     searchTypes: (() => {
       const known = SEARCH_TYPES.map((type) => type.value);
