@@ -221,6 +221,11 @@ impl Engine {
         }
     }
 
+    // 画像のデータの文字を読む（文字を読み取る道具 FN1008）。読めない形式・大きすぎる画像は None
+    pub fn recognize_bytes(&mut self, bytes: &[u8]) -> Option<Result<String, String>> {
+        decode(bytes).map(|image| self.recognize(image))
+    }
+
     // 画像のデータ（Office の中の画像など）の文字を読む。読めない形式・大きすぎる画像は飛ばす
     pub fn recognize_bytes_into(
         &mut self,

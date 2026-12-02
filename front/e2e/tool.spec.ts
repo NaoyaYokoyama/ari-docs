@@ -53,3 +53,35 @@ test("PDF をまとめる", async ({ page }) => {
   expect(saved.getPageCount()).toBe(4);
   expect(saved.getPage(3).getRotation().angle).toBe(90);
 });
+
+// スマホで開く（QR。FN1007）: 個人用（ローカルモード）ではスマホ用の画面は出ないので案内が出る。好きな文字は QR になる
+test("QR コードを作る", async ({ page }) => {
+  await page.goto("/tool?tool=qr");
+  await expect(page.getByText(/スマホ用の画面は、共有サーバーで使っているときに出ます/)).toBeVisible();
+  await page.getByRole("radio", { name: "好きな文字・URL" }).click();
+  await page.getByRole("textbox", { name: "QR にする文字・URL" }).fill("https://example.com/会議室");
+  await expect(page.getByRole("img", { name: "QR コード: https://example.com/会議室" })).toBeVisible();
+});
+
+// 文字を読み取る（FN1008）: 文字を描いた画像を選ぶと、読み取った文字が出る（モデルが無い環境では、その旨が出る）
+test("画像の文字を読み取る", async ({ page }) => {
+  await page.goto("/tool?tool=scan");
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 160;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, 640, 160);
+    context.fillStyle = "#000";
+    context.font = "48px sans-serif";
+    context.fillText("請求書 2026", 40, 100);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.locator('input[type="file"]').setInputFiles({ name: "請求書.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  const result = page.getByRole("textbox", { name: "読み取った文字" }).or(page.getByText(/文字認識のモデルが見つかりません/));
+  await expect(result).toBeVisible({ timeout: 60_000 });
+  if (await page.getByRole("textbox", { name: "読み取った文字" }).isVisible()) {
+    await expect(page.getByRole("textbox", { name: "読み取った文字" })).toHaveValue(/2026/);
+  }
+});

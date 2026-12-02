@@ -1,7 +1,7 @@
 // 画面のテストのためのサーバー（個人用）を、使い捨ての作業フォルダで起動する（playwright.config.ts から呼ぶ）。
 // 作業フォルダは OS の一時フォルダに毎回作り直すので、開発用の DB（back/data/ari.db）・folder/ には触れない
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +20,8 @@ writeFileSync(
     `folder_root = "${slash(join(work, "folder"))}"`,
     `database_path = "${slash(join(work, "data", "ari.db"))}"`,
     "port = 8080",
+    // 文字認識のモデル（back/models）があれば使う（文字を読み取る道具 FN1008 の e2e）
+    ...(existsSync(join(back, "models")) ? [`ocr_models_dir = "${slash(join(back, "models"))}"`] : []),
     "",
   ].join("\n"),
 );

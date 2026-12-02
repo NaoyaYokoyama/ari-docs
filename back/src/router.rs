@@ -204,6 +204,8 @@ pub fn create_router() -> Router<AppState> {
         .route("/api/note/create", post(note::create_note))
         .route("/api/note/delete", post(note::delete_note))
         .route("/api/note/update", post(note::update_note))
+        // Tool の文字を読み取る（FN1008）
+        .route("/api/tools/scan", post(crate::api::tool::scan))
         // Note・Wiki の本文に貼り付けた画像（FN0404）
         .route(
             "/api/content-image/upload",

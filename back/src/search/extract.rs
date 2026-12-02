@@ -346,8 +346,14 @@ fn extract_pdf_with_ocr(path: &Path, engine: &mut Engine) -> Result<String, Stri
         return extract_pdf(path);
     }
     let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    pdf_text_with_ocr(&bytes, &path.display().to_string(), engine)
+}
+
+// PDF のデータから、文字として入っている文章と文字認識の結果を取り出す（文字を読み取る道具 FN1008 でも使う）。
+// label はログに出す名前
+pub fn pdf_text_with_ocr(bytes: &[u8], label: &str, engine: &mut Engine) -> Result<String, String> {
     // ページごとに取り出す（文字の少ないページを見分けるのにも使う）。失敗しても（画像だけの PDF で起きる）、文字認識は試す
-    let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(&bytes))
+    let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(bytes))
         .map_err(|_| "PDF を読めませんでした".to_string())
         .and_then(|result| result.map_err(|e| e.to_string()));
     let text = pages
@@ -356,13 +362,13 @@ fn extract_pdf_with_ocr(path: &Path, engine: &mut Engine) -> Result<String, Stri
         .map_err(Clone::clone);
     // 壊れた PDF で描画がパニックすることがあるため捕まえる
     let ocr = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        pdf_ocr::recognize(&bytes, pages.as_deref().ok(), engine)
+        pdf_ocr::recognize(bytes, pages.as_deref().ok(), engine)
     }))
     .unwrap_or_else(|_| Err("PDF を画像にできませんでした".to_string()));
     match (text, ocr) {
         (Ok(text), Ok(ocr)) => Ok(text + "\n" + &ocr),
         (Ok(text), Err(message)) => {
-            crate::elog!("pdf ocr: {} {message}", path.display());
+            crate::elog!("pdf ocr: {label} {message}");
             Ok(text)
         }
         (Err(_), Ok(ocr)) => Ok(ocr),
