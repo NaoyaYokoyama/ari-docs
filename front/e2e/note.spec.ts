@@ -51,7 +51,7 @@ test("見たまま書いて、Markdown で残る", async ({ page }) => {
   await page.keyboard.press("Enter");
   // 表の外へ出ると、表が描かれる
   await page.keyboard.press("Control+End");
-  await page.keyboard.type("\n\n**大事**な話");
+  await page.keyboard.type("\n\n**大事**な話\n\n> [!WARNING]\n気をつける\n");
 
   const editor = page.locator(".cm-content");
   // 見出しの # と太字の ** は、カーソルの無い行では隠れる
@@ -69,4 +69,6 @@ test("見たまま書いて、Markdown で残る", async ({ page }) => {
   await expect(page.getByRole("main").locator(".wmde-markdown input[type=checkbox]")).toBeChecked();
   await expect(page.getByRole("main").locator(".wmde-markdown table")).toBeVisible();
   await expect(page.getByRole("main").locator(".wmde-markdown strong")).toHaveText("大事");
+  // 注意書きの見出しは日本語で出る
+  await expect(page.getByRole("main").locator(".markdown-alert-title")).toHaveText("注意");
 });

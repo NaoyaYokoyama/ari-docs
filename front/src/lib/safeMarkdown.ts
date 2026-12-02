@@ -62,6 +62,7 @@ export function safeStyle(value: string) {
 
 type HastNode = {
   type: string;
+  value?: string;
   properties?: Record<string, unknown>;
   children?: HastNode[];
 };
@@ -82,7 +83,38 @@ function rehypeSafeStyle() {
   return (tree: HastNode) => walk(tree);
 }
 
-export const safeRehypePlugins: [[typeof rehypeSanitize, typeof schema], typeof rehypeSafeStyle] = [
-  [rehypeSanitize, schema],
-  rehypeSafeStyle,
-];
+// 注意書きの枠（> [!NOTE] など）の見出しを日本語にする。部品は英語の大文字（NOTE など）で出す。
+// 名前は「/」で入れるときの名前（FN0404-BR11）とそろえる
+const ALERT_TITLES: Record<string, string> = {
+  NOTE: "補足",
+  TIP: "ヒント",
+  IMPORTANT: "大事なこと",
+  WARNING: "注意",
+  CAUTION: "危険",
+};
+
+function rehypeAlertTitle() {
+  const isTitle = (node: HastNode) => {
+    const name = node.properties?.className;
+    return Array.isArray(name) ? name.includes("markdown-alert-title") : name === "markdown-alert-title";
+  };
+  const walk = (node: HastNode) => {
+    if (isTitle(node)) {
+      node.children?.forEach((child) => {
+        const title = child.type === "text" && typeof child.value === "string" ? ALERT_TITLES[child.value.trim()] : undefined;
+        if (title) {
+          child.value = title;
+        }
+      });
+      return;
+    }
+    node.children?.forEach(walk);
+  };
+  return (tree: HastNode) => walk(tree);
+}
+
+export const safeRehypePlugins: [
+  [typeof rehypeSanitize, typeof schema],
+  typeof rehypeSafeStyle,
+  typeof rehypeAlertTitle,
+] = [[rehypeSanitize, schema], rehypeSafeStyle, rehypeAlertTitle];
