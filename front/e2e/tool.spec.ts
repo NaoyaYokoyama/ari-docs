@@ -85,3 +85,20 @@ test("画像の文字を読み取る", async ({ page }) => {
     await expect(page.getByRole("textbox", { name: "読み取った文字" })).toHaveValue(/2026/);
   }
 });
+
+// 文字コードを調べる（FN1009）: Shift_JIS と UTF-8 のファイルを判定し、選んだものの中身を出す
+test("文字コードを調べる", async ({ page }) => {
+  await page.goto("/tool?tool=encoding");
+  // 「日本語テスト」の Shift_JIS と、UTF-8（CRLF）
+  const sjis = Buffer.from([0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea, 0x83, 0x65, 0x83, 0x58, 0x83, 0x67]);
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: "古い.csv", mimeType: "text/csv", buffer: sjis },
+    { name: "新しい.csv", mimeType: "text/csv", buffer: Buffer.from("名前,数\r\nりんご,3\r\n", "utf-8") },
+  ]);
+  const list = page.getByRole("list", { name: "調べたファイル" });
+  await expect(list.getByRole("button", { name: /古い\.csv.*Shift_JIS/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /新しい\.csv.*UTF-8（BOM なし）.*改行 CRLF/ })).toBeVisible();
+  await expect(page.getByLabel("中身")).toHaveText("日本語テスト");
+  await list.getByRole("button", { name: /新しい\.csv/ }).click();
+  await expect(page.getByLabel("中身")).toContainText("りんご,3");
+});

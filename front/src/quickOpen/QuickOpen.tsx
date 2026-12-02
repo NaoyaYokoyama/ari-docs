@@ -189,7 +189,7 @@ const PAGE_ENTRIES: Record<NavigationPage, { name: string; icon: LucideIcon; key
   note: { name: "Note", icon: FileText, keywords: "ノート メモ" },
   wiki: { name: "Wiki", icon: BookOpen, keywords: "ウィキ 共有" },
   task: { name: "Task", icon: ListTodo, keywords: "タスク やること todo 期限 カンバン" },
-  tool: { name: "Tool", icon: Wrench, keywords: "道具 ツール 時報 アラーム ポモドーロ タイマー PDF 文字 読み取り OCR スキャン QR スマホ" },
+  tool: { name: "Tool", icon: Wrench, keywords: "道具 ツール 時報 アラーム ポモドーロ タイマー PDF 文字 読み取り OCR スキャン QR スマホ 文字コード 文字化け" },
   docs: { name: "Docs", icon: BookText, keywords: "ドキュメント 設計書 markdown" },
   setting: { name: "設定", icon: Settings, keywords: "setting せってい" },
 };

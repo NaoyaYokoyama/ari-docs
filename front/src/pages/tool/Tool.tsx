@@ -1,16 +1,17 @@
-import { BellRing, FileStack, QrCode, ScanText, Timer } from "lucide-react";
+import { BellRing, FileCode, FileStack, QrCode, ScanText, Timer } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { usePageTitle } from "@/app/tabs";
 import PageSidebar from "@/components/common/PageSidebar";
 import SidebarItem from "@/components/common/SidebarItem";
 import ChimeTool from "@/pages/tool/ChimeTool";
+import EncodingTool from "@/pages/tool/EncodingTool";
 import PdfTool from "@/pages/tool/PdfTool";
 import PomodoroTool from "@/pages/tool/PomodoroTool";
 import QrTool from "@/pages/tool/QrTool";
 import ScanTool from "@/pages/tool/ScanTool";
 
-// Tool（FN1001・FN1003〜FN1005・FN1007・FN1008）。便利な道具をまとめて置く場所（Microsoft の PowerToys のように）。
+// Tool（FN1001・FN1003〜FN1005・FN1007〜FN1009）。便利な道具をまとめて置く場所（Microsoft の PowerToys のように）。
 // 道具を足すときは TOOLS に足し、画面を作る。開いている道具は URL の ?tool=
 const TOOLS = [
   {
@@ -32,6 +33,12 @@ const TOOLS = [
     description: "画像・PDF・画面の写しの文字を読み取り、コピーするか Note に残します。外のサイトには送りません",
   },
   {
+    id: "encoding",
+    label: "文字コードを調べる",
+    icon: FileCode,
+    description: "ファイルの文字コード（UTF-8・Shift_JIS など）と改行を調べ、中身を出します。文字化けする CSV を UTF-8（BOM 付き）で保存し直せます",
+  },
+  {
     id: "qr",
     label: "スマホで開く（QR）",
     icon: QrCode,
@@ -51,6 +58,7 @@ const VIEWS: Record<ToolId, () => React.JSX.Element> = {
   pomodoro: PomodoroTool,
   pdf: PdfTool,
   scan: ScanTool,
+  encoding: EncodingTool,
   qr: QrTool,
   chime: ChimeTool,
 };
