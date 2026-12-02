@@ -181,6 +181,45 @@ fn read_columns(text: &str) -> Vec<Column> {
     serde_json::from_str(text).unwrap_or_default()
 }
 
+// 検索（FN1101-BR10）。名前の合う表のページと、名前・値・本文の合う行。名前に合うものを先に、同じなら新しい順。
+// 行の名前は「表のページ / 行」
+const SEARCH: &str = "SELECT sheet_id, '' AS row_id, title, updated_at, 1 AS by_title FROM sheet
+    WHERE title LIKE '%' || ?1 || '%' ESCAPE '\\'
+    UNION ALL
+    SELECT r.sheet_id, r.row_id, s.title || ' / ' || CASE WHEN r.title = '' THEN '（名前なし）' ELSE r.title END, r.updated_at,
+      r.title LIKE '%' || ?1 || '%' ESCAPE '\\'
+    FROM sheet_row r JOIN sheet s ON s.sheet_id = r.sheet_id
+    WHERE r.title LIKE '%' || ?1 || '%' ESCAPE '\\' OR r.\"values\" LIKE '%' || ?1 || '%' ESCAPE '\\' OR r.body LIKE '%' || ?1 || '%' ESCAPE '\\'
+    ORDER BY 5 DESC, 4 DESC LIMIT ?2";
+
+pub struct SearchHit {
+    pub sheet_id: String,
+    // 表のページそのものなら空
+    pub row_id: String,
+    pub title: String,
+    pub updated_at: String,
+}
+
+pub fn search(
+    conn: &Connection,
+    keyword: &str,
+    limit: i64,
+) -> Result<Vec<SearchHit>, rusqlite::Error> {
+    let mut stmt = conn.prepare(SEARCH)?;
+    stmt.query_map(
+        rusqlite::params![crate::repository::search::escape_like(keyword), limit],
+        |row| {
+            Ok(SearchHit {
+                sheet_id: row.get(0)?,
+                row_id: row.get(1)?,
+                title: row.get(2)?,
+                updated_at: row.get(3)?,
+            })
+        },
+    )?
+    .collect()
+}
+
 pub fn list(conn: &Connection) -> Result<Vec<SheetSummary>, rusqlite::Error> {
     let mut stmt = conn.prepare(SELECT_SHEETS)?;
     let rows = stmt.query_map([], |row| {
@@ -512,6 +551,40 @@ mod tests {
 
     fn values(value: Value) -> Map<String, Value> {
         value.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn search_sheets_and_rows() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn);
+        let sheet = create(&conn, "u1", "顧客").unwrap();
+        create_row(
+            &conn,
+            "u1",
+            &sheet.sheet_id,
+            RowInput {
+                title: Some("A 社".into()),
+                values: Some(values(json!({ "status": "進行中" }))),
+                body: Some("見積りは 100% 値引き".into()),
+            },
+        )
+        .unwrap();
+        let titles = |word: &str| -> Vec<String> {
+            search(&conn, word, 10)
+                .unwrap()
+                .into_iter()
+                .map(|hit| hit.title)
+                .collect()
+        };
+        assert_eq!(titles("顧客"), vec!["顧客"]);
+        assert_eq!(titles("A 社"), vec!["顧客 / A 社"]);
+        // 値・本文でも見つかる。% はそのままの文字として探す
+        assert_eq!(titles("進行中"), vec!["顧客 / A 社"]);
+        assert_eq!(titles("100%"), vec!["顧客 / A 社"]);
+        assert!(titles("200%").is_empty());
+        let hit = &search(&conn, "見積り", 10).unwrap()[0];
+        assert_eq!(hit.sheet_id, sheet.sheet_id);
+        assert!(!hit.row_id.is_empty());
     }
 
     #[test]

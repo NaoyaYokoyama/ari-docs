@@ -25,7 +25,7 @@ export default function MobileLogin({ onLogin }: { onLogin: (user: LoginUser) =>
     setBusy(true);
     setError("");
     try {
-      onLogin(await login(userId.trim(), password));
+      onLogin(await login(userId.trim(), password, true));
     } catch (e) {
       setError(errorMessage(e, "ログインできませんでした"));
     } finally {

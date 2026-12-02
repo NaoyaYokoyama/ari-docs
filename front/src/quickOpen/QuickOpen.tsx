@@ -45,7 +45,7 @@ import { type NavigationPage, shortcutLabel } from "@/shortcut/shortcut";
 import { useNavigation } from "@/shortcut/useNavigation";
 import { setVimSettings, useVimSettings } from "@/vim/vimSettings";
 
-type Kind = RecentEntry["kind"] | "page" | "command" | "setting" | "task";
+type Kind = RecentEntry["kind"] | "page" | "command" | "setting" | "task" | "table";
 
 const KIND_LABELS: Record<Kind, string> = {
   note: "Note",
@@ -56,6 +56,7 @@ const KIND_LABELS: Record<Kind, string> = {
   command: "操作",
   setting: "設定",
   task: "タスク",
+  table: "表のページ",
 };
 
 type Entry = {

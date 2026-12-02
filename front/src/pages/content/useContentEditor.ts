@@ -2,6 +2,7 @@ import type { RefObject } from "react";
 
 import { uploadContentImage } from "@/api/contentImage";
 import { getNote } from "@/api/note";
+import { getSheet } from "@/api/sheet";
 import { getWiki } from "@/api/wiki";
 import { useApp } from "@/app/AppContext";
 import { type AriLink, ariLinkLabel, toAriLink } from "@/lib/ariLink";
@@ -99,6 +100,11 @@ export function useContentEditor({ kind, enabled, codeMirrorEditor, codeMirrorHa
         }
         if (link.kind === "note") {
           return (await getNote(link.id)).title;
+        }
+        if (link.kind === "table") {
+          const sheet = await getSheet(link.id);
+          const row = link.row ? sheet.rows.find((item) => item.rowId === link.row) : undefined;
+          return row ? `${sheet.title} / ${row.title || "（名前なし）"}` : sheet.title;
         }
       } catch {
         // 消えた・見られないものは種類の名前にする

@@ -26,11 +26,13 @@ export function getMe() {
   return get<LoginUser>("/api/me", false);
 }
 
-export async function login(userId: string, password: string) {
+// mobile はスマホ用の画面（FN1201）からのログイン
+export async function login(userId: string, password: string, mobile = false) {
   const response = await post<LoginResponse>("/api/login", {
     userId,
     password,
     client: clientName(),
+    mobile,
   });
   setToken(response.token ?? null);
   return response;

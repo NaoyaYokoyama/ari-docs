@@ -33,6 +33,7 @@ pub async fn download_version(
 ) -> Result<Response, ApiError> {
     let conn = connection::connect();
     auth::get_login_user(&conn, &state, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    crate::api::auth::refuse_mobile_download(&conn, &state, &headers)?;
     let (file, version) = node_version::find(&conn, &state.config, &query.path, &query.version_id)
         .map_err(to_api_error)?;
     let stamp = chrono::DateTime::from_timestamp(version.modified_at, 0)

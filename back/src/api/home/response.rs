@@ -9,6 +9,9 @@ pub struct SearchItem {
     pub node_id: String,
     pub note_id: String,
     pub wiki_id: String,
+    // 表のページ（FN1101-BR10）。行で見つかったときは row_id も。ほかは空文字
+    pub sheet_id: String,
+    pub row_id: String,
     // ノードの種類（folder / file）。Note・Wiki は空文字
     pub node_type: String,
     // ノードの一致した場所。name（ファイル名・パス）/ content（ファイルの中身。FN0202）。Note・Wiki は空文字

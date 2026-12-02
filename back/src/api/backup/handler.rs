@@ -269,6 +269,7 @@ pub async fn download_backup(
     Query(request): Query<BackupIdRequest>,
 ) -> Result<Response, ApiError> {
     let (conn, _) = require_manage(&state, &headers)?;
+    crate::api::auth::refuse_mobile_download(&conn, &state, &headers)?;
     let (path, name) = backup::backup_file(&conn, &request.backup_id)
         .map_err(|message| ApiError::new(StatusCode::NOT_FOUND, message))?;
     let file = tokio::fs::File::open(&path)

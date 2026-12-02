@@ -83,6 +83,12 @@ fn require_login(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> 
         .ok_or_else(|| StatusCode::UNAUTHORIZED.into())
 }
 
+// ファイルを渡す前の確認。ログインと、スマホからのダウンロードを止めていないか（FN1201-BR10）
+fn require_download(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
+    require_login(state, headers)?;
+    crate::api::auth::refuse_mobile_download(&connection::connect(), state, headers)
+}
+
 // 変更の記録に出す種類（FN0905）
 fn kind_label(node_type: &str) -> &'static str {
     if node_type == "folder" {

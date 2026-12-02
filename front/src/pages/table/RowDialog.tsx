@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Link2, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import { useTheme } from "@/app/theme";
@@ -18,6 +18,8 @@ type Props = {
   columns: SheetColumn[];
   onChange: (rowId: string, changes: Changes) => Promise<void>;
   onDelete: (row: SheetRow) => void;
+  // この行へのリンク（ari://table/…/…。FN1101-BR10）をコピーする
+  onCopyLink: (row: SheetRow) => void;
   onClose: () => void;
 };
 
@@ -25,7 +27,7 @@ const TITLE_COLUMN: SheetColumn = { id: "title", name: "名前", type: "text", o
 
 // 表のページ（FN1101）の 1 行を開いた画面。名前・各列の値と、行の本文（見たまま書ける編集。FN0404-BR11）。
 // 値は変えたときに、本文は閉じるときに保存する
-export default function RowDialog({ row, columns, onChange, onDelete, onClose }: Props) {
+export default function RowDialog({ row, columns, onChange, onDelete, onCopyLink, onClose }: Props) {
   const { resolved: colorMode } = useTheme();
   const [body, setBody] = useState("");
   const rowId = row?.rowId;
@@ -55,6 +57,10 @@ export default function RowDialog({ row, columns, onChange, onDelete, onClose }:
             <Button variant="ghost" className="mr-auto text-destructive" onClick={() => onDelete(row)}>
               <Trash2 size={15} />
               この行を消す
+            </Button>
+            <Button variant="secondary" onClick={() => onCopyLink(row)}>
+              <Link2 size={15} />
+              リンクをコピー
             </Button>
             <Button onClick={close}>閉じる</Button>
           </>

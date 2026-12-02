@@ -27,6 +27,7 @@ updated: 2026-11-28
 | ファイル | `ari://file/{folder/ からのパス}` | `ari://file/テスト用/01_文書/報告書.pdf` |
 | Wiki | `ari://wiki/{wikiId}` | `ari://wiki/wk_7WTYADM1WDG1` |
 | Note | `ari://note/{noteId}` | `ari://note/nt_7WTYADM1WDG1` |
+| 表のページ（FN1101-BR10） | `ari://table/{sheetId}`、行は `ari://table/{sheetId}/{rowId}`（開くと行の画面も出す） | `ari://table/sh_7WTYADM1WDG1/rw_7WTYADM1WDG2` |
 | （作った場所） | 末尾に `?server={サーバーの ID}`（共有サーバー）か `?server=local`（自分の PC）。FN0004-BR07 | `ari://wiki/wk_7WTYADM1WDG1?server=3f2a…` |
 
 ## 3. 権限

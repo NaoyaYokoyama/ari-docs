@@ -116,6 +116,14 @@ pub fn get_login_user(conn: &Connection, state: &AppState, headers: &HeaderMap) 
     }
 }
 
+// スマホ用の画面からのダウンロードを止めているか（共有モードで、サーバーの設定がオフ・スマホ用の画面からのログイン。FN1201-BR10）
+pub fn mobile_download_denied(conn: &Connection, state: &AppState, headers: &HeaderMap) -> bool {
+    !state.config.mode.is_local()
+        && !server_settings::get(conn).mobile_download
+        && get_session_id(headers)
+            .is_some_and(|session_id| session_repo::is_mobile(conn, &session_id))
+}
+
 // 要求の宛先（Host）がこの PC の中か。Host が無ければ（HTTP/1.0 など）通す
 pub fn is_loopback_host(headers: &HeaderMap) -> bool {
     let Some(host) = headers.get(HOST).and_then(|value| value.to_str().ok()) else {

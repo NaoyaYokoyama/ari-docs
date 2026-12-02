@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Folder, NotebookPen, Search } from "lucide-react";
+import { BookOpen, FileText, Folder, NotebookPen, Search, Sheet } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -12,8 +12,8 @@ import { useMobileToast } from "@/mobile/mobileToast";
 import type { SearchItem } from "@/types/searchItem";
 
 // スマホ用の画面の検索（FN1201-BR08）。PC と同じ検索（Wiki・Note・ファイルの名前と中身）。
-// Wiki・Note はこの画面で読み、ファイルはダウンロードしてスマホで開く。フォルダは場所を出すだけ
-export default function SearchTab() {
+// Wiki・Note はこの画面で読み、ファイルはダウンロードしてスマホで開く（サーバーの設定で止められる。BR10）。フォルダは場所を出すだけ
+export default function SearchTab({ canDownload }: { canDownload: boolean }) {
   const showMessage = useMobileToast();
   const [keyword, setKeyword] = useState("");
   const [result, setResult] = useState<{ items: SearchItem[]; truncated: boolean } | null>(null);
@@ -63,7 +63,7 @@ export default function SearchTab() {
           <ul aria-label="検索の結果">
             {result.items.map((item) => (
               <li key={`${item.viewType}:${item.noteId || item.wikiId || item.nodeId || item.name}`} className="border-b border-border">
-                <ResultRow item={item} />
+                <ResultRow item={item} canDownload={canDownload} />
               </li>
             ))}
           </ul>
@@ -73,7 +73,7 @@ export default function SearchTab() {
   );
 }
 
-function ResultRow({ item }: { item: SearchItem }) {
+function ResultRow({ item, canDownload }: { item: SearchItem; canDownload: boolean }) {
   const body = (icon: ReactNode, title: string, sub: string) => (
     <>
       <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
@@ -92,10 +92,17 @@ function ResultRow({ item }: { item: SearchItem }) {
       </Link>
     );
   }
+  // 表のページはスマホでは開かない（FN1201-BR08）
+  if (item.viewType === "table") {
+    return <div className={row}>{body(<Sheet size={18} />, item.name, `表のページ・PC で開いてください`)}</div>;
+  }
   const name = item.name.split("/").pop() ?? item.name;
   const folder = item.name.split("/").slice(0, -1).join("/") || "folder";
   if (item.nodeType === "folder") {
     return <div className={row}>{body(<Folder size={18} />, name, `フォルダ・${folder}`)}</div>;
+  }
+  if (!canDownload) {
+    return <div className={row}>{body(<FileText size={18} />, name, `${folder}・PC で開いてください`)}</div>;
   }
   // ログインの Cookie つきで開く（このサーバーから出した画面なので届く）。ファイルはダウンロードになる
   return (

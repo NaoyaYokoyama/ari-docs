@@ -175,6 +175,35 @@ pub fn search(
         }
     }
 
+    // 表のページ（FN1101-BR10）。表の名前と、行の名前・値・本文
+    if !name_only && !period_only && filter.allows(kind::TABLE) {
+        let hits = crate::service::sheet::search(conn, keyword, fetch(CONTENT_ITEM_LIMIT))?;
+        let mut count = 0;
+        for hit in hits {
+            let seconds = utc_text_seconds(&hit.updated_at);
+            if !period.contains(seconds) {
+                continue;
+            }
+            if count >= CONTENT_ITEM_LIMIT {
+                response.truncated = true;
+                break;
+            }
+            count += 1;
+            response.search_items.push(SearchItem {
+                view_type: "table".to_string(),
+                name: hit.title,
+                node_id: String::new(),
+                note_id: String::new(),
+                wiki_id: String::new(),
+                sheet_id: hit.sheet_id,
+                row_id: hit.row_id,
+                node_type: String::new(),
+                match_type: String::new(),
+                updated_at: local_text(seconds),
+            });
+        }
+    }
+
     let (nodes, node_limit) = if period_only {
         (
             node_repo::find_modified_between(
@@ -236,6 +265,8 @@ pub fn search(
             node_id,
             note_id: String::new(),
             wiki_id: String::new(),
+            sheet_id: String::new(),
+            row_id: String::new(),
             node_type: if is_dir { "folder" } else { "file" }.to_string(),
             match_type: if period_only { "" } else { "name" }.to_string(),
             updated_at: local_text(seconds),
@@ -283,6 +314,8 @@ pub fn search(
             node_id,
             note_id: String::new(),
             wiki_id: String::new(),
+            sheet_id: String::new(),
+            row_id: String::new(),
             node_type: "file".to_string(),
             match_type: "content".to_string(),
             updated_at: local_text(seconds),
@@ -304,6 +337,8 @@ fn content_item(view_type: &str, id: String, title: String, seconds: Option<i64>
         node_id: String::new(),
         note_id,
         wiki_id,
+        sheet_id: String::new(),
+        row_id: String::new(),
         node_type: String::new(),
         match_type: String::new(),
         updated_at: local_text(seconds),

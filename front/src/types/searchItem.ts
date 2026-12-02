@@ -6,6 +6,9 @@ export interface SearchItem {
   nodeId: string;
   noteId: string;
   wikiId: string;
+  // 表のページ（FN1101-BR10）。行で見つかったときは rowId も。ほかは空文字
+  sheetId: string;
+  rowId: string;
   // ノードの種類（folder / file）。Note・Wiki は空文字
   nodeType: string;
   // ノードの一致した場所。name（ファイル名・パス）/ content（ファイルの中身）。Note・Wiki は空文字

@@ -32,6 +32,8 @@ pub struct ServerSettings {
     pub audit_keep_days: i64,
     // この日数より前に更新した Wiki に「古いかも」を出す（FN0501-BR13）。既定 180 日、0 は出さない、3650 日まで
     pub wiki_stale_days: i64,
+    // スマホ用の画面（FN1201）からファイルをダウンロードできる（FN1201-BR10）。既定はできる
+    pub mobile_download: bool,
 }
 
 impl Default for ServerSettings {
@@ -51,6 +53,7 @@ impl Default for ServerSettings {
             image_max_side: 1920,
             audit_keep_days: 365,
             wiki_stale_days: 180,
+            mobile_download: true,
         }
     }
 }

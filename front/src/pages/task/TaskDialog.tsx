@@ -1,4 +1,4 @@
-import { BookOpen, File, FileText, Folder } from "lucide-react";
+import { BookOpen, File, FileText, Folder, Sheet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -20,7 +20,7 @@ type Props = {
 
 const TITLE_MAX = 100;
 
-const LINK_ICONS = { file: File, folder: Folder, note: FileText, wiki: BookOpen };
+const LINK_ICONS = { file: File, folder: Folder, note: FileText, wiki: BookOpen, table: Sheet };
 
 function linkPlace(link: AriLink) {
   if ("path" in link) {

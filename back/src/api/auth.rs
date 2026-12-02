@@ -31,6 +31,9 @@ pub struct LoginRequest {
     // 端末の名前（例: Windows・デスクトップアプリ）。無ければ User-Agent を残す（FN0101-BR15）
     #[serde(default)]
     pub client: String,
+    // スマホ用の画面（FN1201）からのログイン
+    #[serde(default)]
+    pub mobile: bool,
 }
 
 #[derive(Serialize)]
@@ -55,6 +58,8 @@ pub struct LoginResponse {
     pub image_max_side: i64,
     // この日数より前に更新した Wiki に「古いかも」を出す（0 は出さない。サーバーの設定。FN0501-BR13）
     pub wiki_stale_days: i64,
+    // スマホ用の画面からファイルをダウンロードできるか（サーバーの設定。FN1201-BR10）
+    pub mobile_download: bool,
     // ログイン・管理者の登録のときだけ返す。デスクトップアプリは Authorization: Bearer で送る
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
@@ -76,6 +81,7 @@ impl LoginResponse {
             image_quality: settings.image_quality,
             image_max_side: settings.image_max_side,
             wiki_stale_days: settings.wiki_stale_days,
+            mobile_download: settings.mobile_download,
             token: None,
         }
     }
@@ -134,6 +140,7 @@ fn start_session(
     state: &AppState,
     request_headers: &HeaderMap,
     client: &str,
+    mobile: bool,
     user: &User,
 ) -> Result<(HeaderMap, Json<LoginResponse>), ApiError> {
     let session_id = Uuid::new_v4().to_string();
@@ -142,7 +149,7 @@ fn start_session(
     // session_id -> user_id を DB に保存する（再起動してもログインしたままにする。FN0101-BR09）。
     // 端末を見分けられるように、画面が送った端末の名前（無ければ User-Agent）も残す（FN0101-BR15）
     let client = client_name(request_headers, client);
-    session_repo::create(&conn, &session_id, &user.user_id, &client)
+    session_repo::create(&conn, &session_id, &user.user_id, &client, mobile)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let cookie = format!(
@@ -208,7 +215,7 @@ pub async fn login(
         admin_device::apply(&conn, &mut user, &headers);
     }
 
-    start_session(&state, &headers, &request.client, &user)
+    start_session(&state, &headers, &request.client, request.mobile, &user)
 }
 
 pub async fn get_me(
@@ -314,5 +321,20 @@ pub async fn setup_admin(
             ..Default::default()
         },
     );
-    start_session(&state, &headers, &request.client, &user)
+    start_session(&state, &headers, &request.client, false, &user)
+}
+
+// スマホ用の画面からのダウンロードを止めているときは断る（FN1201-BR10）
+pub fn refuse_mobile_download(
+    conn: &Connection,
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(), ApiError> {
+    if auth::mobile_download_denied(conn, state, headers) {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "スマホからのダウンロードは管理者が止めています。PC の ari-works で開いてください",
+        ));
+    }
+    Ok(())
 }

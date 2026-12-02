@@ -26,6 +26,7 @@ updated: 2026-10-30
 | `created_at` | 作成日時 | TEXT | 不可 | CURRENT_TIMESTAMP | UTC |
 | `last_used_at` | 最後に使った日時 | TEXT | 不可 | CURRENT_TIMESTAMP | UTC。1 時間に 1 回更新する。ここから FN0902 の日数（既定 30 日）で切れる |
 | `client` | 端末の名前 | TEXT | 不可 | `''` | ログインのときに画面が送った名前（例: `Windows・デスクトップアプリ`）。無ければ User-Agent。200 文字まで（FN0101-BR15。`T015_add_session_client.sql`） |
+| `mobile` | スマホ用の画面 | INTEGER | 不可 | `0` | スマホ用の画面（FN1201）からのログインなら 1。サーバーの設定でスマホからのダウンロードを止めるのに使う（FN1201-BR10。`T032_session_mobile.sql`） |
 
 ## 3. キー・インデックス
 

@@ -221,6 +221,7 @@ mod tests {
             include_str!("../data/migration/T024_node_lock.sql"),
             include_str!("../data/migration/T026_task.sql"),
             include_str!("../data/migration/T030_watch.sql"),
+            include_str!("../data/migration/T032_session_mobile.sql"),
         ] {
             conn.execute_batch(sql).unwrap();
         }
@@ -302,8 +303,8 @@ mod tests {
              INSERT INTO favorite VALUES ('fv_2', 'admin', '', 'nt_1', '');",
         )
         .unwrap();
-        session_repo::create(&conn, "s1", "taro", "").unwrap();
-        session_repo::create(&conn, "s2", "admin", "").unwrap();
+        session_repo::create(&conn, "s1", "taro", "", false).unwrap();
+        session_repo::create(&conn, "s2", "admin", "", false).unwrap();
 
         assert!(matches!(
             delete_user(&conn, "admin", "admin"),

@@ -24,6 +24,8 @@ export type LoginUser = {
   imageMaxSide?: number;
   // この日数より前に更新した Wiki に「古いかも」を出す（0 は出さない。FN0501-BR13）
   wikiStaleDays?: number;
+  // スマホ用の画面からファイルをダウンロードできるか（サーバーの設定。FN1201-BR10）
+  mobileDownload?: boolean;
 };
 
 export type Permission = "dictionary" | "exclusion" | "backup";

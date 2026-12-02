@@ -8,7 +8,7 @@ pub async fn download_node(
     headers: HeaderMap,
     Query(query): Query<NodeQuery>,
 ) -> Result<Response, ApiError> {
-    require_login(&state, &headers)?;
+    require_download(&state, &headers)?;
     let path =
         node::file_for_download(&state.config.folder_root, &query.path).map_err(to_api_error)?;
     // 大きなファイルでもメモリに全部読まないよう、少しずつ読んで送る（API0310）
@@ -115,7 +115,7 @@ pub async fn download_zip(
     headers: HeaderMap,
     Json(request): Json<PathsRequest>,
 ) -> Result<Response, ApiError> {
-    require_login(&state, &headers)?;
+    require_download(&state, &headers)?;
     let folder_root = state.config.folder_root.clone();
     // ZIP は一時ファイル（<データのフォルダ>/tmp/zip-*.zip）に作り、少しずつ読んで送る（API0312）
     let dir = state.config.data_dir().join("tmp");

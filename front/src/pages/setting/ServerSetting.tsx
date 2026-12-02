@@ -24,12 +24,13 @@ const DEFAULTS: ServerSettings = {
   imageMaxSide: 1920,
   auditKeepDays: 365,
   wikiStaleDays: 180,
+  mobileDownload: true,
 };
 
 // オン・オフで決める設定
-type FlagKey = "docsEnabled" | "wikiEditLock" | "imageCompress";
+type FlagKey = "docsEnabled" | "wikiEditLock" | "imageCompress" | "mobileDownload";
 type Flags = Record<FlagKey, boolean>;
-const FLAG_KEYS: FlagKey[] = ["docsEnabled", "wikiEditLock", "imageCompress"];
+const FLAG_KEYS: FlagKey[] = ["docsEnabled", "wikiEditLock", "imageCompress", "mobileDownload"];
 
 // 数で指定する設定（入力欄に出す）
 type NumberKey = Exclude<keyof ServerSettings, FlagKey>;
@@ -313,8 +314,14 @@ export default function ServerSetting() {
           {flagRow(
             "docsEnabled",
             "Docs（Markdown ビューア）を使う",
-            "設計書などの Markdown を見る画面です。オンにするとヘッダーの Tool と Setting の間に出て、Docs が Alt+7、Setting が Alt+8 になります（初期値 オフ）",
+            "設計書などの Markdown を見る画面です。オンにするとヘッダーの Table と Setting の間に出て、Docs が Alt+8、Setting が Alt+9 になります（初期値 オフ）",
           )}
+          {shared &&
+            flagRow(
+              "mobileDownload",
+              "スマホからファイルをダウンロードできる",
+              "スマホ用の画面（/m/）の検索で見つけたファイルを、スマホにダウンロードして開けるようにします。オフにすると、スマホからのダウンロードを断ります（PC のアプリからはできます。初期値 オン）",
+            )}
         </SettingCard>
         {invalid && (
           <p className="text-xs text-destructive">
@@ -362,5 +369,6 @@ function pickFlags(settings: ServerSettings): Flags {
     docsEnabled: settings.docsEnabled,
     wikiEditLock: settings.wikiEditLock ?? DEFAULTS.wikiEditLock,
     imageCompress: settings.imageCompress ?? DEFAULTS.imageCompress,
+    mobileDownload: settings.mobileDownload ?? DEFAULTS.mobileDownload,
   };
 }

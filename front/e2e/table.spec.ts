@@ -47,4 +47,22 @@ test("表のページで行を足し、ボードとカレンダーで見る", as
   await page.getByRole("dialog").getByRole("button", { name: "閉じる", exact: true }).click();
   await page.getByRole("button", { name: "A 社の見積り" }).click();
   await expect(page.getByRole("dialog")).toContainText("先方の担当は山田さん");
+  await page.getByRole("dialog").getByRole("button", { name: "閉じる", exact: true }).click();
+  const sheetId = new URL(page.url()).searchParams.get("sheet");
+
+  // ホームの検索で、行の本文から見つかり、押すと行が開く（FN1101-BR10）
+  await page.goto("/");
+  const search = page.getByPlaceholder(/を検索/);
+  await search.fill("山田さん");
+  await search.press("Enter");
+  await page.getByRole("main").getByRole("button", { name: /案件 \/ A 社の見積り/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("先方の担当は山田さん");
+
+  // ari:// のリンクを探して開く（Ctrl+P）に貼ると、表のページが開く
+  await page.goto("/");
+  await page.getByRole("button", { name: /探して開く/ }).click();
+  await page.keyboard.insertText(`ari://table/${sheetId}`);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/table\\?sheet=${sheetId}`));
+  await expect(page.getByRole("textbox", { name: "表の名前" })).toHaveValue("案件");
 });

@@ -27,7 +27,8 @@ export type SearchType =
   | "other"
   | "folder"
   | "note"
-  | "wiki";
+  | "wiki"
+  | "table";
 
 // 時報（FN1003）。決めた時刻・曜日に画面の右下へ知らせる
 export type Chime = {
@@ -179,6 +180,7 @@ export const SEARCH_TYPES: { value: SearchType; label: string; description: stri
   { value: "folder", label: "フォルダ", description: "名前で見つかったフォルダ" },
   { value: "note", label: "Note", description: "自分の Note" },
   { value: "wiki", label: "Wiki", description: "全員の Wiki" },
+  { value: "table", label: "表のページ", description: "表のページの名前と、行の名前・値・本文" },
 ];
 
 export const FONT_SIZES: { value: FontSize; label: string; px: number }[] = [

@@ -87,7 +87,7 @@ function Shell({ user, onLogout }: { user: LoginUser; onLogout: () => void }) {
           <Route path="/read" element={<ReadTab />} />
           <Route path="/read/:kind/:id" element={<Reader />} />
           <Route path="/memo" element={<MemoTab />} />
-          <Route path="/search" element={<SearchTab />} />
+          <Route path="/search" element={<SearchTab canDownload={user.mobileDownload !== false} />} />
           <Route path="*" element={<Navigate to="/tasks" replace />} />
         </Routes>
       </main>

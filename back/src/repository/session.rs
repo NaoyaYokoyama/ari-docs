@@ -2,11 +2,28 @@ use rusqlite::{Connection, OptionalExtension, Result, params};
 
 // 有効期限（日数）・ロックの回数と分数は管理者が決める（service/server_settings.rs。FN0902）
 
-pub fn create(conn: &Connection, session_id: &str, user_id: &str, client: &str) -> Result<usize> {
+// mobile はスマホ用の画面（FN1201）からのログイン
+pub fn create(
+    conn: &Connection,
+    session_id: &str,
+    user_id: &str,
+    client: &str,
+    mobile: bool,
+) -> Result<usize> {
     conn.execute(
-        "INSERT INTO session (session_id, user_id, client) VALUES (?1, ?2, ?3)",
-        [session_id, user_id, client],
+        "INSERT INTO session (session_id, user_id, client, mobile) VALUES (?1, ?2, ?3, ?4)",
+        params![session_id, user_id, client, mobile],
     )
+}
+
+// スマホ用の画面からのログインか（FN1201-BR10）。無いセッションは false
+pub fn is_mobile(conn: &Connection, session_id: &str) -> bool {
+    conn.query_row(
+        "SELECT mobile FROM session WHERE session_id = ?1",
+        [session_id],
+        |row| row.get::<_, bool>(0),
+    )
+    .unwrap_or(false)
 }
 
 // ログイン中の端末（設定画面。FN0101-BR15）
@@ -145,13 +162,25 @@ mod tests {
             "../data/migration/T015_add_session_client.sql"
         ))
         .unwrap();
+        conn.execute_batch(include_str!("../data/migration/T032_session_mobile.sql"))
+            .unwrap();
         conn
+    }
+
+    #[test]
+    fn remembers_mobile_login() {
+        let conn = connect();
+        create(&conn, "pc", "taro", "Windows", false).unwrap();
+        create(&conn, "phone", "taro", "iPhone・iPad・Safari", true).unwrap();
+        assert!(!is_mobile(&conn, "pc"));
+        assert!(is_mobile(&conn, "phone"));
+        assert!(!is_mobile(&conn, "none"));
     }
 
     #[test]
     fn session_expires_after_days() {
         let conn = connect();
-        create(&conn, "s1", "taro", "").unwrap();
+        create(&conn, "s1", "taro", "", false).unwrap();
         assert_eq!(find_user_id(&conn, "s1", 30).unwrap().unwrap(), "taro");
         conn.execute(
             "UPDATE session SET last_used_at = datetime('now', '-31 days')",
@@ -193,9 +222,9 @@ mod tests {
     #[test]
     fn find_by_user_and_delete_own() {
         let conn = connect();
-        create(&conn, "s1", "taro", "Windows").unwrap();
-        create(&conn, "s2", "taro", "Linux").unwrap();
-        create(&conn, "s3", "hanako", "").unwrap();
+        create(&conn, "s1", "taro", "Windows", false).unwrap();
+        create(&conn, "s2", "taro", "Linux", false).unwrap();
+        create(&conn, "s3", "hanako", "", false).unwrap();
         assert_eq!(find_by_user(&conn, "taro", 30).unwrap().len(), 2);
         let key = |id: &str| -> i64 {
             conn.query_row(

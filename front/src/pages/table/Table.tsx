@@ -1,6 +1,6 @@
-import { CalendarDays, Columns3, KanbanSquare, Plus, Sheet as SheetIcon, Table2, Trash2 } from "lucide-react";
+import { CalendarDays, Columns3, KanbanSquare, Link2, Plus, Sheet as SheetIcon, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
 
 import {
@@ -15,6 +15,7 @@ import {
 } from "@/api/sheet";
 import { useApp } from "@/app/AppContext";
 import { usePageTitle } from "@/app/tabs";
+import { useCopyAriLink } from "@/app/useAriLink";
 import Button from "@/components/common/Button";
 import EmptyState from "@/components/common/EmptyState";
 import IconButton from "@/components/common/IconButton";
@@ -56,6 +57,23 @@ export default function Table() {
   const [groupById, setGroupById] = useState("");
   const [dateId, setDateId] = useState("");
   usePageTitle(sheet?.title || "Table");
+  const copyLink = useCopyAriLink();
+  // ari:// のリンクで行を指して開いたとき（FN1101-BR10）。表のページを読んだら、その行を開く
+  const location = useLocation();
+  const navigate = useNavigate();
+  const linkedRowId = (location.state as { rowId?: string } | null)?.rowId ?? "";
+  useEffect(() => {
+    if (!linkedRowId || sheet?.sheetId !== sheetId) {
+      return;
+    }
+    if (sheet.rows.some((row) => row.rowId === linkedRowId)) {
+      setOpenRowId(linkedRowId);
+    } else {
+      showMessage("error", "リンクの行が見つかりません（消されたかもしれません）");
+    }
+    // 戻る・読み直しで開き直さないよう、state を消す
+    void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [linkedRowId, sheet, sheetId, location.pathname, location.search, navigate, showMessage]);
 
   const loadSheets = useCallback(async () => {
     try {
@@ -305,6 +323,13 @@ export default function Table() {
               <Button variant="secondary" size="sm" onClick={() => setColumnsOpen(true)}>
                 <Columns3 size={14} />列
               </Button>
+              <IconButton
+                label="リンクをコピー"
+                hint="ほかの人が ari-works の探して開く（Ctrl+P）に貼るか、Note・Wiki に貼って押すと、この表のページを開けます"
+                onClick={() => void copyLink([{ kind: "table", id: sheet.sheetId }], sheet.title)}
+              >
+                <Link2 size={16} />
+              </IconButton>
               <IconButton label="この表のページを消す" onClick={() => void remove()} className="hover:bg-destructive/10 hover:text-destructive">
                 <Trash2 size={16} />
               </IconButton>
@@ -346,6 +371,9 @@ export default function Table() {
         columns={sheet?.columns ?? []}
         onChange={changeRow}
         onDelete={(row) => void removeRow(row)}
+        onCopyLink={(row) =>
+          sheet && void copyLink([{ kind: "table", id: sheet.sheetId, row: row.rowId }], row.title || "（名前なし）")
+        }
         onClose={() => setOpenRowId(null)}
       />
     </div>
