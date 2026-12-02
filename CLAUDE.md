@@ -17,6 +17,7 @@
   - `tauri-runtime-wry` は、タブの付け替え（`reparent`）を直した写し（`desktop/src-tauri/vendor/`、`Cargo.toml` の `[patch.crates-io]`）を使う。Windows で付け替えの途中に Tauri の中の表・鍵を持ったまま待ち、落ちる・固まるため（2026-12-01）。Tauri を上げるときは `vendor/README.md` のとおり写しを作り直すか、直っていれば消す
   - 配布は Windows が NSIS（ユーザー単位）、Linux が AppImage（`tauri.conf.json` の `bundle.targets`）。Linux では `NO_STRIP=true cargo tauri build`（docs の OP0002）
   - Windows の配布物には C++ のランタイムの DLL（ONNX Runtime が使う `msvcp140.dll` など 4 つ）を exe の横に同梱する（`desktop/src-tauri/vcruntime/` に置いて `--config tauri.vcruntime.conf.json`。GitHub Actions は自動で用意。docs の OP0002）
+- `setup-windows-dev.ps1` : Windows の PC に開発の道具（Git・Node・C++ の道具・Rust・tauri-cli・Claude Code）を Actions と同じ版で入れる台本（Windows でだけ起きる不具合をその PC で確かめるため）。UTF-8（BOM 付き）・CRLF のまま保つ（Windows PowerShell 5.1 が日本語を読めるように）。Rust・tauri-cli の版を上げたら合わせる
 - `folder/` : 開発時のノード（ファイル・フォルダ）の実体。バックエンドは `../folder` として参照
 - `manual/` : 導入する会社・使う人に渡す説明書（`01_利用の手引き.md`・`02_導入と運用の手引き.md`）。元は Markdown、`node manual/build.mjs` で PDF（`manual/pdf/`。pandoc と Chrome を使う）。画面の写しは個人の情報の無い見本のデータで撮る（`manual/README.md`）。機能を変えたら説明書も直す
 - `docs/` : 設計書（書き方は `docs/00_概要/0090_ドキュメントルール.md`。全文書レビュー中）。git 管理を楽にするため当面はリポジトリ内に置き、固まったら別管理に移す
