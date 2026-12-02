@@ -1,14 +1,15 @@
-import { BellRing, FileStack, Timer } from "lucide-react";
+import { BellRing, FileStack, NotebookPen, Timer } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { usePageTitle } from "@/app/tabs";
 import PageSidebar from "@/components/common/PageSidebar";
 import SidebarItem from "@/components/common/SidebarItem";
 import ChimeTool from "@/pages/tool/ChimeTool";
+import MinutesTool from "@/pages/tool/MinutesTool";
 import PdfTool from "@/pages/tool/PdfTool";
 import PomodoroTool from "@/pages/tool/PomodoroTool";
 
-// Tool（FN1001・FN1003〜FN1005）。便利な道具をまとめて置く場所（Microsoft の PowerToys のように）。
+// Tool（FN1001・FN1003〜FN1006）。便利な道具をまとめて置く場所（Microsoft の PowerToys のように）。
 // 道具を足すときは TOOLS に足し、画面を作る。開いている道具は URL の ?tool=
 const TOOLS = [
   {
@@ -16,6 +17,12 @@ const TOOLS = [
     label: "ポモドーロタイマー",
     icon: Timer,
     description: "集中と休憩を交互に計ります（はじめは 25 分と 5 分）。時間が来たら画面の右下に知らせます",
+  },
+  {
+    id: "minutes",
+    label: "議事録",
+    icon: NotebookPen,
+    description: "決まったこと・やることを書いて Note か Wiki に残します。やることはそのまま自分のタスクにできます",
   },
   {
     id: "pdf",
@@ -61,7 +68,7 @@ export default function Tool() {
             {tool.label}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{tool.description}</p>
-          <div className="mt-6">{current === "pomodoro" ? <PomodoroTool /> : current === "pdf" ? <PdfTool /> : <ChimeTool />}</div>
+          <div className="mt-6">{current === "pomodoro" ? <PomodoroTool /> : current === "pdf" ? <PdfTool /> : current === "minutes" ? <MinutesTool /> : <ChimeTool />}</div>
         </div>
       </main>
     </div>
