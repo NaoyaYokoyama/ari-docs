@@ -21,7 +21,7 @@ updated: 2026-11-23
 | パス | `/api/nodes/download-zip` |
 | 認証 | 要（ローカルモードはユーザー `local`） |
 | 権限 | 利用者 |
-| 実装 | `back/src/api/node/handler.rs` |
+| 実装 | `back/src/api/node/handler/file.rs` |
 
 ## 3. リクエスト
 

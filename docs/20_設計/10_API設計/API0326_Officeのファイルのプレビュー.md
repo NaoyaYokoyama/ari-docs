@@ -21,7 +21,7 @@ Excel・Word・PowerPoint のファイルの文字とセルの値を返す（Fol
 | パス | `/api/nodes/preview-office?path={path}` |
 | 認証 | 要（ローカルモードはユーザー `local`） |
 | 権限 | 利用者 |
-| 実装 | `back/src/api/node/handler.rs` |
+| 実装 | `back/src/api/node/handler/file.rs` |
 
 ## 3. リクエスト
 
