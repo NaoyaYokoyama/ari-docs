@@ -1,15 +1,12 @@
 import MDEditor from "@uiw/react-md-editor";
-import { CircleCheck, Clock, Eye, EyeOff, FileCode, FileDown, History, LayoutTemplate, Link2, Lock, Plus, Printer, Save, Star, Trash2, Users } from "lucide-react";
+import { Plus } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
 
 import { HttpError } from "@/api/client";
 import { createContentFolder, moveToContentFolder } from "@/api/contentFolder";
-import { uploadContentImage } from "@/api/contentImage";
 import { deleteFavorite } from "@/api/favorite";
-import { getNote } from "@/api/note";
-import { getWiki } from "@/api/wiki";
 import { useApp } from "@/app/AppContext";
 import { type EditorMode, getEditorMode, setEditorMode } from "@/app/preferences";
 import { usePageTitle } from "@/app/tabs";
@@ -17,38 +14,35 @@ import { useTheme } from "@/app/theme";
 import { useCopyAriLink } from "@/app/useAriLink";
 import { isWatching, toggleWatch, useWatches } from "@/app/watches";
 import Button from "@/components/common/Button";
-import ContextMenu from "@/components/common/ContextMenu";
 import EmptyState from "@/components/common/EmptyState";
-import Hint from "@/components/common/Hint";
-import IconButton from "@/components/common/IconButton";
 import Kbd from "@/components/common/Kbd";
 import Spinner from "@/components/common/Spinner";
-import { type AriLink, ariLinkLabel, parseAriLink, toAriLink } from "@/lib/ariLink";
-import { openBlob, saveBlob } from "@/lib/download";
-import { formatSize } from "@/lib/fileType";
-import { errorMessage, formatDateTime, staleDays } from "@/lib/format";
-import { compressImage, DEFAULT_COMPRESS } from "@/lib/imageCompress";
+import { type AriLink, parseAriLink } from "@/lib/ariLink";
+import { errorMessage, formatDateTime } from "@/lib/format";
 import Backlinks from "@/pages/content/Backlinks";
-import { buildHtml, exportFileName, htmlBlob, saveAsMarkdown } from "@/pages/content/contentExport";
+import ContentHeader from "@/pages/content/ContentHeader";
 import type { ContentDetail, ContentItem, ContentKind } from "@/pages/content/contentKinds";
 import ContentMarkdown, { contentMarkdownOptions, ImageResizeContext } from "@/pages/content/ContentMarkdown";
 import ContentSidebar, { type MoveTarget } from "@/pages/content/ContentSidebar";
 import { TEMPLATE_FOLDER } from "@/pages/content/contentTemplates";
 import { folderPath } from "@/pages/content/contentTree";
 import CreateContentDialog from "@/pages/content/CreateContentDialog";
+import EditingNoticeBar from "@/pages/content/EditingNoticeBar";
 import ExportView from "@/pages/content/ExportView";
 import FolderNameDialog from "@/pages/content/FolderNameDialog";
 import HistoryDialog from "@/pages/content/HistoryDialog";
-import { insertImages, type MarkdownCommandId, runMarkdownCommand } from "@/pages/content/markdown/commands";
-import { type MarkdownEditorHandle, textareaHandle } from "@/pages/content/markdown/editorHandle";
+import type { MarkdownCommandId } from "@/pages/content/markdown/commands";
+import type { MarkdownEditorHandle } from "@/pages/content/markdown/editorHandle";
 import { resizeImage } from "@/pages/content/markdown/imageSize";
 import MarkdownToolbar from "@/pages/content/MarkdownToolbar";
 import MoveDialog from "@/pages/content/MoveDialog";
 import { todayNoteId } from "@/pages/content/todayNote";
+import { isImageFile, useContentEditor } from "@/pages/content/useContentEditor";
+import { useContentExport } from "@/pages/content/useContentExport";
 import { useContentFolders } from "@/pages/content/useContentFolders";
 import { useEditingNotice } from "@/pages/content/useEditingNotice";
 import { rememberOpened, syncRecent } from "@/quickOpen/recent";
-import { isShortcut, SHORTCUT, type Shortcut, shortcutLabel } from "@/shortcut/shortcut";
+import { isShortcut, SHORTCUT, type Shortcut } from "@/shortcut/shortcut";
 import { useFocusNavigation } from "@/shortcut/useFocusNavigation";
 import { usePageShortcuts } from "@/shortcut/usePageShortcuts";
 import type { ContentFolder } from "@/types/contentFolder";
@@ -60,12 +54,6 @@ const VimEditor = lazy(() => import("@/vim/VimEditor"));
 
 type Mode = EditorMode;
 
-// hint: 一言の説明（設定の「ボタンの説明を出す」）
-const MODES: { value: Mode; label: string; hint: string }[] = [
-  { value: "edit", label: "編集", hint: "本文を広く使って書きます（仕上がりは出しません）" },
-  { value: "live", label: "分割", hint: "左で書き、右で仕上がりを見ながら書きます" },
-  { value: "preview", label: "プレビュー", hint: "仕上がりだけを読みやすく出します。書き換えはできません（i・F2 で書き始める）" },
-];
 
 // 本文の書式のキー（FN0404-BR04）
 const FORMAT_SHORTCUTS: [Shortcut, MarkdownCommandId][] = [
@@ -77,8 +65,6 @@ const FORMAT_SHORTCUTS: [Shortcut, MarkdownCommandId][] = [
   [SHORTCUT.MD_FORMAT_TABLE, "formatTable"],
 ];
 
-// 画像のファイルだけ（SVG は受け取らない）
-const isImageFile = (file: File) => /^image\/(png|jpeg|gif|webp|bmp)$/.test(file.type);
 
 type Props = {
   kind: ContentKind;
@@ -384,90 +370,14 @@ export default function ContentPage({ kind }: Props) {
   };
 
 
-  // 書式のボタン・キー・画像で書き換える本文のエディタ（FN0404）
-  const editorHandle = (): MarkdownEditorHandle | null => {
-    if (vimEditor) {
-      return vimHandleRef.current;
-    }
-    const textarea = editorRef.current?.querySelector("textarea");
-    return textarea ? textareaHandle(textarea) : null;
-  };
-
-  const runCommand = (id: MarkdownCommandId) => {
-    const handle = mode === "preview" ? null : editorHandle();
-    if (!handle) {
-      return;
-    }
-    const change = runMarkdownCommand(id, handle.read());
-    if (!change) {
-      showMessage("info", "表を整えるには、カーソルを表の中に置いてください");
-      return;
-    }
-    handle.apply(change);
-  };
-
-  // 画像を縮小して保存し、カーソルの所に ![説明](URL) を入れる（FN0404-BR02）
-  const addImages = async (files: File[], alt?: string) => {
-    const images = files.filter(isImageFile);
-    if (images.length === 0 || !selected || mode === "preview") {
-      if (files.length > 0 && images.length === 0) {
-        showMessage("error", "貼り付けられる画像は PNG・JPEG・GIF・WebP・BMP です");
-      }
-      return;
-    }
-    showMessage("info", "画像を縮小して保存しています…");
-    try {
-      let before = 0;
-      let after = 0;
-      const uploaded = [];
-      for (const file of images) {
-        const compressed = await compressImage(file, {
-          compress: user?.imageCompress ?? DEFAULT_COMPRESS.compress,
-          quality: user?.imageQuality ?? DEFAULT_COMPRESS.quality,
-          maxSide: user?.imageMaxSide ?? DEFAULT_COMPRESS.maxSide,
-        });
-        const response = await uploadContentImage(kind.kind, compressed);
-        before += file.size;
-        after += compressed.size;
-        uploaded.push({ alt: alt ?? file.name.replace(/\.[^.]+$/, ""), url: response.url });
-      }
-      const handle = editorHandle();
-      if (!handle) {
-        return;
-      }
-      handle.apply(insertImages(handle.read(), uploaded));
-      showMessage("info", `画像を貼り付けました（${formatSize(before)} → ${formatSize(after)}）`);
-    } catch (error) {
-      console.error(error);
-      showMessage("error", errorMessage(error, "画像を貼り付けられませんでした"));
-    }
-  };
-
-  // ari-works の中のリンク（ari://…。FN0004）を貼ったら、名前を付けた Markdown のリンク（[名前](リンク)）にする。
-  // Wiki・Note は今のタイトルを引く（引けなければ「Wiki」「Note」）
-  const pasteAriLinks = async (links: AriLink[]) => {
-    const labelOf = async (link: AriLink) => {
-      try {
-        if (link.kind === "wiki") {
-          return (await getWiki(link.id)).title;
-        }
-        if (link.kind === "note") {
-          return (await getNote(link.id)).title;
-        }
-      } catch {
-        // 消えた・見られないものは種類の名前にする
-      }
-      return ariLinkLabel(link);
-    };
-    const labels = await Promise.all(links.map(labelOf));
-    const handle = editorHandle();
-    if (!handle) {
-      return;
-    }
-    const text = links.map((link, index) => `[${labels[index].replace(/[[\]]/g, "")}](${toAriLink(link)})`).join("\n");
-    const { from, to } = handle.read();
-    handle.apply({ from, to, insert: text, selectFrom: from + text.length, selectTo: from + text.length });
-  };
+  // 本文の書き換え（書式のボタン・キー・画像・ari:// のリンク。FN0404）
+  const { editorHandle, runCommand, addImages, pasteAriLinks } = useContentEditor({
+    kind,
+    enabled: !!selected && mode !== "preview",
+    vimEditor,
+    vimHandleRef,
+    editorRef,
+  });
 
   const remove = async () => {
     if (!selected) {
@@ -490,47 +400,8 @@ export default function ContentPage({ kind }: Props) {
     }
   };
 
-  // 印刷・書き出し（FN0401-BR18）。メニューを開く位置と、HTML にするために本文を描いているか（print: ブラウザで開いて印刷、save: 保存）
-  const [exportMenu, setExportMenu] = useState<{ x: number; y: number } | null>(null);
-  const [exporting, setExporting] = useState<"print" | "save" | null>(null);
-
-  // 本文（ExportView）を描き終えたら、1 つの HTML にして、既定のブラウザで開く（開くと印刷の画面が出る。PDF にも保存できる）か保存する
-  const exportReady = useCallback(
-    (rendered: HTMLElement) => {
-      const target = selected;
-      const mode = exporting;
-      if (!target || !mode) {
-        return;
-      }
-      const meta = `${kind.label} ／ 更新: ${formatDateTime(target.updatedAt)} ／ 書き出し: ${formatDateTime(new Date().toISOString())}`;
-      buildHtml(target.title, meta, rendered, mode === "print")
-        .then(async (html) => {
-          const name = exportFileName(target.title, "html");
-          if (mode === "print") {
-            await openBlob(name, htmlBlob(html));
-            showMessage("info", "ブラウザで開きました。印刷の画面で、プリンターか「PDF に保存」を選んでください");
-          } else if (await saveBlob(name, htmlBlob(html))) {
-            showMessage("info", "HTML のファイルで保存しました（図・画像も入っています。ブラウザ・Word で開けます）");
-          }
-        })
-        .catch((error) => showMessage("error", errorMessage(error, "書き出せませんでした")))
-        .finally(() => setExporting(null));
-    },
-    [selected, exporting, kind.label, showMessage],
-  );
-
-  const exportMarkdown = async () => {
-    if (!selected) {
-      return;
-    }
-    try {
-      if (await saveAsMarkdown(selected.title, selected.content)) {
-        showMessage("info", "Markdown のファイルで保存しました（貼り付けた画像もファイルの中に入っています）");
-      }
-    } catch (error) {
-      showMessage("error", errorMessage(error, "保存できませんでした"));
-    }
-  };
+  // 印刷・書き出し（FN0401-BR18）
+  const { exportMenu, setExportMenu, exporting, setExporting, exportReady, exportMarkdown } = useContentExport(kind, selected);
 
   // 一番上の「ひな形」フォルダ（FN0401-BR16）と、開いているものがその中にあるか
   const templateFolderId =
@@ -658,215 +529,37 @@ export default function ContentPage({ kind }: Props) {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         {selected ? (
           <>
-            {/* 狭いとき（Windows で画面の半分に並べたときなど）はボタンを次の行へ回し、タイトルの幅を残す（2026-12-01） */}
-            <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-1 border-b border-border px-5 pt-3 pb-2">
-              <div className="min-w-60 flex-1">
-                <input
-                  ref={titleRef}
-                  value={selected.title}
-                  // プレビューは読むだけ（本文と同じくタイトルも書けない）。フォーカスは移せるようにする（Alt+K など）
-                  readOnly={mode === "preview"}
-                  maxLength={kind.titleMaxLength}
-                  onChange={(e) => edit({ title: e.target.value })}
-                  onKeyDown={(e) => {
-                    // タイトルで Enter を押したら本文へ
-                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      focusEditor();
-                    }
-                  }}
-                  placeholder="タイトル"
-                  aria-label="タイトル"
-                  className={twMerge(
-                    "w-full truncate rounded-md bg-transparent px-1 py-1 text-xl font-semibold outline-none placeholder:text-muted-foreground",
-                    mode !== "preview" && "hover:bg-accent/50 focus:bg-accent/50",
-                  )}
-                />
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 px-1 text-xs whitespace-nowrap text-muted-foreground">
-                  {isDirty ? (
-                    <span className="flex items-center gap-1 text-warning">
-                      <span className="size-1.5 rounded-full bg-warning" />
-                      未保存
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1">
-                      <CircleCheck size={13} />
-                      保存済
-                    </span>
-                  )}
-                  <span>
-                    更新: {formatDateTime(selected.updatedAt)}
-                    {selected.updatedBy && `（${selected.updatedBy}）`}
-                  </span>
-                  {/* 長く更新していない Wiki（FN0501-BR13） */}
-                  {kind.kind === "wiki" && staleDays(selected.updatedAt, user?.wikiStaleDays) > 0 && (
-                    <span
-                      className="flex items-center gap-1 rounded bg-warning/15 px-1.5 text-amber-700 dark:text-amber-300"
-                      title="長く更新されていません。内容が今も正しいか見直してください"
-                    >
-                      <Clock size={12} />
-                      古いかも（{staleDays(selected.updatedAt, user?.wikiStaleDays)} 日更新なし）
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1 pt-1">
-                <div role="group" aria-label="表示" className="mr-2 flex rounded-lg bg-muted p-0.5">
-                  {MODES.map((item) => (
-                    <Hint key={item.value} title={item.label} text={item.hint}>
-                      <button
-                        type="button"
-                        onClick={() => changeMode(item.value)}
-                        aria-pressed={mode === item.value}
-                        disabled={locked && item.value !== "preview"}
-                        className={twMerge(
-                          "rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                          mode === item.value
-                            ? "bg-background text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {item.label}
-                      </button>
-                    </Hint>
-                  ))}
-                </div>
-
-                <IconButton
-                  label={selected.favoriteId ? "お気に入り解除" : "お気に入り登録"}
-                  active={!!selected.favoriteId}
-                  hint={selected.favoriteId ? "お気に入りから外します" : "お気に入りに入れると、ホームの一覧からすぐ開けます"}
-                  onClick={toggleFavorite}
-                >
-                  <Star
-                    size={17}
-                    className={selected.favoriteId ? "fill-warning text-warning" : undefined}
-                  />
-                </IconButton>
-                {/* 見張る（FN0603。共有サーバーの Wiki だけ） */}
-                {kind.kind === "wiki" && user?.mode === "shared" && (
-                  <IconButton
-                    label={watching ? "見張りをやめる" : "見張る"}
-                    active={watching}
-                    hint={
-                      watching
-                        ? "見張りをやめます"
-                        : "ほかの人がこの Wiki を変えたら、ホームと通知で知らせます"
-                    }
-                    onClick={() =>
-                      void toggleWatch("wiki", selected.id, !watching)
-                        .then(() => showMessage("info", watching ? "見張りをやめました" : "この Wiki を見張ります。ほかの人が変えたらホームと通知で知らせます"))
-                        .catch((error: unknown) => showMessage("error", errorMessage(error, "見張りを変えられませんでした")))
-                    }
-                  >
-                    {watching ? <Eye size={17} className="text-brand" /> : <EyeOff size={17} />}
-                  </IconButton>
-                )}
-                <IconButton
-                  label={`保存（${shortcutLabel(SHORTCUT.SAVE)}）`}
-                  hint="変更を保存します。保存するたびに版が変更履歴に残ります"
-                  onClick={() => void save()}
-                  disabled={saving}
-                  className={isDirty ? "text-foreground" : undefined}
-                >
-                  <Save size={17} />
-                </IconButton>
-                <IconButton
-                  label="リンクをコピー"
-                  hint={`ほかの人が ari-works の探して開く（Ctrl+P）に貼ると、この${kind.label}を開けます${
-                    kind.kind === "note" ? "（Note は自分しか開けません）" : ""
-                  }`}
-                  onClick={() => void copyAriLink([{ kind: kind.kind, id: selected.id }], selected.title)}
-                >
-                  <Link2 size={17} />
-                </IconButton>
-                <IconButton
-                  label="変更履歴"
-                  hint="これまでに保存した版を見て、前の版に戻せます"
-                  onClick={() => setHistoryOpen(true)}
-                >
-                  <History size={17} />
-                </IconButton>
-                <IconButton
-                  label="印刷・書き出し"
-                  hint={`この${kind.label}をブラウザで開いて印刷します（PDF にも保存できます）。HTML・Markdown のファイルでも保存できます`}
-                  aria-haspopup="menu"
-                  onClick={(event) => {
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    setExportMenu({ x: rect.right - 240, y: rect.bottom + 4 });
-                  }}
-                >
-                  <Printer size={17} />
-                </IconButton>
-                <ContextMenu
-                  position={exportMenu}
-                  onClose={() => setExportMenu(null)}
-                  items={[
-                    { label: "ブラウザで開いて印刷（PDF にも保存できます）", icon: Printer, onSelect: () => setExporting("print") },
-                    { label: "HTML のファイルで保存", icon: FileCode, onSelect: () => setExporting("save") },
-                    { label: "Markdown のファイルで保存", icon: FileDown, onSelect: () => void exportMarkdown() },
-                  ]}
-                />
-                {exporting && <ExportView content={selected.content} onReady={exportReady} />}
-                {!inTemplateFolder && (
-                  <IconButton
-                    label="ひな形として登録"
-                    hint={`この${kind.label}の写しを「${TEMPLATE_FOLDER}」フォルダに作り、新しい${kind.label}を作るときに選べるようにします${
-                      kind.kind === "note" ? "（自分だけ）" : "（全員が使えます）"
-                    }。{{日付}} と書いた所は作る日の日付になります`}
-                    onClick={() => void registerTemplate()}
-                  >
-                    <LayoutTemplate size={17} />
-                  </IconButton>
-                )}
-                <IconButton
-                  label="削除"
-                  hint={`この${kind.label}を削除します。ゴミ箱は無いので元に戻せません`}
-                  onClick={remove}
-                  className="hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <Trash2 size={17} />
-                </IconButton>
-              </div>
-            </div>
-
-            {editingNotice.lockedBy ? (
-              <p role="status" className="flex flex-wrap items-center gap-2 border-b border-border bg-warning/10 px-5 py-1.5 text-xs">
-                <Lock size={14} className="shrink-0 text-warning" />
-                {editingNotice.lockedBy} さんが書いています
-                {editingNotice.lockedSince && `（${editingNotice.lockedSince} から）`}。
-                {isDirty ? "書き終わるまで保存できません" : "書き終わる（保存する）まで読むだけです"}
-                {user?.isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void editingNotice
-                        .release()
-                        .then(() => showMessage("info", "ロックを外しました"))
-                        .catch((error) => showMessage("error", errorMessage(error, "ロックを外せませんでした")))
-                    }
-                    className="ml-auto rounded border border-border bg-background px-2 py-0.5 hover:bg-accent"
-                  >
-                    ロックを外す
-                  </button>
-                )}
-              </p>
-            ) : (
-              (editingNotice.editors.length > 0 || editingNotice.savedBy) && (
-                <p role="status" className="flex items-center gap-2 border-b border-border bg-warning/10 px-5 py-1.5 text-xs">
-                  <Users size={14} className="shrink-0 text-warning" />
-                  {[
-                    editingNotice.editors.length > 0 &&
-                      `${editingNotice.editors.join("・")} さん${isDirty ? "も" : "が"}この Wiki を書いています`,
-                    editingNotice.savedBy && `${editingNotice.savedBy} さんが保存しました`,
-                  ]
-                    .filter(Boolean)
-                    .join("。")}
-                  。保存すると、上書きするか確かめます
-                </p>
-              )
-            )}
+            <ContentHeader
+              kind={kind}
+              selected={selected}
+              mode={mode}
+              locked={locked}
+              isDirty={isDirty}
+              saving={saving}
+              titleRef={titleRef}
+              watching={watching}
+              inTemplateFolder={inTemplateFolder}
+              exportMenu={exportMenu}
+              onTitleChange={(title) => edit({ title })}
+              onTitleEnter={focusEditor}
+              onChangeMode={changeMode}
+              onToggleFavorite={() => void toggleFavorite()}
+              onToggleWatch={() =>
+                void toggleWatch("wiki", selected.id, !watching)
+                  .then(() => showMessage("info", watching ? "見張りをやめました" : "この Wiki を見張ります。ほかの人が変えたらホームと通知で知らせます"))
+                  .catch((error: unknown) => showMessage("error", errorMessage(error, "見張りを変えられませんでした")))
+              }
+              onSave={() => void save()}
+              onCopyLink={() => void copyAriLink([{ kind: kind.kind, id: selected.id }], selected.title)}
+              onHistory={() => setHistoryOpen(true)}
+              onExportMenu={setExportMenu}
+              onExport={setExporting}
+              onExportMarkdown={() => void exportMarkdown()}
+              onRegisterTemplate={() => void registerTemplate()}
+              onRemove={() => void remove()}
+            />
+            {exporting && <ExportView content={selected.content} onReady={exportReady} />}
+            <EditingNoticeBar notice={editingNotice} isDirty={isDirty} />
 
             {mode !== "preview" && <MarkdownToolbar onCommand={runCommand} onImages={(files) => void addImages(files)} />}
 

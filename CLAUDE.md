@@ -5,7 +5,7 @@
 ## 構成
 
 - `front/` : React + TypeScript + Vite + Tailwind CSS（`@/` = `front/src/`）
-  - 共通部品は `components/common/`（Button・IconButton・Input・Dialog・PageSidebar・EmptyState・Spinner など）。Note と Wiki は同じ画面の部品（`pages/content/`、違いは `contentKinds.ts`）
+  - 共通部品は `components/common/`（Button・IconButton・Input・Dialog・PageSidebar・EmptyState・Spinner など）。Note と Wiki は同じ画面の部品（`pages/content/`、違いは `contentKinds.ts`）。`ContentPage.tsx` は一覧と本文の組み立てで、上の段は `ContentHeader.tsx`、本文の書き換え（書式・画像・ari:// の貼り付け）は `useContentEditor.ts`、印刷・書き出しは `useContentExport.ts`、同時編集のお知らせは `EditingNoticeBar.tsx`
   - 開発サーバーは Docker（`docker compose` の `frontend`、コンテナ名 `ari-works`）で動く。`node_modules` はコンテナ内の別ボリュームなので、依存を追加したら `docker compose exec frontend npm install` → `docker compose restart frontend` も行う
 - `back/` : Rust（axum + rusqlite / SQLite）。ライブラリ `ari_back`（`src/lib.rs`、起動は `server::start`）と開発用バイナリ（`src/main.rs`、`cargo run`）
   - `api/<機能>/{handler,request,response}.rs` → `service/` → `repository/`（SQL）→ `model/`（テーブル対応）
