@@ -1,4 +1,4 @@
-// デスクトップアプリ（desktop/src-tauri/src/lib.rs）の起動の状態
+// デスクトップアプリ（desktop/src-tauri/src/workspace.rs の SetupStatus）の起動の状態
 export interface SetupStatus {
   // 自分の PC の作業フォルダの準備ができ、バックエンドが動いている
   configured: boolean;

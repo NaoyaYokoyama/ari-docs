@@ -12,7 +12,7 @@
   - DB は WAL で動かす（`database/connection.rs` の `use_wal`。起動したとき・復元したあと。各接続は `synchronous=NORMAL`）。DB のファイルを手で置き換える手順を書くときは、横の `ari.db-wal`・`ari.db-shm` を消すことも書く
   - マイグレーション: `back/src/data/migration/T00x_*.sql`。実行ファイルに埋め込む（rust-embed）。空の DB でも通るよう `DROP TABLE IF EXISTS` を使う
   - 開発時の設定は `back/config.toml`（`folder_root`・`database_path`・`docs_default_root`）。DB は `back/data/ari.db`
-- `desktop/src-tauri/` : デスクトップアプリ（Tauri 2）。バックエンドを同じプロセスで起動する。exe と同じフォルダの `config.toml` に作業フォルダ（既定 `"."` = exe のフォルダ）を書き、`<作業フォルダ>/folder`・`<作業フォルダ>/.ari-works/ari.db` を使う。作業フォルダは設定画面から変えられ、変えると再起動する。デバッグビルドは `back/config.toml` で動く（docs の FN0002）
+- `desktop/src-tauri/` : デスクトップアプリ（Tauri 2）。Rust は役目ごとのファイル（`workspace.rs` 起動と作業フォルダ・`config.rs` 設定ファイルと場所・`host.rs` この PC の公開・`port.rs` ポート・`download.rs` 共有サーバーのファイル・`update.rs` 更新・`notify.rs` 通知・`preferences.rs` 個人の設定・`tabs.rs` タブとウィンドウ・`drag_out.rs` 外へのドラッグ）で、`lib.rs` は `run()`（コマンドの登録）とテストだけ。バックエンドを同じプロセスで起動する。exe と同じフォルダの `config.toml` に作業フォルダ（既定 `"."` = exe のフォルダ）を書き、`<作業フォルダ>/folder`・`<作業フォルダ>/.ari-works/ari.db` を使う。作業フォルダは設定画面から変えられ、変えると再起動する。デバッグビルドは `back/config.toml` で動く（docs の FN0002）
   - Tauri 本体（crate）と `@tauri-apps/api`（npm）はマイナーバージョンを揃える（揃っていないと `cargo tauri build` が止まる）
   - `tauri-runtime-wry` は、タブの付け替え（`reparent`）を直した写し（`desktop/src-tauri/vendor/`、`Cargo.toml` の `[patch.crates-io]`）を使う。Windows で付け替えの途中に Tauri の中の表・鍵を持ったまま待ち、落ちる・固まるため（2026-12-01）。Tauri を上げるときは `vendor/README.md` のとおり写しを作り直すか、直っていれば消す
   - 配布は Windows が NSIS（ユーザー単位）、Linux が AppImage（`tauri.conf.json` の `bundle.targets`）。Linux では `NO_STRIP=true cargo tauri build`（docs の OP0002）

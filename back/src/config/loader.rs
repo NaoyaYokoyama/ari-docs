@@ -45,7 +45,7 @@ fn resolve(base: &Path, value: &str) -> String {
 }
 
 // Windows の canonicalize は \\?\C:\… の形を返す。エクスプローラー（/select,）などの OS の機能はこの形を受けないため、
-// 普通の形（C:\…、\\server\share\…）に戻す（デスクトップアプリの lib.rs の simplify と同じ。2026-12-01）
+// 普通の形（C:\…、\\server\share\…）に戻す（デスクトップアプリの workspace.rs の simplify と同じ。2026-12-01）
 fn without_verbatim_prefix(path: &str) -> String {
     if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
         format!(r"\\{rest}")

@@ -21,7 +21,7 @@ updated: 2026-11-23
 | パス | `publish_host` |
 | 認証 | -（デスクトップアプリの画面から呼ぶ） |
 | 権限 | 共有 PC の利用者（ローカルモード） |
-| 実装 | `desktop/src-tauri/src/lib.rs`・`back/src/service/host.rs` |
+| 実装 | `desktop/src-tauri/src/host.rs`・`back/src/service/host.rs` |
 
 ## 3. リクエスト
 

@@ -21,7 +21,7 @@ OS の通知を出す（Tauri コマンド。タスクの期限の通知。FN060
 | パス | `notify` |
 | 認証 | -（デスクトップアプリの画面から呼ぶ） |
 | 権限 | この PC の利用者 |
-| 実装 | `desktop/src-tauri/src/lib.rs`・`front/src/app/taskNotice.ts` |
+| 実装 | `desktop/src-tauri/src/notify.rs`・`front/src/app/taskNotice.ts` |
 
 ## 3. リクエスト
 

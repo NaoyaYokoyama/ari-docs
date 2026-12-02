@@ -8,7 +8,7 @@
 ;;     /S /MODE=local                      個人用
 ;;   どちらも無いサイレントインストール（アプリの更新もこれ）は config.toml を書かない（アプリの初回起動の画面で選ぶ）。
 ;;   画面を出すインストールで /SERVER を渡すと、その URL を入れた状態でページを出す
-;; - config.toml は Rust の toml で読むため UTF-8 で読める ASCII だけを書く（形式は src/lib.rs の DesktopConfig）
+;; - config.toml は Rust の toml で読むため UTF-8 で読める ASCII だけを書く（形式は src/config.rs の DesktopConfig）
 
 !include nsDialogs.nsh
 !include LogicLib.nsh
