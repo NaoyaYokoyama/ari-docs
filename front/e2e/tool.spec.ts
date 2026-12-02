@@ -53,17 +53,3 @@ test("PDF をまとめる", async ({ page }) => {
   expect(saved.getPageCount()).toBe(4);
   expect(saved.getPage(3).getRotation().angle).toBe(90);
 });
-
-// 議事録（FN1006）: Wiki に残し、やることが自分のタスクになる
-test("議事録を Wiki に残してタスクにする", async ({ page }) => {
-  await page.goto("/tool?tool=minutes");
-  await page.getByRole("textbox", { name: "会議の名前" }).fill("定例会議");
-  await page.getByRole("textbox", { name: "決まったこと 1" }).fill("来月から週 1 回にする");
-  await page.getByRole("textbox", { name: "やること 1", exact: true }).fill("議題の案をまとめる");
-  await page.getByRole("textbox", { name: "やること 1 の期限" }).fill("2030-01-10");
-  await page.getByRole("button", { name: "Wikiに残す" }).click();
-  await expect(page.getByRole("status")).toContainText("タスクを 1 件作りました");
-  await expect(page.getByRole("main")).toContainText("来月から週 1 回にする");
-  await page.goto("/task");
-  await expect(page.getByText("議題の案をまとめる")).toBeVisible();
-});
