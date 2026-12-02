@@ -1,4 +1,7 @@
+import fs from "node:fs";
+
 import { expect, test } from "@playwright/test";
+import { PDFDocument } from "pdf-lib";
 
 // 時報（FN1003）: 時刻を足すと一覧に出て、画面を開き直しても残る
 test("時報の時刻を足す", async ({ page }) => {
@@ -23,4 +26,30 @@ test("ポモドーロタイマーを始めて飛ばす", async ({ page }) => {
   await expect(page.getByRole("button", { name: "休憩", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "集中", exact: true }).click();
   await expect(page.getByRole("timer")).toHaveText("25:00");
+});
+
+// PDF をまとめる（FN1005）: 2 つの PDF の一部のページをつなぎ、回して保存する
+test("PDF をまとめる", async ({ page }) => {
+  const make = async (pages: number) => {
+    const document = await PDFDocument.create();
+    for (let index = 0; index < pages; index += 1) {
+      document.addPage([200, 300]);
+    }
+    return Buffer.from(await document.save());
+  };
+  await page.goto("/tool?tool=pdf");
+  await page.locator("input[type=file]").setInputFiles([
+    { name: "見積.pdf", mimeType: "application/pdf", buffer: await make(3) },
+    { name: "請求.pdf", mimeType: "application/pdf", buffer: await make(2) },
+  ]);
+  await expect(page.getByRole("list", { name: "まとめる PDF" }).getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("textbox", { name: "「見積.pdf」の使うページ（例: 1-3,5）" }).fill("2-3");
+  await page.getByRole("combobox", { name: "「請求.pdf」を回す" }).selectOption("90");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "1 つの PDF にして保存" }).click(),
+  ]);
+  const saved = await PDFDocument.load(fs.readFileSync(await download.path()));
+  expect(saved.getPageCount()).toBe(4);
+  expect(saved.getPage(3).getRotation().angle).toBe(90);
 });
