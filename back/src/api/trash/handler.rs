@@ -154,6 +154,19 @@ pub async fn restore(
         );
         paths.push(restored);
     }
+    // 戻したものは、ファイルの見張り（数秒かかる）を待たずに登録する（すぐ名前で探せるように。FN0302-BR11）
+    let root = state.config.folder_root.clone();
+    let full: Vec<std::path::PathBuf> = paths
+        .iter()
+        .filter_map(|path| crate::service::node::resolve(&root, path).ok())
+        .collect();
+    match tokio::task::spawn_blocking(move || crate::batch::node_sync::sync_paths(&root, &full))
+        .await
+    {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => crate::elog!("restore register error: {:?}", e),
+        Err(e) => crate::elog!("restore register error: {:?}", e),
+    }
     Ok(Json(ApiResponse {
         message: Some(if destination.is_some() {
             format!("{} 件を戻しました", paths.len())
