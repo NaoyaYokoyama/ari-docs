@@ -95,6 +95,7 @@
 - 保存すると最後に更新した人（`wiki.updated_by`）を記録する。保存のときに開いたときの更新日時（`baseUpdatedAt`）と違えば 409 で確認し、`force` で上書き（Note も同じ）。Note・Wiki の版は `content_history` に残す（100 件まで。docs の FN0402）
 - Note・Wiki・お気に入りの一覧に件数の制限は無い
 - 本文の編集の手助け（docs の FN0404）: 書式のボタン（`pages/content/MarkdownToolbar.tsx`）・キー（Ctrl+B など。`shortcut.ts` の `MD_*`）・表の挿入と整形（`pages/content/markdown/`。書き換えはエディタに依存しない関数にし、`editorHandle.ts` で textarea と Vim のエディタに当てる）。Vim のエディタは書式のキーを挿入モードのときだけ受ける。本文の字体は等幅
+- 見たまま書ける編集（FN0404-BR11）: `pages/content/visual/`。CodeMirror で中身は Markdown のまま、カーソルの無い所の記号を隠す（`livePreview.ts`。StateField で飾りを作る。表・図・注意書き・たたみ・画像だけの段落は `RenderRegistry` に置き場所を登録し、`VisualEditor.tsx` が `ContentMarkdown` を portal で描く）。`/` と `@` のメニューは `insertMenu.ts`（@codemirror/autocomplete）。設定の「書き方」（`preferences.ts` の `editorStyle`）。初めての人は visual、前の版からの人は markdown（`read()` で決めてすぐ残す）
 - 画像の縮め方（FN0902-BR09）: サーバーの設定の `imageCompress`・`imageQuality`（既定 85）・`imageMaxSide`（既定 1920）。Note・Wiki に貼る画像は画面が縮め（`lib/imageCompress.ts`。値は `/api/me`）、共有モードの Docs の画像はサーバーが縮めて送る（`service/image_compress.rs`。元のファイルは変えない）
 - Note・Wiki のボタンには一言の説明（`components/common/Hint.tsx`、`IconButton` の `hint`）。マウスを乗せたとき・キーで選んだときに出す。この PC の設定 `buttonHints`（既定オン）で消せる
 - 本文の画像は貼り付け・ドロップで入れ、画面で縮小（長い辺 1920 画素・WebP）してから `content_image`（DB）に保存する（サーバーの容量のため）。本文には `/api/content-image/{id}` と書き、表示は `ContentMarkdown.tsx` がトークンを付けて読み込む。Note の画像は本人（と使っている Wiki を読める人）だけ。使われなくなった画像は 1 日後に消す（毎時 15 分）。幅は `![名前|300](…)`、編集の画面では仕上がりの画像を右クリックして小・中・大・元の大きさを選べる（`markdown/imageSize.ts`。FN0404-BR07）

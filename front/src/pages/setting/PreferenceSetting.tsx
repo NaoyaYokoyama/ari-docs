@@ -7,6 +7,7 @@ import { useApp } from "@/app/AppContext";
 import {
   DEFAULT_PREFERENCES,
   type EditorMode,
+  type EditorStyle,
   FONT_SIZES,
   getEditorMode,
   type Preferences,
@@ -39,6 +40,12 @@ const EDITOR_MODES: { value: EditorMode; label: string }[] = [
   { value: "preview", label: "プレビュー" },
   { value: "live", label: "分割" },
   { value: "edit", label: "編集" },
+];
+
+// Note・Wiki の書き方（FN0404-BR11）
+const EDITOR_STYLES: { value: EditorStyle; label: string }[] = [
+  { value: "visual", label: "見たまま" },
+  { value: "markdown", label: "Markdown" },
 ];
 
 const PC_ONLY = "この PC だけに保存します（ほかの PC には影響しません）";
@@ -163,6 +170,7 @@ export function BehaviorSetting() {
   const [editorMode, setMode] = useState(getEditorMode);
   const keys: (keyof Preferences)[] = [
     "startPage",
+    "editorStyle",
     "confirmDelete",
     "showHidden",
     "folderPreviewPane",
@@ -198,6 +206,17 @@ export function BehaviorSetting() {
       </SettingCard>
 
       <SettingCard title="Note・Wiki">
+        <SettingRow
+          label="書き方"
+          description="「見たまま」は、見出し・太字・表などを仕上がりの見た目のまま書きます（/ で部品、@ でリンク・日付を入れられます）。「Markdown」は # や ** などの記号のまま書きます。どちらで書いても中身は同じ Markdown で、あとから切り替えられます。Vim モードで本文も Vim で編集するときは Vim のエディタになります"
+        >
+          <Segmented
+            label="書き方"
+            value={preferences.editorStyle}
+            options={EDITOR_STYLES}
+            onChange={(value) => setPreference("editorStyle", value)}
+          />
+        </SettingRow>
         <SettingRow
           label="開いたときの表示"
           description="Note・Wiki の画面で切り替えたときも、最後に選んだものを覚えます"

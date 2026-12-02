@@ -8,7 +8,7 @@ import { HttpError } from "@/api/client";
 import { createContentFolder, moveToContentFolder } from "@/api/contentFolder";
 import { deleteFavorite } from "@/api/favorite";
 import { useApp } from "@/app/AppContext";
-import { type EditorMode, getEditorMode, setEditorMode } from "@/app/preferences";
+import { type EditorMode, getEditorMode, setEditorMode, usePreferences } from "@/app/preferences";
 import { usePageTitle } from "@/app/tabs";
 import { useTheme } from "@/app/theme";
 import { useCopyAriLink } from "@/app/useAriLink";
@@ -49,8 +49,9 @@ import type { ContentFolder } from "@/types/contentFolder";
 import { useVimHandlers } from "@/vim/vimHandlers";
 import { useVimSettings } from "@/vim/vimSettings";
 
-// Vim のエディタ（CodeMirror）は Vim モードのときだけ読み込む（使わない人の起動を重くしないため）
+// CodeMirror のエディタ（Vim・見たまま）は使うときだけ読み込む（使わない人の起動を重くしないため）
 const VimEditor = lazy(() => import("@/vim/VimEditor"));
+const VisualEditor = lazy(() => import("@/pages/content/visual/VisualEditor"));
 
 type Mode = EditorMode;
 
@@ -80,6 +81,9 @@ export default function ContentPage({ kind }: Props) {
   // Vim モードで「本文も Vim で編集する」なら、本文を Vim のエディタにする（FN0702-BR07）
   const vimSettings = useVimSettings();
   const vimEditor = vimSettings.enabled && vimSettings.editor;
+  // 見たまま書く（FN0404-BR11。Vim のエディタを使うときは Vim のエディタ）
+  const { editorStyle } = usePreferences();
+  const visualEditor = !vimEditor && editorStyle === "visual";
   // プレビューで i を押したとき、分割に切り替えてから挿入モードにする
   const [insertOnOpen, setInsertOnOpen] = useState(false);
 
@@ -103,8 +107,8 @@ export default function ContentPage({ kind }: Props) {
   const sidebarRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
-  // Vim のエディタの書き換えの窓口（VimEditor が作る）
-  const vimHandleRef = useRef<MarkdownEditorHandle | null>(null);
+  // Vim のエディタ・見たまま書くエディタ（CodeMirror）の書き換えの窓口（VimEditor・VisualEditor が作る）
+  const codeMirrorHandleRef = useRef<MarkdownEditorHandle | null>(null);
   const copyAriLink = useCopyAriLink();
 
   // 本文へ。プレビューには入力欄が無いので、表示の枠にフォーカスする（Vim モードの j・k でスクロールできるように）。
@@ -245,7 +249,8 @@ export default function ContentPage({ kind }: Props) {
   // ほかの人が書いている（ロック。FN0501-BR12）。自分が書き始めたあとに分かったときは、保存のときにサーバーが断る
   const locked = !!editingNotice.lockedBy && !isDirty;
   lockedRef.current = locked;
-  const mode: Mode = locked ? "preview" : chosenMode;
+  // 見たまま書くときは、書いている所が仕上がりの見た目なので分割は無い（編集にする）
+  const mode: Mode = locked ? "preview" : visualEditor && chosenMode === "live" ? "edit" : chosenMode;
 
   const edit = (changes: Partial<ContentDetail>) => {
     if (!selected) {
@@ -374,8 +379,8 @@ export default function ContentPage({ kind }: Props) {
   const { editorHandle, runCommand, addImages, pasteAriLinks } = useContentEditor({
     kind,
     enabled: !!selected && mode !== "preview",
-    vimEditor,
-    vimHandleRef,
+    codeMirrorEditor: vimEditor || visualEditor,
+    codeMirrorHandleRef,
     editorRef,
   });
 
@@ -533,6 +538,7 @@ export default function ContentPage({ kind }: Props) {
               kind={kind}
               selected={selected}
               mode={mode}
+              visual={visualEditor}
               locked={locked}
               isDirty={isDirty}
               saving={saving}
@@ -638,7 +644,7 @@ export default function ContentPage({ kind }: Props) {
                         autoInsert={insertOnOpen}
                         onAutoInsert={() => setInsertOnOpen(false)}
                         onHandle={(handle) => {
-                          vimHandleRef.current = handle;
+                          codeMirrorHandleRef.current = handle;
                         }}
                       />
                     </Suspense>
@@ -649,6 +655,18 @@ export default function ContentPage({ kind }: Props) {
                     </div>
                   )}
                 </div>
+              ) : visualEditor && mode !== "preview" ? (
+                <Suspense fallback={<Spinner className="h-full" />}>
+                  <VisualEditor
+                    key={selected.id}
+                    value={selected.content}
+                    onChange={(value) => edit({ content: value })}
+                    colorMode={colorMode}
+                    onHandle={(handle) => {
+                      codeMirrorHandleRef.current = handle;
+                    }}
+                  />
+                </Suspense>
               ) : (
               <MDEditor
                 height="100%"

@@ -24,6 +24,8 @@ type Props = {
   kind: ContentKind;
   selected: ContentDetail;
   mode: EditorMode;
+  // 見たまま書く（FN0404-BR11）。分割は出さない
+  visual: boolean;
   // ほかの人が書いている Wiki（FN0501-BR12）。プレビューだけ
   locked: boolean;
   isDirty: boolean;
@@ -53,6 +55,7 @@ export default function ContentHeader({
   kind,
   selected,
   mode,
+  visual,
   locked,
   isDirty,
   saving,
@@ -131,8 +134,12 @@ export default function ContentHeader({
 
       <div className="flex shrink-0 items-center gap-1 pt-1">
         <div role="group" aria-label="表示" className="mr-2 flex rounded-lg bg-muted p-0.5">
-          {MODES.map((item) => (
-            <Hint key={item.value} title={item.label} text={item.hint}>
+          {MODES.filter((item) => !visual || item.value !== "live").map((item) => (
+            <Hint
+              key={item.value}
+              title={item.label}
+              text={visual && item.value === "edit" ? "仕上がりの見た目のまま書きます。/ で部品、@ でリンク・日付を入れます" : item.hint}
+            >
               <button
                 type="button"
                 onClick={() => onChangeMode(item.value)}

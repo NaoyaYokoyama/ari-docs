@@ -7,9 +7,9 @@ test("Note を作って保存し、検索で見つける", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "タイトル" }).fill("週の予定");
   await dialog.getByRole("button", { name: "作成" }).click();
-  await expect(page.getByRole("status")).toContainText("Noteを作成しました");
+  await expect(page.getByText("Noteを作成しました")).toBeVisible();
 
-  const body = page.getByRole("main").getByRole("textbox").last();
+  const body = page.getByRole("textbox", { name: "本文" });
   await body.click();
   await body.fill("月曜は見積りの見直し");
   await page.getByRole("button", { name: /^保存/ }).click();
@@ -24,4 +24,49 @@ test("Note を作って保存し、検索で見つける", async ({ page }) => {
   await search.fill("週の予定");
   await search.press("Enter");
   await expect(page.getByRole("main").getByText("週の予定").first()).toBeVisible();
+});
+
+// 見たまま書ける編集（FN0404-BR11）: 記号を隠して仕上がりの見た目で出し、/ のメニューで部品を入れ、
+// チェックボックスを押して付けられる。中身は Markdown のまま残る
+test("見たまま書いて、Markdown で残る", async ({ page }) => {
+  await page.goto("/note");
+  await page.getByRole("button", { name: "新しいNote", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "タイトル" }).fill("見たままの練習");
+  await dialog.getByRole("button", { name: "作成" }).click();
+  await page.getByRole("group", { name: "表示" }).getByRole("button", { name: "編集" }).click();
+  // 見たままのときは分割が無い
+  await expect(page.getByRole("group", { name: "表示" }).getByRole("button", { name: "分割" })).toHaveCount(0);
+
+  const body = page.getByRole("textbox", { name: "本文" });
+  await body.click();
+  await page.keyboard.type("# 買い物\n");
+  await page.keyboard.type("- [ ] 牛乳\n");
+  // 空の項目で Enter を押すと箇条書きが終わる
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/hyou");
+  await expect(page.getByRole("option", { name: /^表/ })).toHaveAttribute("aria-selected", "true");
+  // メニューが出た直後の Enter は受けない（打ち続けたときに誤って選ばないため。CodeMirror の決まり）
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Enter");
+  // 表の外へ出ると、表が描かれる
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("\n\n**大事**な話");
+
+  const editor = page.locator(".cm-content");
+  // 見出しの # と太字の ** は、カーソルの無い行では隠れる
+  await expect(editor.locator(".cm-v-h1")).toHaveText("買い物");
+  await expect(editor.locator(".cm-v-rendered table")).toBeVisible();
+  await page.getByRole("checkbox", { name: /未済/ }).click();
+  await expect(page.getByRole("checkbox", { name: /済み/ })).toBeChecked();
+  await page.screenshot({ path: "test-results/visual-editor.png" });
+
+  await page.getByRole("button", { name: /^保存/ }).click();
+  await expect(page.getByRole("main")).toContainText("保存済");
+  // 中身は Markdown（プレビューで同じものが出る）
+  await page.getByRole("group", { name: "表示" }).getByRole("button", { name: "プレビュー" }).click();
+  await expect(page.getByRole("main").getByRole("heading", { name: "買い物" })).toBeVisible();
+  await expect(page.getByRole("main").locator(".wmde-markdown input[type=checkbox]")).toBeChecked();
+  await expect(page.getByRole("main").locator(".wmde-markdown table")).toBeVisible();
+  await expect(page.getByRole("main").locator(".wmde-markdown strong")).toHaveText("大事");
 });

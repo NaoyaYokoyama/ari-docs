@@ -206,8 +206,8 @@ function cycleHeading(selection: Selection): Change {
   return { from: start, to: end, insert, selectFrom: start + insert.length, selectTo: start + insert.length };
 }
 
-// 前後に空の行を置いて、ひとかたまりで入れる（コードブロック・区切り線・表）
-function insertBlock({ text, from, to }: Selection, block: string, select: [number, number]): Change {
+// 前後に空の行を置いて、ひとかたまりで入れる（コードブロック・区切り線・表・見たまま書ける編集の / のメニュー）。select はかたまりの中で選んでおく所
+export function insertBlock({ text, from, to }: Selection, block: string, select: [number, number]): Change {
   const before = text.slice(0, from);
   const after = text.slice(to);
   const lead = before === "" ? "" : before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";

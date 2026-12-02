@@ -14,6 +14,8 @@ export type StartPage = "home" | "folder" | "note" | "wiki" | "task" | "tool" | 
 // system は OS の「アニメーションを減らす」（Windows の「アニメーション効果」など）に合わせる
 export type ReduceMotion = "system" | "on" | "off";
 export type UpdateCheck = "ask" | "on" | "off";
+// Note・Wiki の書き方（FN0404-BR11）。visual は見たまま（記号を隠して仕上がりの見た目で書く）、markdown は記号のまま書く
+export type EditorStyle = "visual" | "markdown";
 // ホームの検索で探す種類（サーバーの back/src/search/kind.rs と同じ名前。FN0201-BR09）
 export type SearchType =
   | "excel"
@@ -97,6 +99,8 @@ export type Preferences = {
   chimes: Chime[];
   // ポモドーロタイマー（FN1004）
   pomodoro: PomodoroSettings;
+  // Note・Wiki の書き方（FN0404-BR11）
+  editorStyle: EditorStyle;
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -117,6 +121,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   zoom: 100,
   chimes: [],
   pomodoro: DEFAULT_POMODORO,
+  // 初めて使う人は見たまま。前の版から使っている人は read() で markdown にする
+  editorStyle: "visual",
 };
 
 function sanitizePomodoro(value: unknown): PomodoroSettings {
@@ -214,6 +220,12 @@ function read(): Preferences {
     if (value) {
       return sanitize(JSON.parse(value));
     }
+    // 設定を変えたことは無いが、前の版から使っている人（開いた画面・表示を覚えている）は、今までと同じ Markdown のまま
+    if (localStorage.getItem(LAST_PAGE_KEY) !== null || localStorage.getItem(EDITOR_MODE_KEY) !== null) {
+      return { ...DEFAULT_PREFERENCES, editorStyle: "markdown" };
+    }
+    // 初めて使う人。次に開いたとき前の版からの人と取り違えないよう、すぐ残す
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PREFERENCES));
   } catch {
     // 読めなければ既定の値
   }
@@ -246,6 +258,8 @@ function sanitize(value: unknown): Preferences {
     zoom: pick("zoom", ZOOM_LEVELS),
     chimes: sanitizeChimes(input.chimes),
     pomodoro: sanitizePomodoro(input.pomodoro),
+    // 書き方を選ぶ前の版で保存した設定（今まで使っていた人）は Markdown のまま
+    editorStyle: input.editorStyle === "visual" ? "visual" : "markdown",
     // 知らない種類・重なりは除く。すべて選んでいれば「すべて」（空）と同じ
     searchTypes: (() => {
       const known = SEARCH_TYPES.map((type) => type.value);

@@ -19,21 +19,21 @@ type Options = {
   kind: ContentKind;
   // 本文を書き換えられる（開いていて、プレビューでない）
   enabled: boolean;
-  // Vim のエディタを使っている（FN0702-BR07）
-  vimEditor: boolean;
-  vimHandleRef: RefObject<MarkdownEditorHandle | null>;
+  // CodeMirror のエディタ（Vim のエディタ。FN0702-BR07・見たまま書くエディタ。FN0404-BR11）を使っている
+  codeMirrorEditor: boolean;
+  codeMirrorHandleRef: RefObject<MarkdownEditorHandle | null>;
   // 本文の枠（中の textarea を書き換える）
   editorRef: RefObject<HTMLDivElement | null>;
 };
 
 // 本文の書き換え（FN0404）。書式のボタン・キー、画像の貼り付け、ari:// のリンクの貼り付け。
-// 書き換えはエディタに依存しない関数（markdown/）で作り、textarea と Vim のエディタに当てる（editorHandle.ts）
-export function useContentEditor({ kind, enabled, vimEditor, vimHandleRef, editorRef }: Options) {
+// 書き換えはエディタに依存しない関数（markdown/）で作り、textarea と CodeMirror のエディタに当てる（editorHandle.ts）
+export function useContentEditor({ kind, enabled, codeMirrorEditor, codeMirrorHandleRef, editorRef }: Options) {
   const { user, showMessage } = useApp();
 
   const editorHandle = (): MarkdownEditorHandle | null => {
-    if (vimEditor) {
-      return vimHandleRef.current;
+    if (codeMirrorEditor) {
+      return codeMirrorHandleRef.current;
     }
     const textarea = editorRef.current?.querySelector("textarea");
     return textarea ? textareaHandle(textarea) : null;
