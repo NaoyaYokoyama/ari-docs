@@ -7,6 +7,8 @@ use crate::{
     database::connection,
     service::{
         audit, auth,
+        content_folder::Kind,
+        content_template,
         editing::{self, Action},
         server_settings, wiki,
     },
@@ -49,7 +51,12 @@ pub async fn get_wikis(
 ) -> Result<Json<WikiResponse>, StatusCode> {
     let conn = connection::connect();
 
-    auth::get_login_user(&conn, &state, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let user = auth::get_login_user(&conn, &state, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
+
+    // はじめのテンプレートを入れる（全員で最初の 1 回だけ。FN0401-BR16）。できなくても一覧は出す
+    if let Err(e) = content_template::ensure(&conn, Kind::Wiki, &user.user_id) {
+        crate::elog!("content_template error: {:?}", e);
+    }
 
     let response = wiki::get_wikis(&conn).map_err(|e| {
         crate::elog!("get_wikis error: {:?}", e);

@@ -220,7 +220,7 @@ export default function ContentHeader({
         />
         {!inTemplateFolder && (
           <IconButton
-            label="ひな形として登録"
+            label="テンプレートとして登録"
             hint={`この${kind.label}の写しを「${TEMPLATE_FOLDER}」フォルダに作り、新しい${kind.label}を作るときに選べるようにします${
               kind.kind === "note" ? "（自分だけ）" : "（全員が使えます）"
             }。{{日付}} と書いた所は作る日の日付になります`}

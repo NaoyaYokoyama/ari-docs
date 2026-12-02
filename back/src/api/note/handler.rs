@@ -4,7 +4,7 @@ use crate::{
     api::{error::ApiError, response::ApiResponse},
     config::app_state::AppState,
     database::connection,
-    service::{auth, note},
+    service::{auth, content_folder::Kind, content_template, note},
 };
 use axum::{
     Json,
@@ -20,6 +20,11 @@ pub async fn get_notes(
     let conn = connection::connect();
 
     let user = auth::get_login_user(&conn, &state, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
+
+    // はじめのテンプレートを入れる（最初の 1 回だけ。FN0401-BR16）。できなくても一覧は出す
+    if let Err(e) = content_template::ensure(&conn, Kind::Note, &user.user_id) {
+        crate::elog!("content_template error: {:?}", e);
+    }
 
     let response = note::get_notes(&conn, &user.user_id).map_err(|e| {
         crate::elog!("get_notes error: {:?}", e);

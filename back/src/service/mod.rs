@@ -8,6 +8,7 @@ pub mod compare;
 pub mod content;
 pub mod content_folder;
 pub mod content_image;
+pub mod content_template;
 pub mod docs;
 pub mod editing;
 pub mod favorite;

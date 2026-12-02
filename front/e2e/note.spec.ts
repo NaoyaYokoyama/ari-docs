@@ -72,3 +72,16 @@ test("見たまま書いて、Markdown で残る", async ({ page }) => {
   // 注意書きの見出しは日本語で出る
   await expect(page.getByRole("main").locator(".markdown-alert-title")).toHaveText("注意");
 });
+
+// テンプレート（FN0401-BR16）: はじめのものが「テンプレート」フォルダに入っていて、作るときに選ぶとその形で作る
+test("テンプレートから Note を作る", async ({ page }) => {
+  await page.goto("/note");
+  await page.getByRole("button", { name: "新しいNote", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const templates = dialog.getByRole("radiogroup", { name: "テンプレート" });
+  await templates.getByRole("radio", { name: "調査メモ" }).click();
+  await dialog.getByRole("textbox", { name: "タイトル" }).fill("回線が遅い件");
+  await dialog.getByRole("button", { name: "作成" }).click();
+  await expect(page.getByText("Noteを作成しました")).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("わかったこと");
+});

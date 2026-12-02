@@ -270,7 +270,7 @@ export default function ContentPage({ kind }: Props) {
   const create = async (title: string, body: string) => {
     try {
       let created = await kind.create(title);
-      // ひな形の本文を入れる（FN0401-BR16）
+      // テンプレートの本文を入れる（FN0401-BR16）
       if (body) {
         const saved = await kind.update(created.id, title, body, created.updatedAt);
         created = { ...created, content: body, updatedAt: saved.data.updatedAt };
@@ -408,7 +408,7 @@ export default function ContentPage({ kind }: Props) {
   // 印刷・書き出し（FN0401-BR18）
   const { exportMenu, setExportMenu, exporting, setExporting, exportReady, exportMarkdown } = useContentExport(kind, selected);
 
-  // 一番上の「ひな形」フォルダ（FN0401-BR16）と、開いているものがその中にあるか
+  // 一番上の「テンプレート」フォルダ（FN0401-BR16）と、開いているものがその中にあるか
   const templateFolderId =
     folders.data?.folders.find((folder) => folder.parentId === "" && folder.name === TEMPLATE_FOLDER)?.folderId ?? "";
   const inTemplateFolder =
@@ -416,13 +416,13 @@ export default function ContentPage({ kind }: Props) {
     !!templateFolderId &&
     !!folders.data?.items.some((item) => item.itemId === selected.id && item.folderId === templateFolderId);
 
-  // 開いているものの写しを「ひな形」フォルダに作る（無ければフォルダも作る。FN0401-BR17）。元はそのまま残す
+  // 開いているものの写しを「テンプレート」フォルダに作る（無ければフォルダも作る。FN0401-BR17）。元はそのまま残す
   const registerTemplate = async () => {
     if (!selected) {
       return;
     }
     if (!selected.title.trim()) {
-      showMessage("error", "タイトルを入力してください（ひな形の名前になります）");
+      showMessage("error", "タイトルを入力してください（テンプレートの名前になります）");
       titleRef.current?.focus();
       return;
     }
@@ -440,7 +440,7 @@ export default function ContentPage({ kind }: Props) {
           : `「${TEMPLATE_FOLDER}」フォルダに写しを作りました。新しい Wiki を作るときに、全員が選べます`,
       );
     } catch (error) {
-      showMessage("error", errorMessage(error, "ひな形に登録できませんでした"));
+      showMessage("error", errorMessage(error, "テンプレートに登録できませんでした"));
     }
   };
 

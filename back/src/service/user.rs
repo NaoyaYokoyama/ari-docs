@@ -102,6 +102,7 @@ pub fn delete_user(conn: &Connection, login_user_id: &str, user_id: &str) -> Res
         }
         session_repo::delete_by_user(conn, user_id)?;
         crate::repository::watch::delete_user(conn, user_id)?;
+        crate::service::content_template::forget_user(conn, user_id)?;
         Ok(())
     })
 }
@@ -211,6 +212,7 @@ mod tests {
             include_str!("../data/migration/T005_create_favorite.sql"),
             include_str!("../data/migration/T006_create_note.sql"),
             include_str!("../data/migration/T008_create_user_setting.sql"),
+            include_str!("../data/migration/T010_create_trash_backup.sql"),
             include_str!("../data/migration/T011_create_session.sql"),
             include_str!("../data/migration/T014_create_content_history.sql"),
             include_str!("../data/migration/T015_add_session_client.sql"),

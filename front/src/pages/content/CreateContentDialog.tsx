@@ -5,13 +5,7 @@ import Button from "@/components/common/Button";
 import Dialog from "@/components/common/Dialog";
 import Input from "@/components/common/Input";
 import type { ContentKind } from "@/pages/content/contentKinds";
-import {
-  builtinTemplates,
-  type ContentTemplate,
-  customTemplates,
-  fillTemplate,
-  TEMPLATE_FOLDER,
-} from "@/pages/content/contentTemplates";
+import { type ContentTemplate, contentTemplates, fillTemplate, TEMPLATE_FOLDER } from "@/pages/content/contentTemplates";
 
 type Props = {
   kind: ContentKind;
@@ -20,7 +14,7 @@ type Props = {
   place?: string;
   onClose: () => void;
   // 作成に成功したら閉じる。失敗したらエラー文言を返す
-  // body はひな形の本文（なしなら空。FN0401-BR16）
+  // body はテンプレートの本文（なしなら空。FN0401-BR16）
   onCreate: (title: string, body: string) => Promise<string | null>;
 };
 
@@ -37,15 +31,13 @@ export default function CreateContentDialog({ kind, open, place, onClose, onCrea
       setError("");
       setSaving(false);
       setTemplate(null);
-      setTemplates(builtinTemplates(kind));
-      // 自分で足したひな形（「ひな形」フォルダ）は開くたびに読み直す
-      customTemplates(kind)
-        .then((custom) => setTemplates([...builtinTemplates(kind), ...custom]))
-        .catch(console.error);
+      setTemplates([]);
+      // テンプレート（「テンプレート」フォルダ）は開くたびに読み直す
+      contentTemplates(kind).then(setTemplates).catch(console.error);
     }
   }, [open, kind]);
 
-  // ひな形を選んだら、タイトルが空かひな形のタイトルのままなら入れ替える
+  // テンプレートを選んだら、タイトルが空かテンプレートのタイトルのままなら入れ替える
   const choose = (next: ContentTemplate | null) => {
     const previous = template?.title ? fillTemplate(template.title).slice(0, kind.createMaxLength) : "";
     if (title.trim() === "" || title === previous) {
@@ -86,7 +78,7 @@ export default function CreateContentDialog({ kind, open, place, onClose, onCrea
       }
     >
       <p className="mb-1.5 text-sm font-medium" id="content-template-label">
-        ひな形
+        テンプレート
       </p>
       <div role="radiogroup" aria-labelledby="content-template-label" className="mb-1.5 flex flex-wrap gap-1.5">
         {[null, ...templates].map((item) => {
@@ -109,8 +101,8 @@ export default function CreateContentDialog({ kind, open, place, onClose, onCrea
         })}
       </div>
       <p className="mb-4 text-xs text-muted-foreground">
-        {kind.label}を開いた画面の「ひな形として登録」で、自分のひな形を足せます（一番上の「{TEMPLATE_FOLDER}」フォルダに入ります
-        {kind.kind === "note" ? "。自分だけ" : "。全員が使えます"}）。
+        一番上の「{TEMPLATE_FOLDER}」フォルダの{kind.label}がテンプレートです
+        {kind.kind === "note" ? "（自分だけ）" : "（全員が使えます）"}。要らないものは消せます。{kind.label}を開いた画面の「テンプレートとして登録」でも足せます。
         {"{{日付}}・{{曜日}}・{{時刻}}・{{今週}}"} は作るときに置き換えます
       </p>
       <label className="mb-1.5 block text-sm font-medium" htmlFor="content-title">

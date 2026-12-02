@@ -24,7 +24,7 @@ export type MarkdownCommandId =
   | "formatTable"
   | `diagram:${DiagramKind}`;
 
-// 図（mermaid）のひな形（FN0404-BR09）。select はひな形の中で選んでおく文字（書き換えてもらう所）
+// 図（mermaid）のテンプレート（FN0404-BR09）。select はテンプレートの中で選んでおく文字（書き換えてもらう所）
 export type DiagramKind = "flowchart" | "sequence" | "mindmap" | "er" | "gantt" | "state";
 
 function today() {

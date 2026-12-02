@@ -50,7 +50,7 @@ const GROUPS: Item[][] = [
     { id: "taskList", label: "チェックリスト", hint: "選んだ行をやることの一覧にします（- [ ] ）。済んだら [x] に", icon: ListTodo },
   ],
   [
-    { id: "table", label: "表を入れる", hint: "3 列の表のひな形を入れます。| で列を区切ります", icon: Table },
+    { id: "table", label: "表を入れる", hint: "3 列の表のテンプレートを入れます。| で列を区切ります", icon: Table },
     { id: "formatTable", label: "表を整える", hint: "カーソルのある表の | の位置をそろえて、書いている所でも表に見えるようにします", icon: TableProperties, shortcut: SHORTCUT.MD_FORMAT_TABLE },
   ],
 ];
@@ -66,7 +66,7 @@ type Props = {
 export default function MarkdownToolbar({ onCommand, onImages }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const hints = useHintsEnabled();
-  // 図のひな形のメニューを開く位置（FN0404-BR09）
+  // 図のテンプレートのメニューを開く位置（FN0404-BR09）
   const [diagramMenu, setDiagramMenu] = useState<{ x: number; y: number } | null>(null);
   return (
     <div
@@ -96,10 +96,10 @@ export default function MarkdownToolbar({ onCommand, onImages }: Props) {
             );
           })}
           {index === GROUPS.length - 1 && (
-            <Hint title="図" text="図（mermaid）のひな形を入れます。流れ図・シーケンス図・マインドマップなどから選び、文字を書き換えて使います">
+            <Hint title="図" text="図（mermaid）のテンプレートを入れます。流れ図・シーケンス図・マインドマップなどから選び、文字を書き換えて使います">
               <button
                 type="button"
-                title={hints ? undefined : "図（mermaid）のひな形"}
+                title={hints ? undefined : "図（mermaid）のテンプレート"}
                 aria-label="図"
                 aria-haspopup="menu"
                 onClick={(event) => {

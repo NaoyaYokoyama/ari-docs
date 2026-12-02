@@ -7,6 +7,7 @@ use crate::{
     service::{
         auth,
         content_folder::{self, FolderError, Kind},
+        content_template,
     },
 };
 use axum::{
@@ -60,6 +61,10 @@ pub async fn get_folders(
     headers: HeaderMap,
 ) -> Result<Json<FoldersResponse>, ApiError> {
     let (conn, user, kind) = login(&state, &headers, &kind)?;
+    // はじめのテンプレートを入れる（最初の 1 回だけ。FN0401-BR16）。できなくても一覧は出す
+    if let Err(e) = content_template::ensure(&conn, kind, &user.user_id) {
+        crate::elog!("content_template error: {:?}", e);
+    }
     let folders = content_folder::list(&conn, kind, &user.user_id)?;
     Ok(Json(FoldersResponse {
         folders: folders
