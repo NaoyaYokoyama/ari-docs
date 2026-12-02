@@ -39,6 +39,7 @@ const GO_PATHS: Partial<Record<VimActionId, string>> = {
   goWiki: "/wiki",
   goTask: "/task",
   goTool: "/tool",
+  goTable: "/table",
   goDocs: "/docs",
   goSetting: "/setting",
 };

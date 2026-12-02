@@ -13,6 +13,7 @@ import {
   PanelsTopLeft,
   Search,
   Settings,
+  Sheet,
   Sun,
   Wrench,
 } from "lucide-react";
@@ -40,6 +41,7 @@ const ICONS: Record<NavigationPage, LucideIcon> = {
   wiki: BookOpen,
   task: ListTodo,
   tool: Wrench,
+  table: Sheet,
   docs: BookText,
   setting: Settings,
 };

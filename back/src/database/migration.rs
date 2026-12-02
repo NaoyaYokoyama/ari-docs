@@ -153,6 +153,8 @@ mod tests {
                 "search_dictionary",
                 "search_exclusion",
                 "session",
+                "sheet",
+                "sheet_row",
                 // 変更の記録（audit_log）の番号を使い回さないため（AUTOINCREMENT）
                 "sqlite_sequence",
                 "system_setting",
