@@ -14,6 +14,7 @@ import {
   Search,
   Settings,
   Sun,
+  Wrench,
 } from "lucide-react";
 import { useContext } from "react";
 import { useLocation } from "react-router-dom";
@@ -37,6 +38,7 @@ const ICONS: Record<NavigationPage, LucideIcon> = {
   note: FileText,
   wiki: BookOpen,
   task: ListTodo,
+  tool: Wrench,
   docs: BookText,
   setting: Settings,
 };

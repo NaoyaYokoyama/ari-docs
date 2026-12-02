@@ -10,7 +10,7 @@ import { DEFAULT_VIM_SETTINGS, getVimSettings, replaceVimSettings, type VimSetti
 // この PC（ブラウザの localStorage）だけに保存する、画面の使い方の設定（FN0701）。
 // サーバーには送らないため、PC ごとに変えられる（家と会社で文字の大きさを変える、など）
 export type FontSize = "small" | "normal" | "large" | "xlarge";
-export type StartPage = "home" | "folder" | "note" | "wiki" | "task" | "docs" | "last";
+export type StartPage = "home" | "folder" | "note" | "wiki" | "task" | "tool" | "docs" | "last";
 // system は OS の「アニメーションを減らす」（Windows の「アニメーション効果」など）に合わせる
 export type ReduceMotion = "system" | "on" | "off";
 export type UpdateCheck = "ask" | "on" | "off";
@@ -26,6 +26,20 @@ export type SearchType =
   | "folder"
   | "note"
   | "wiki";
+
+// 時報（FN1003）。決めた時刻・曜日に画面の右下へ知らせる
+export type Chime = {
+  id: string;
+  // HH:MM（24 時間）
+  time: string;
+  // 知らせの一言（空なら「時報」）
+  label: string;
+  // 知らせる曜日（0 が日曜。Date.getDay と同じ）
+  days: number[];
+  // 音を鳴らす
+  sound: boolean;
+  enabled: boolean;
+};
 
 export type Preferences = {
   fontSize: FontSize;
@@ -57,6 +71,8 @@ export type Preferences = {
   watchNotify: boolean;
   // 画面の拡大・縮小（%。デスクトップアプリだけ。Ctrl++・Ctrl+-・Ctrl+0。FN0701-BR17）
   zoom: number;
+  // 時報（FN1003）
+  chimes: Chime[];
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -75,7 +91,32 @@ export const DEFAULT_PREFERENCES: Preferences = {
   taskWbs: true,
   watchNotify: true,
   zoom: 100,
+  chimes: [],
 };
+
+// 時報は 50 個まで
+export const CHIME_MAX = 50;
+const CHIME_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function sanitizeChimes(value: unknown): Chime[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    .filter((item) => typeof item.time === "string" && CHIME_TIME.test(item.time))
+    .slice(0, CHIME_MAX)
+    .map((item, index) => ({
+      id: typeof item.id === "string" && item.id ? item.id : `chime-${index}`,
+      time: item.time as string,
+      label: typeof item.label === "string" ? item.label.slice(0, 50) : "",
+      days: Array.isArray(item.days)
+        ? [0, 1, 2, 3, 4, 5, 6].filter((day) => (item.days as unknown[]).includes(day))
+        : [1, 2, 3, 4, 5],
+      sound: item.sound !== false,
+      enabled: item.enabled !== false,
+    }));
+}
 
 // 拡大・縮小の段階（ブラウザと同じ刻み）
 export const ZOOM_LEVELS = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
@@ -112,6 +153,7 @@ export const START_PAGES: { value: StartPage; label: string; path?: string }[] =
   { value: "note", label: "Note", path: "/note" },
   { value: "wiki", label: "Wiki", path: "/wiki" },
   { value: "task", label: "Task", path: "/task" },
+  { value: "tool", label: "Tool", path: "/tool" },
   { value: "docs", label: "Docs", path: "/docs" },
   { value: "last", label: "前回の画面" },
 ];
@@ -161,6 +203,7 @@ function sanitize(value: unknown): Preferences {
     watchNotify: pick("watchNotify", [true, false]),
     taskWbs: pick("taskWbs", [true, false]),
     zoom: pick("zoom", ZOOM_LEVELS),
+    chimes: sanitizeChimes(input.chimes),
     // 知らない種類・重なりは除く。すべて選んでいれば「すべて」（空）と同じ
     searchTypes: (() => {
       const known = SEARCH_TYPES.map((type) => type.value);

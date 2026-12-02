@@ -8,6 +8,7 @@ import Folder from "@/pages/node/Node";
 import Note from "@/pages/note/Note";
 import Setting from "@/pages/setting/Setting";
 import Task from "@/pages/task/Task";
+import Tool from "@/pages/tool/Tool";
 import Wiki from "@/pages/wiki/Wiki";
 
 function AppRoutes() {
@@ -20,6 +21,8 @@ function AppRoutes() {
       <Route path="/wiki" element={<Wiki />} />
       {/* 個人のタスク（FN0602） */}
       <Route path="/task" element={<Task />} />
+      {/* 便利な道具（マインドマップ・時報。FN1001〜FN1003） */}
+      <Route path="/tool" element={<Tool />} />
       {/* Docs を使わない設定（既定）では開けないので Home へ */}
       <Route path="/docs" element={user?.docsEnabled ? <Docs /> : <Navigate to="/" replace />} />
       <Route path="/setting" element={<Setting />} />

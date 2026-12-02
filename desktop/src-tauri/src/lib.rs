@@ -1107,18 +1107,25 @@ async fn check_endpoint(app: &AppHandle, endpoint: tauri::Url) -> Result<Option<
     .map_err(|e| e.to_string())
 }
 
-// OS の通知を出す（タスクの期限。FN0602-BR13）。画面から権限なしで呼べるよう、プラグインの JS ではなくこのコマンドを通す
+// OS の通知を出す（タスクの期限 FN0602-BR13・時報 FN1003）。画面から権限なしで呼べるよう、プラグインの JS ではなくこのコマンドを通す。
+// sound が true なら OS の通知の音を鳴らす（無い・false なら鳴らさない。Windows は音を決めないと鳴らない）
 #[tauri::command]
-fn notify(title: String, body: String, app: AppHandle) -> Result<(), String> {
+fn notify(title: String, body: String, sound: Option<bool>, app: AppHandle) -> Result<(), String> {
   use tauri_plugin_notification::NotificationExt;
-  app
-    .notification()
-    .builder()
-    .title(title)
-    .body(body)
-    .show()
-    .map_err(|error| format!("通知を出せませんでした: {error}"))
+  let mut builder = app.notification().builder().title(title).body(body);
+  if sound == Some(true) {
+    builder = builder.sound(NOTIFY_SOUND);
+  }
+  builder.show().map_err(|error| format!("通知を出せませんでした: {error}"))
 }
+
+// 通知の音の名前（Windows はトーストの音、Linux は freedesktop の音の名前、macOS は既定の音）
+#[cfg(windows)]
+const NOTIFY_SOUND: &str = "Reminder";
+#[cfg(target_os = "linux")]
+const NOTIFY_SOUND: &str = "message-new-instant";
+#[cfg(target_os = "macos")]
+const NOTIFY_SOUND: &str = "default";
 
 // 新しい版を調べる。共有サーバーは、サーバーに置いた更新ファイル（API0911）が無ければ、
 // サーバーと同じ版（server_version）を GitHub Releases から取る（サーバーより新しい版にはしない）

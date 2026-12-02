@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "@/app/AppContext";
+import { startChime } from "@/app/chime";
 import { useDesktop } from "@/app/DesktopContext";
 import { getPreferences, rememberLastPage, setPreference, startPath, stepZoom, usePreferences } from "@/app/preferences";
 import { getTabList, openNewTab, reopenTab, selectTab, setBaseTitle, stepTab, tabKeyOf, tabsAvailable } from "@/app/tabs";
@@ -183,6 +184,8 @@ function MainLayout({
 
   // タスクの期限の通知（デスクトップアプリ。FN0602-BR13）
   useEffect(() => startTaskNotice(), []);
+  // 時報（FN1003）
+  useEffect(() => startChime(), []);
   // 見張っているものの変更の通知（デスクトップアプリ・共有サーバー。FN0603）
   const shared = user?.mode === "shared";
   useEffect(() => startWatchNotice(shared), [shared]);

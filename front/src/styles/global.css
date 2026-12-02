@@ -255,3 +255,49 @@ html.vim-mode [data-vim-item]:focus {
   background-color: var(--warning);
   color: black;
 }
+
+/* マインドマップの線（FN1002。pages/tool/mindmap/MindMap.tsx）。親から縦の線へ、縦の線から子へ横の線を引く */
+.mm-children {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 1.5rem;
+}
+.mm-children::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1.5rem;
+  border-top: 1.5px solid color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
+.mm-item {
+  position: relative;
+  padding: 0.3rem 0 0.3rem 1.5rem;
+}
+.mm-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
+.mm-item:first-child::before {
+  top: 50%;
+}
+.mm-item:last-child::before {
+  bottom: 50%;
+}
+.mm-item:only-child::before {
+  display: none;
+}
+.mm-item::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1.5rem;
+  border-top: 1.5px solid color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
