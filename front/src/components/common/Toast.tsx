@@ -9,6 +9,8 @@ type Props = {
   id: number;
   duration?: number;
   onClose: () => void;
+  // 出す場所を変える（スマホ用の画面は下の帯の上に出す）
+  className?: string;
 };
 
 export default function Toast({
@@ -17,6 +19,7 @@ export default function Toast({
   id,
   duration = 3000,
   onClose,
+  className,
 }: Props) {
   const [visible, setVisible] = useState(false);
   const onCloseRef = useRef(onClose);
@@ -58,6 +61,7 @@ export default function Toast({
         "fixed bottom-6 left-1/2 z-[60] flex max-w-[90vw] -translate-x-1/2 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-popover px-4 py-3 text-sm font-medium text-popover-foreground shadow-lg transition-all duration-300",
         type === "error" && "border-destructive/40",
         visible ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
+        className,
       )}
     >
       {type === "error" ? (

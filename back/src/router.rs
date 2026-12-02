@@ -3,7 +3,7 @@ use axum::{
     extract::{DefaultBodyLimit, Request},
     http::{
         HeaderName, HeaderValue, Method, StatusCode,
-        header::{AUTHORIZATION, CONTENT_TYPE, ORIGIN},
+        header::{AUTHORIZATION, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HOST, ORIGIN},
     },
     middleware::{self, Next},
     response::IntoResponse,
@@ -18,6 +18,7 @@ use crate::api::admin_device;
 use crate::api::app_update::handler as app_update;
 use crate::api::auth;
 use crate::api::history;
+use crate::api::mobile;
 use crate::api::server_update;
 use crate::api::{
     backup::handler as backup, content_folder::handler as content_folder,
@@ -46,12 +47,30 @@ fn app_origins() -> Vec<&'static str> {
 
 // ほかのサイトの画面から送られた書き換えの要求を断る（CSRF）。
 // ブラウザは別のサイトへの POST に Origin を付ける。ファイルのアップロード（multipart）は事前の確認（CORS）なしで送れてしまうため、ここで止める。
-// Origin の無い要求（インストーラーの確認・サーバーどうし）はそのまま通す
-fn origin_allowed(method: &Method, origin: Option<&HeaderValue>) -> bool {
+// Origin の無い要求（インストーラーの確認・サーバーどうし）はそのまま通す。
+// このサーバー自身が出した画面（スマホ用の画面。FN1201）からの要求は、Origin と Host が同じなので通す
+fn origin_allowed(
+    method: &Method,
+    origin: Option<&HeaderValue>,
+    host: Option<&HeaderValue>,
+) -> bool {
     if matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS) {
         return true;
     }
-    origin.is_none_or(|origin| app_origins().iter().any(|allowed| origin == *allowed))
+    let Some(origin) = origin else {
+        return true;
+    };
+    app_origins().iter().any(|allowed| origin == *allowed) || same_origin(origin, host)
+}
+
+fn same_origin(origin: &HeaderValue, host: Option<&HeaderValue>) -> bool {
+    let (Ok(origin), Some(Ok(host))) = (origin.to_str(), host.map(HeaderValue::to_str)) else {
+        return false;
+    };
+    origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))
+        .is_some_and(|rest| !host.is_empty() && rest.eq_ignore_ascii_case(host))
 }
 
 pub fn create_router() -> Router<AppState> {
@@ -116,6 +135,10 @@ pub fn create_router() -> Router<AppState> {
         .route("/api/favorite/delete", post(favorite::delete_favorite))
         .route("/api/favorite/order", post(favorite::update_favorite_order))
         // Common
+        // スマホ用の画面（共有モードだけ。FN1201）
+        .route("/m", get(mobile::get_index))
+        .route("/m/", get(mobile::get_index))
+        .route("/m/{*path}", get(mobile::get_file))
         .route("/api/login", post(auth::login))
         .route("/api/logout", post(auth::logout))
         .route("/api/me", get(auth::get_me))
@@ -326,10 +349,23 @@ pub fn create_router() -> Router<AppState> {
                     println!("{} {}", request.method(), request.uri().path());
                 }
 
-                if !origin_allowed(request.method(), request.headers().get(ORIGIN)) {
+                if !origin_allowed(
+                    request.method(),
+                    request.headers().get(ORIGIN),
+                    request.headers().get(HOST),
+                ) {
                     return StatusCode::FORBIDDEN.into_response();
                 }
+                let api = request.uri().path().starts_with("/api/");
                 let mut response = next.run(request).await;
+                // API が返すもの（ファイル・画像など）をブラウザで直接開かれても、中のスクリプトを動かさない。
+                // スマホ用の画面はこのサーバーから出してログインの Cookie を持つので、同じ場所で動かさないようにする（FN1201）
+                if api && !response.headers().contains_key(CONTENT_SECURITY_POLICY) {
+                    response.headers_mut().insert(
+                        CONTENT_SECURITY_POLICY,
+                        HeaderValue::from_static("sandbox; default-src 'none'"),
+                    );
+                }
                 // 返した中身をブラウザに推測させない（ファイルや画像を HTML として動かさない）
                 response.headers_mut().insert(
                     axum::http::header::X_CONTENT_TYPE_OPTIONS,
@@ -348,14 +384,29 @@ mod tests {
     fn writes_from_other_sites_are_refused() {
         let other = HeaderValue::from_static("https://evil.example");
         let app = HeaderValue::from_static("http://tauri.localhost");
-        assert!(!origin_allowed(&Method::POST, Some(&other)));
+        let host = HeaderValue::from_static("192.168.1.10:8080");
+        assert!(!origin_allowed(&Method::POST, Some(&other), Some(&host)));
         assert!(!origin_allowed(
             &Method::POST,
-            Some(&HeaderValue::from_static("null"))
+            Some(&HeaderValue::from_static("null")),
+            Some(&host)
         ));
-        assert!(origin_allowed(&Method::POST, Some(&app)));
-        assert!(origin_allowed(&Method::POST, None));
+        assert!(origin_allowed(&Method::POST, Some(&app), Some(&host)));
+        assert!(origin_allowed(&Method::POST, None, Some(&host)));
         // 読むだけの要求は CORS で中身を読めないので通す
-        assert!(origin_allowed(&Method::GET, Some(&other)));
+        assert!(origin_allowed(&Method::GET, Some(&other), Some(&host)));
+        // このサーバーが出したスマホ用の画面（FN1201）
+        let own = HeaderValue::from_static("http://192.168.1.10:8080");
+        assert!(origin_allowed(&Method::POST, Some(&own), Some(&host)));
+        let own_tls = HeaderValue::from_static("https://192.168.1.10:8080");
+        assert!(origin_allowed(&Method::POST, Some(&own_tls), Some(&host)));
+        // 同じ PC のほかのポート・Host が無いときは断る
+        let other_port = HeaderValue::from_static("http://192.168.1.10:9000");
+        assert!(!origin_allowed(
+            &Method::POST,
+            Some(&other_port),
+            Some(&host)
+        ));
+        assert!(!origin_allowed(&Method::POST, Some(&own), None));
     }
 }

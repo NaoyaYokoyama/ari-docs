@@ -96,6 +96,7 @@
 - Note・Wiki・お気に入りの一覧に件数の制限は無い
 - 本文の編集の手助け（docs の FN0404）: 書式のボタン（`pages/content/MarkdownToolbar.tsx`）・キー（Ctrl+B など。`shortcut.ts` の `MD_*`）・表の挿入と整形（`pages/content/markdown/`。書き換えはエディタに依存しない関数にし、`editorHandle.ts` で textarea と Vim のエディタに当てる）。Vim のエディタは書式のキーを挿入モードのときだけ受ける。本文の字体は等幅
 - 表のページ（軽いデータベース。FN1101）: `pages/table/`・`back/src/service/sheet.rs`（表 `sheet`・`sheet_row`。列の決まりと行の値は JSON）。全員で使う。表・ボード・カレンダーの見方。計算式・リレーション・集計は作らない
+- スマホ用の画面（FN1201）: `front/m/index.html`・`src/mobile/`（Vite の別の入口。`vite.mobile.config.ts` で `dist-mobile/` に出し、`back/src/api/mobile.rs` が rust-embed で埋め込んで共有モードだけ `/m/` で出す。画面を先にビルドしないと埋め込まれない）。開発は `http://localhost:5173/m/`。PC と同じ API を使い、自分の画面からの POST は `router.rs` の `same_origin` で通す。`/api/` の応答には CSP の sandbox を付ける（Cookie を持つブラウザでファイルの中のスクリプトを動かさないため）
 - 見たまま書ける編集（FN0404-BR11）: `pages/content/visual/`。CodeMirror で中身は Markdown のまま、カーソルの無い所の記号を隠す（`livePreview.ts`。StateField で飾りを作る。表・図・注意書き・たたみ・画像だけの段落は `RenderRegistry` に置き場所を登録し、`VisualEditor.tsx` が `ContentMarkdown` を portal で描く）。`/` と `@` のメニューは `insertMenu.ts`（@codemirror/autocomplete）。設定の「書き方」（`preferences.ts` の `editorStyle`）。初めての人は visual、前の版からの人は markdown（`read()` で決めてすぐ残す）
 - 画像の縮め方（FN0902-BR09）: サーバーの設定の `imageCompress`・`imageQuality`（既定 85）・`imageMaxSide`（既定 1920）。Note・Wiki に貼る画像は画面が縮め（`lib/imageCompress.ts`。値は `/api/me`）、共有モードの Docs の画像はサーバーが縮めて送る（`service/image_compress.rs`。元のファイルは変えない）
 - Note・Wiki のボタンには一言の説明（`components/common/Hint.tsx`、`IconButton` の `hint`）。マウスを乗せたとき・キーで選んだときに出す。この PC の設定 `buttonHints`（既定オン）で消せる

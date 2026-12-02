@@ -12,6 +12,7 @@ pub mod error;
 pub mod favorite;
 pub mod history;
 pub mod home;
+pub mod mobile;
 pub mod node;
 pub mod note;
 pub mod response;

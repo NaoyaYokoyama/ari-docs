@@ -151,6 +151,15 @@ async function fetchWithin(url: string, init: RequestInit, options?: RequestOpti
   }
 }
 
+// 未ログイン（401）のときにすること。ふつうはログイン画面へ移る（スマホ用の画面は自分のログインを出す。FN1201）
+let onUnauthorized = () => {
+  window.location.href = "/login";
+};
+
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler;
+}
+
 // 未ログイン（401）ならログイン画面へ移る。ログインの確認（/api/me）では移らないように false を渡す
 export async function get<T>(url: string, redirectOnUnauthorized = true): Promise<T> {
   const response = await fetchWithin(baseUrl + url, {
@@ -159,7 +168,7 @@ export async function get<T>(url: string, redirectOnUnauthorized = true): Promis
   });
 
   if (response.status === 401 && redirectOnUnauthorized) {
-    window.location.href = "/login";
+    onUnauthorized();
     throw new Error("Unauthorized");
   }
 

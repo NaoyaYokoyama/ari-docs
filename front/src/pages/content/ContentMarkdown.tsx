@@ -31,7 +31,7 @@ function parseImageAlt(alt: string | undefined): { alt: string; width?: number }
   return width > 0 ? { alt: match[1], width } : { alt: match[1] };
 }
 
-function ContentImage({ src, alt: rawAlt, ...props }: ImgProps) {
+export function ContentImage({ src, alt: rawAlt, ...props }: ImgProps) {
   const { alt, width } = parseImageAlt(rawAlt);
   const resize = useContext(ImageResizeContext);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -140,7 +140,7 @@ function ContentLink({ href, children, ...props }: AnchorProps) {
 const SAFE_PROTOCOL = /^(https?|ircs?|mailto|xmpp)$/i;
 
 // 表示してよい URL（react-markdown の既定と同じ考え方に、ari:// を足す。javascript: などは消す）
-function urlTransform(value: string) {
+export function urlTransform(value: string) {
   if (value.toLowerCase().startsWith(ARI_LINK_PREFIX)) {
     return value;
   }
