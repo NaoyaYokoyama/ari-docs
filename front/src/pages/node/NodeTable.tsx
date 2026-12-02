@@ -117,6 +117,26 @@ function NodeTable({
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   // 背景へのドロップが、OS のファイル（アップロード）か、ほかのウィンドウの行（移動）か
   const [dropKind, setDropKind] = useState<"files" | "nodes">("files");
+  // ドロップの枠を必ず消す。ほかのウィンドウ・外のアプリへ落とした・ウィンドウの外で放したときは、この画面に
+  // drop・dragleave が届かず枠が残ることがあった（2026-12-02）。ドラッグの間はマウスの動きが届かないので、
+  // 動きが届いた（ドラッグが終わった）ら消す
+  const dragging = dropTarget !== null;
+  useEffect(() => {
+    if (!dragging) {
+      return;
+    }
+    const clear = () => setDropTarget(null);
+    window.addEventListener("mousemove", clear);
+    window.addEventListener("drop", clear);
+    window.addEventListener("dragend", clear);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("mousemove", clear);
+      window.removeEventListener("drop", clear);
+      window.removeEventListener("dragend", clear);
+      window.removeEventListener("blur", clear);
+    };
+  }, [dragging]);
   // Shift で範囲を選ぶときの起点
   const anchor = useRef<string | null>(null);
   // 囲んで選ぶ（FN0301-BR35）。座標は一覧の中身の上の位置（スクロールしても変わらない）

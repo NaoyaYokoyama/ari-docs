@@ -100,7 +100,7 @@ function Node() {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
 
-  const { currentPath, nodes, loading, error, reload } = useNodes(path);
+  const { currentPath, nodes, loading, firstLoading, error, reload } = useNodes(path);
   // お気に入りバーなどでお気に入りを変えたら、一覧の ☆ を映す（FN0601-BR09）
   useEffect(() => onFavoritesChanged(() => void reload()), [reload]);
   const { showHidden, folderPreviewPane } = usePreferences();
@@ -623,7 +623,7 @@ function Node() {
                 ) : (
                   <NodeTable
                     nodes={visibleNodes}
-                    loading={loading}
+                    loading={firstLoading}
                     selected={selected}
                     onSelectionChange={setSelected}
                     cutPaths={cutPaths}
