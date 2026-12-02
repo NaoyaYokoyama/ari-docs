@@ -11,7 +11,7 @@ async function dropOnSameFolder(page: Page, name: string, ctrlKey: boolean) {
       const source = Array.from(document.querySelectorAll<HTMLElement>('[draggable="true"]')).find((element) =>
         element.textContent?.includes(name),
       );
-      const list = source?.closest<HTMLElement>(".pb-16");
+      const list = source?.closest<HTMLElement>("[data-node-list]");
       if (!source || !list) {
         throw new Error("行か一覧が見つかりません");
       }

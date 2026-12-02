@@ -617,6 +617,8 @@ function NodeTable({
       ref={listRef}
       // 下に余白を残す（ファイルが多くても、空いているところから囲み始められるように）
       className="@container relative min-h-0 flex-1 overflow-y-auto pb-16"
+      // 画面の自動のテスト（e2e/folder-copy.spec.ts）が一覧の空いているところを探す目印
+      data-node-list
       onMouseDown={startLasso}
       onClickCapture={(event) => {
         if (suppressClick.current) {
