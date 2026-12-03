@@ -2,15 +2,17 @@ import { useRef, useState } from "react";
 
 import { search } from "@/api/home";
 import { useApp } from "@/app/AppContext";
-import { type SearchType, setPreference, usePreferences } from "@/app/preferences";
+import { setPreference, usePreferences } from "@/app/preferences";
 import { useOpenAriLink } from "@/app/useAriLink";
 import Kbd from "@/components/common/Kbd";
 import { parseAriLink } from "@/lib/ariLink";
+import { type SearchArea, searchTypesFor } from "@/lib/searchArea";
 import FavoriteSidebar from "@/pages/home/FavoriteSidebar";
 import HomeGettingStarted from "@/pages/home/HomeGettingStarted";
 import HomeTasks from "@/pages/home/HomeTasks";
 import HomeWatches from "@/pages/home/HomeWatches";
 import RecentUpdates from "@/pages/home/RecentUpdates";
+import SearchAreaTabs from "@/pages/home/SearchAreaTabs";
 import SearchBar from "@/pages/home/SearchBar";
 import SearchPeriodFilter, { NO_PERIOD, periodLabel, periodRange, type SearchPeriod } from "@/pages/home/SearchPeriodFilter";
 import SearchResult from "@/pages/home/SearchResult";
@@ -43,16 +45,21 @@ function Home() {
   const [period, setPeriod] = useState<SearchPeriod>(NO_PERIOD);
   const [searching, setSearching] = useState(false);
 
-  // 探す種類（この PC に覚える。空ならすべて。FN0201-BR09）
-  const { searchTypes, searchNameOnly } = usePreferences();
+  // 探す場所と、Folder のときの種類（この PC に覚える。FN0201-BR09）。名前だけで探すのは Folder のときだけ（BR10）
+  const preferences = usePreferences();
+  const { searchArea, searchTypes } = preferences;
+  const searchNameOnly = searchArea === "folder" && preferences.searchNameOnly;
 
   const openAriLink = useOpenAriLink();
 
   const handleSearch = async (
     keyword: string,
-    types: SearchType[] = searchTypes,
-    nameOnly: boolean = searchNameOnly,
-    searchPeriod: SearchPeriod = period,
+    {
+      area = searchArea,
+      types = searchTypes,
+      nameOnly = preferences.searchNameOnly,
+      searchPeriod = period,
+    }: { area?: SearchArea; types?: typeof searchTypes; nameOnly?: boolean; searchPeriod?: SearchPeriod } = {},
   ) => {
     // ari-works の中のリンク（ari://…。FN0004）を貼って Enter なら、探さずにそこへ移る
     const link = keyword ? parseAriLink(keyword) : null;
@@ -67,7 +74,7 @@ function Home() {
     const seq = ++searchSeq.current;
     setSearching(true);
     try {
-      const response = await search(keyword, types, nameOnly, periodRange(searchPeriod));
+      const response = await search(keyword, searchTypesFor(area, types), area === "folder" && nameOnly, periodRange(searchPeriod));
       if (seq !== searchSeq.current) {
         return;
       }
@@ -86,6 +93,14 @@ function Home() {
       if (seq === searchSeq.current) {
         setSearching(false);
       }
+    }
+  };
+
+  // 探す場所を変える。検索した結果を出しているときは、その場所で探し直す
+  const changeArea = (area: SearchArea) => {
+    setPreference("searchArea", area);
+    if (result && (result.keyword || period.preset)) {
+      void handleSearch(result.keyword, { area });
     }
   };
 
@@ -113,37 +128,44 @@ function Home() {
                 // 結果を出しているとき・期間だけで探すときは、選んだ期間で探し直す
                 if (result) {
                   if (result.keyword || next.preset) {
-                    void handleSearch(result.keyword, searchTypes, searchNameOnly, next);
+                    void handleSearch(result.keyword, { searchPeriod: next });
                   } else {
                     setResult(null);
                   }
                 } else if (next.preset) {
-                  void handleSearch("", searchTypes, searchNameOnly, next);
+                  void handleSearch("", { searchPeriod: next });
                 }
               }}
             />
-            <SearchTypeFilter
-              value={searchTypes}
-              nameOnly={searchNameOnly}
-              onChange={(types) => {
-                setPreference("searchTypes", types);
-                // 検索した結果を出しているときは、選んだ種類で探し直す
-                if (result) {
-                  void handleSearch(result.keyword, types);
-                }
-              }}
-              onNameOnlyChange={(nameOnly) => {
-                setPreference("searchNameOnly", nameOnly);
-                if (result) {
-                  void handleSearch(result.keyword, searchTypes, nameOnly);
-                }
-              }}
-            />
+            {searchArea === "folder" && (
+              <SearchTypeFilter
+                value={searchTypes}
+                nameOnly={searchNameOnly}
+                onChange={(types) => {
+                  setPreference("searchTypes", types);
+                  // 検索した結果を出しているときは、選んだ種類で探し直す
+                  if (result) {
+                    void handleSearch(result.keyword, { types });
+                  }
+                }}
+                onNameOnlyChange={(nameOnly) => {
+                  setPreference("searchNameOnly", nameOnly);
+                  if (result) {
+                    void handleSearch(result.keyword, { nameOnly });
+                  }
+                }}
+              />
+            )}
+          </div>
+          <div className="mx-auto mt-3 max-w-2xl">
+            <SearchAreaTabs value={searchArea} onChange={changeArea} />
           </div>
 
           {result ? (
             <div className="mx-auto mt-8 max-w-2xl">
               <SearchResult
+                area={searchArea}
+                onAreaChange={changeArea}
                 keyword={result.keyword}
                 period={result.period}
                 items={result.items}

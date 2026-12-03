@@ -6,11 +6,15 @@ import { useApp } from "@/app/AppContext";
 import { linkHandlers } from "@/app/tabs";
 import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import EmptyState from "@/components/common/EmptyState";
+import type { SearchArea } from "@/lib/searchArea";
 import { splitPath, targetOf } from "@/pages/home/openTarget";
 import { readRecent, recentKey } from "@/quickOpen/recent";
 import type { SearchItem } from "@/types/searchItem";
 
 type Props = {
+  // 探した場所（FN0201-BR09）。「すべて」のとき、場所ごとの件数を押すとその場所に絞る
+  area: SearchArea;
+  onAreaChange: (area: SearchArea) => void;
   keyword: string;
   // 更新日の期間の名前（指定なしは空文字。FN0201-BR11）
   period: string;
@@ -88,7 +92,14 @@ function useBoost(): Boost {
   return { favorites, recent };
 }
 
-function SearchResult({ keyword, period, items, truncated }: Props) {
+// 場所ごとの件数の並び（結果の viewType と、探す場所）
+const AREA_COUNTS: { viewType: string; area: SearchArea; label: string }[] = [
+  { viewType: "node", area: "folder", label: "Folder" },
+  { viewType: "wiki", area: "wiki", label: "Wiki" },
+  { viewType: "note", area: "note", label: "Note" },
+];
+
+function SearchResult({ area, onAreaChange, keyword, period, items, truncated }: Props) {
   const boost = useBoost();
   // Ctrl・中ボタン・Shift のクリックは新しいタブ・ウィンドウで開く（FN0301-BR42）
   const navigate = useGuardedNavigate();
@@ -120,9 +131,29 @@ function SearchResult({ keyword, period, items, truncated }: Props) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">
-        {condition}の検索結果 {items.length} 件{truncated && " 以上"}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+        <p>
+          {condition}の検索結果 {items.length} 件{truncated && " 以上"}
+        </p>
+        {area === "all" && (
+          <div role="group" aria-label="場所ごとの件数" className="flex flex-wrap items-center gap-1.5 text-xs">
+            {AREA_COUNTS.map((item) => {
+              const count = items.filter((found) => found.viewType === item.viewType).length;
+              return count === 0 ? null : (
+                <button
+                  key={item.area}
+                  type="button"
+                  title={`${item.label} だけで探し直す`}
+                  onClick={() => onAreaChange(item.area)}
+                  className="rounded-full border border-border px-2.5 py-0.5 hover:bg-accent"
+                >
+                  {item.label} {count} 件
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
       {truncated && (
         <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">
           見つかったものが多いため、先頭の分だけを出しています。語を足すか、種類・期間で絞り込んでください

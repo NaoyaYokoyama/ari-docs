@@ -1,6 +1,7 @@
 import { BookOpen, FileText, Folder, NotebookPen, Search } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
+import { twMerge } from "tailwind-merge";
 
 import { getBaseUrl } from "@/api/client";
 import { search } from "@/api/home";
@@ -8,6 +9,7 @@ import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import Spinner from "@/components/common/Spinner";
 import { errorMessage } from "@/lib/format";
+import { SEARCH_AREAS, type SearchArea, searchTypesFor } from "@/lib/searchArea";
 import { useMobileToast } from "@/mobile/mobileToast";
 import type { SearchItem } from "@/types/searchItem";
 
@@ -18,15 +20,16 @@ export default function SearchTab({ canDownload }: { canDownload: boolean }) {
   const [keyword, setKeyword] = useState("");
   const [result, setResult] = useState<{ items: SearchItem[]; truncated: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  // 探す場所（PC のホームと同じ 4 つ。FN0201-BR09。スマホでは覚えない）
+  const [area, setArea] = useState<SearchArea>("all");
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const run = async (target: SearchArea) => {
     if (!keyword.trim()) {
       return;
     }
     setBusy(true);
     try {
-      const response = await search(keyword.trim());
+      const response = await search(keyword.trim(), searchTypesFor(target, []));
       setResult({ items: response.searchItems, truncated: response.truncated });
     } catch (e) {
       showMessage("error", errorMessage(e, "探せませんでした"));
@@ -35,9 +38,14 @@ export default function SearchTab({ canDownload }: { canDownload: boolean }) {
     }
   };
 
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(area);
+  };
+
   return (
     <div className="flex flex-col">
-      <form onSubmit={(event) => void submit(event)} className="flex gap-2 border-b border-border p-3">
+      <form onSubmit={submit} className="flex flex-wrap gap-2 border-b border-border p-3">
         <Input
           type="search"
           value={keyword}
@@ -50,6 +58,25 @@ export default function SearchTab({ canDownload }: { canDownload: boolean }) {
         <Button type="submit" size="lg" className="px-3" aria-label="探す" disabled={busy || !keyword.trim()}>
           <Search size={18} />
         </Button>
+        <div role="group" aria-label="探す場所" className="grid w-full grid-cols-4 gap-1 rounded-lg bg-muted p-1">
+          {SEARCH_AREAS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              aria-pressed={area === item.value}
+              onClick={() => {
+                setArea(item.value);
+                // 探した結果を出しているときは、その場所で探し直す
+                if (result) {
+                  void run(item.value);
+                }
+              }}
+              className={twMerge("h-8 rounded-md text-sm", area === item.value && "bg-background font-semibold shadow-sm")}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </form>
       {busy ? (
         <Spinner label="探しています..." />

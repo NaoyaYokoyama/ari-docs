@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 
 import { personalSettingsChanged } from "@/app/personalSettings";
 import { setThemePreference, type ThemePreference } from "@/app/theme";
+import { SEARCH_AREAS, type SearchArea } from "@/lib/searchArea";
 import { getShortcutOverrides, replaceShortcutOverrides } from "@/shortcut/shortcut";
 import { DEFAULT_VIM_SETTINGS, getVimSettings, replaceVimSettings, type VimSettings } from "@/vim/vimSettings";
 
@@ -81,9 +82,11 @@ export type Preferences = {
   buttonHints: boolean;
   // ヘッダーの下にお気に入りバーを出す（ブラウザのブックマークバーと同じ。Ctrl+Shift+B。FN0601-BR09）
   favoritesBar: boolean;
-  // ホームの検索で探す種類。空ならすべて
+  // ホームの検索で探す場所（すべて・Folder・Wiki・Note。FN0201-BR09）
+  searchArea: SearchArea;
+  // 場所が Folder のときに探すファイルの種類（Note・Wiki は入れない）。空ならすべて
   searchTypes: SearchType[];
-  // ファイル名・フォルダ名だけで探す（FN0201-BR10）
+  // 場所が Folder のとき、ファイル名・フォルダ名だけで探す（FN0201-BR10）
   searchNameOnly: boolean;
   // 自分の PC の場所で、起動したときに GitHub で新しい版を調べるか（ask はまだ選んでいない。FN0904-BR04）
   updateCheck: UpdateCheck;
@@ -112,6 +115,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   folderPreviewPane: true,
   buttonHints: true,
   favoritesBar: false,
+  searchArea: "all",
   searchTypes: [],
   searchNameOnly: false,
   updateCheck: "ask",
@@ -181,6 +185,9 @@ export const SEARCH_TYPES: { value: SearchType; label: string; description: stri
   { value: "wiki", label: "Wiki", description: "全員の Wiki" },
 ];
 
+// 場所が Folder のときに選べる種類
+export const FILE_SEARCH_TYPES = SEARCH_TYPES.filter((type) => type.value !== "note" && type.value !== "wiki");
+
 export const FONT_SIZES: { value: FontSize; label: string; px: number }[] = [
   { value: "small", label: "小", px: 14 },
   { value: "normal", label: "標準", px: 16 },
@@ -232,6 +239,37 @@ function read(): Preferences {
   return DEFAULT_PREFERENCES;
 }
 
+// 検索の場所と種類（FN0201-BR09）。知らない種類・重なりは除き、すべて選んでいれば「すべて」（空）と同じ。
+// 場所を選ぶ前の版の設定（種類に Note・Wiki も入っていた）は、近い場所に読み替える:
+// Note だけ → Note、Wiki だけ → Wiki、ファイルの種類だけ・名前だけで探す → Folder（種類はそのまま）、ほか → すべて
+function sanitizeSearch(input: Record<string, unknown>): Pick<Preferences, "searchArea" | "searchTypes" | "searchNameOnly"> {
+  const known = SEARCH_TYPES.map((type) => type.value);
+  const listed = Array.isArray(input.searchTypes)
+    ? known.filter((type) => (input.searchTypes as unknown[]).includes(type))
+    : [];
+  const nameOnly = input.searchNameOnly === true;
+  let area = SEARCH_AREAS.some((item) => item.value === input.searchArea) ? (input.searchArea as SearchArea) : null;
+  if (area === null) {
+    const files = listed.filter((type) => type !== "note" && type !== "wiki");
+    const note = listed.includes("note");
+    const wiki = listed.includes("wiki");
+    area =
+      nameOnly || (files.length > 0 && !note && !wiki)
+        ? "folder"
+        : note && !wiki && files.length === 0
+          ? "note"
+          : wiki && !note && files.length === 0
+            ? "wiki"
+            : "all";
+  }
+  const types = listed.filter((type) => type !== "note" && type !== "wiki");
+  return {
+    searchArea: area,
+    searchTypes: types.length === FILE_SEARCH_TYPES.length ? [] : types,
+    searchNameOnly: nameOnly,
+  };
+}
+
 // 知らない値・壊れた値は既定の値にする（書き出したファイルを手で直した場合など）
 function sanitize(value: unknown): Preferences {
   const input = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
@@ -251,7 +289,7 @@ function sanitize(value: unknown): Preferences {
     buttonHints: pick("buttonHints", [true, false]),
     favoritesBar: pick("favoritesBar", [true, false]),
     updateCheck: pick("updateCheck", ["ask", "on", "off"]),
-    searchNameOnly: pick("searchNameOnly", [true, false]),
+    ...sanitizeSearch(input),
     taskNotify: pick("taskNotify", [true, false]),
     watchNotify: pick("watchNotify", [true, false]),
     taskWbs: pick("taskWbs", [true, false]),
@@ -260,14 +298,6 @@ function sanitize(value: unknown): Preferences {
     pomodoro: sanitizePomodoro(input.pomodoro),
     // 書き方を選ぶ前の版で保存した設定（今まで使っていた人）は Markdown のまま
     editorStyle: input.editorStyle === "visual" ? "visual" : "markdown",
-    // 知らない種類・重なりは除く。すべて選んでいれば「すべて」（空）と同じ
-    searchTypes: (() => {
-      const known = SEARCH_TYPES.map((type) => type.value);
-      const types = Array.isArray(input.searchTypes)
-        ? known.filter((type) => (input.searchTypes as unknown[]).includes(type))
-        : [];
-      return types.length === known.length ? [] : types;
-    })(),
   };
 }
 

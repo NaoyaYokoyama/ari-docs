@@ -2,7 +2,7 @@ import { Check, ChevronDown, ListFilter } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
-import { SEARCH_TYPES, type SearchType } from "@/app/preferences";
+import { FILE_SEARCH_TYPES, type SearchType } from "@/app/preferences";
 
 type Props = {
   // 空ならすべて
@@ -13,7 +13,7 @@ type Props = {
   onNameOnlyChange: (value: boolean) => void;
 };
 
-// 検索で探す種類を選ぶ（複数選べる。既定はすべて。FN0201-BR09）
+// 場所が Folder のときに探すファイルの種類を選ぶ（複数選べる。既定はすべて。FN0201-BR09）
 export default function SearchTypeFilter({ value, onChange, nameOnly, onNameOnlyChange }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -53,19 +53,19 @@ export default function SearchTypeFilter({ value, onChange, nameOnly, onNameOnly
       : value.includes(type)
         ? value.filter((selected) => selected !== type)
         : [...value, type];
-    onChange(next.length === SEARCH_TYPES.length ? [] : next);
+    onChange(next.length === FILE_SEARCH_TYPES.length ? [] : next);
   };
 
-  const selectedLabels = SEARCH_TYPES.filter((type) => value.includes(type.value)).map(
+  const selectedLabels = FILE_SEARCH_TYPES.filter((type) => value.includes(type.value)).map(
     (type) => type.label,
   );
   const typeLabel = all
-    ? "すべて"
+    ? "種類: すべて"
     : selectedLabels.length <= 2
       ? selectedLabels.join("・")
       : `${selectedLabels.length} 種類`;
   const label = nameOnly ? `名前だけ・${typeLabel}` : typeLabel;
-  const title = `探す種類: ${all ? "すべて" : selectedLabels.join("・")}${nameOnly ? "（ファイル名・フォルダ名だけ）" : ""}`;
+  const title = `探すファイルの種類: ${all ? "すべて" : selectedLabels.join("・")}${nameOnly ? "（ファイル名・フォルダ名だけ）" : ""}`;
 
   return (
     <div ref={rootRef} className="relative shrink-0">
@@ -89,19 +89,19 @@ export default function SearchTypeFilter({ value, onChange, nameOnly, onNameOnly
       {open && (
         <div
           role="group"
-          aria-label="探す種類"
+          aria-label="探すファイルの種類"
           className="absolute top-full right-0 z-20 mt-2 w-72 rounded-xl border border-border bg-background p-1.5 shadow-lg"
         >
           <Option
             label="ファイル名・フォルダ名だけで探す"
-            description="中身・説明・Note・Wiki では探さない"
+            description="中身・説明では探さない"
             checked={nameOnly}
             onClick={() => onNameOnlyChange(!nameOnly)}
           />
           <div className="my-1 border-t border-border" />
           <Option label="すべて" checked={all} onClick={() => onChange([])} />
           <div className="my-1 border-t border-border" />
-          {SEARCH_TYPES.map((type) => (
+          {FILE_SEARCH_TYPES.map((type) => (
             <Option
               key={type.value}
               label={type.label}
