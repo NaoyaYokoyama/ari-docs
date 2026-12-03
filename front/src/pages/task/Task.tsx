@@ -1,16 +1,4 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  CalendarDays,
-  Columns3,
-  Link2,
-  List,
-  ListTodo,
-  ListTree,
-  Plus,
-  Repeat,
-  Trash2,
-} from "lucide-react";
+import { CalendarDays, Columns3, List, ListTodo, ListTree, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
@@ -28,27 +16,15 @@ import {
 import { useApp } from "@/app/AppContext";
 import { usePreferences } from "@/app/preferences";
 import Button from "@/components/common/Button";
-import EmptyState from "@/components/common/EmptyState";
 import Input from "@/components/common/Input";
 import Spinner from "@/components/common/Spinner";
-import { ariLinkLabel } from "@/lib/ariLink";
 import { errorMessage } from "@/lib/format";
+import { readStorage, readStorageJson, writeStorage, writeStorageJson } from "@/lib/storage";
+import BoardView from "@/pages/task/BoardView";
 import CalendarView from "@/pages/task/CalendarView";
+import ListView from "@/pages/task/ListView";
 import TaskDialog from "@/pages/task/TaskDialog";
-import {
-  compareForList,
-  DEFAULT_LIST_SORT,
-  DUE_CLASS,
-  dueInfo,
-  findAriLinks,
-  LIST_SORTS,
-  type ListSort,
-  parseTaskText,
-  PRIORITIES,
-  priorityOf,
-  repeatLabel,
-  STATUSES,
-} from "@/pages/task/taskView";
+import { DEFAULT_LIST_SORT, dueInfo, LIST_SORTS, type ListSort, parseTaskText, PRIORITIES } from "@/pages/task/taskView";
 import WbsView, { childrenMap } from "@/pages/task/WbsView";
 import { SHORTCUT, shortcutLabel } from "@/shortcut/shortcut";
 import { usePageShortcuts } from "@/shortcut/usePageShortcuts";
@@ -58,25 +34,17 @@ type View = "board" | "list" | "wbs" | "calendar";
 const VIEW_KEY = "task-view";
 
 function readView(): View {
-  try {
-    const value = localStorage.getItem(VIEW_KEY);
-    return value === "list" || value === "wbs" || value === "calendar" ? value : "board";
-  } catch {
-    return "board";
-  }
+  const value = readStorage(VIEW_KEY);
+  return value === "list" || value === "wbs" || value === "calendar" ? value : "board";
 }
 
 const SORT_KEY = "task-list-sort";
 
 // 一覧の並べ方（この PC に覚える）
 function readSort(): ListSort {
-  try {
-    const value = JSON.parse(localStorage.getItem(SORT_KEY) ?? "null") as Partial<ListSort> | null;
-    if (value && LIST_SORTS.some((item) => item.value === value.key)) {
-      return { key: value.key!, desc: !!value.desc };
-    }
-  } catch {
-    // 読めなければ既定
+  const value = readStorageJson(SORT_KEY) as Partial<ListSort> | null;
+  if (value && LIST_SORTS.some((item) => item.value === value.key)) {
+    return { key: value.key!, desc: !!value.desc };
   }
   return DEFAULT_LIST_SORT;
 }
@@ -135,20 +103,12 @@ export default function Task() {
 
   const changeView = (next: View) => {
     setView(next);
-    try {
-      localStorage.setItem(VIEW_KEY, next);
-    } catch {
-      // 覚えられなくても表示は変える
-    }
+    writeStorage(VIEW_KEY, next);
   };
 
   const changeSort = (next: ListSort) => {
     setSort(next);
-    try {
-      localStorage.setItem(SORT_KEY, JSON.stringify(next));
-    } catch {
-      // 覚えられなくても並びは変える
-    }
+    writeStorageJson(SORT_KEY, next);
   };
 
   // Ctrl+N で追加の欄へ
@@ -419,9 +379,9 @@ export default function Task() {
             }}
           />
         ) : view === "board" ? (
-          <Board tasks={tasks} onOpen={setEditing} onMove={(id, status, index) => void move(id, status, index)} onRemoveDone={() => void removeDone()} />
+          <BoardView tasks={tasks} onOpen={setEditing} onMove={(id, status, index) => void move(id, status, index)} onRemoveDone={() => void removeDone()} />
         ) : (
-          <TaskList
+          <ListView
             tasks={tasks}
             hideDone={hideDone}
             onHideDoneChange={setHideDone}
@@ -435,317 +395,6 @@ export default function Task() {
       </div>
 
       <TaskDialog task={editing} onClose={() => setEditing(null)} onSave={save} onDelete={(task) => void remove(task)} />
-    </div>
-  );
-}
-
-const DRAG_TYPE = "application/x-ari-task";
-
-function PriorityBadge({ value }: { value: TaskPriority }) {
-  const item = priorityOf(value);
-  return (
-    <span className={twMerge("shrink-0 rounded px-1.5 py-0.5 text-[0.6875rem] font-medium", item.className)} title={`優先度: ${item.label}`}>
-      {item.label}
-    </span>
-  );
-}
-
-function DueLabel({ task }: { task: TaskItem }) {
-  const due = dueInfo(task);
-  const repeat = task.repeat ? (
-    <span className="flex shrink-0 items-center text-muted-foreground" title={`繰り返し: ${repeatLabel(task.repeat)}`}>
-      <Repeat size={12} />
-    </span>
-  ) : null;
-  if (!due) {
-    return repeat;
-  }
-  return (
-    <span className={twMerge("flex shrink-0 items-center gap-1 text-xs tabular-nums", DUE_CLASS[due.state])} title="期限">
-      <CalendarDays size={12} />
-      {due.label}
-      {due.note && <span className="font-medium">{due.note}</span>}
-      {repeat}
-    </span>
-  );
-}
-
-// カードのメモの 1 行目。ari:// のリンクは名前と印にする（FN0602-BR12）
-function MemoSummary({ text }: { text: string }) {
-  if (!text) {
-    return null;
-  }
-  const links = findAriLinks(text);
-  let rest = text;
-  for (const { text: raw } of links) {
-    rest = rest.split(raw).join(" ");
-  }
-  rest = rest.replace(/\s+/g, " ").trim();
-  return (
-    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">
-      {links.length > 0 && (
-        <span className="flex shrink-0 items-center gap-0.5 text-brand" title={links.map((item) => item.text).join("\n")}>
-          <Link2 size={12} />
-          {!rest && <span className="truncate">{ariLinkLabel(links[0].link)}</span>}
-        </span>
-      )}
-      {rest && <span className="truncate">{rest}</span>}
-    </span>
-  );
-}
-
-// カンバン。カードをドラッグして列（状態）と並びを変える。押すと詳細
-function Board({
-  tasks,
-  onOpen,
-  onMove,
-  onRemoveDone,
-}: {
-  tasks: TaskItem[];
-  onOpen: (task: TaskItem) => void;
-  onMove: (taskId: string, status: TaskStatus, index: number) => void;
-  onRemoveDone: () => void;
-}) {
-  // ドロップする場所（列と、その列の何番目に入れるか）
-  const [target, setTarget] = useState<{ status: TaskStatus; index: number } | null>(null);
-  const dragging = useRef<string | null>(null);
-
-  return (
-    <div className="grid h-full min-w-[720px] grid-cols-3 gap-4 p-4">
-      {STATUSES.map((column) => {
-        const items = tasks.filter((task) => task.status === column.value).sort((a, b) => a.sortOrder - b.sortOrder);
-        const over = target?.status === column.value;
-        return (
-          <section
-            key={column.value}
-            aria-label={column.label}
-            className={twMerge(
-              "flex min-h-0 flex-col rounded-xl border border-border bg-muted/40",
-              over && "border-brand bg-brand/5",
-            )}
-            onDragOver={(e) => {
-              if (!e.dataTransfer.types.includes(DRAG_TYPE)) {
-                return;
-              }
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              // カードの上でなければ列の最後
-              if (!(e.target as HTMLElement).closest("[data-task]")) {
-                setTarget({ status: column.value, index: items.length });
-              }
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                setTarget(null);
-              }
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const id = dragging.current;
-              if (id && target) {
-                onMove(id, target.status, target.index);
-              }
-              setTarget(null);
-              dragging.current = null;
-            }}
-          >
-            <header className="flex items-center gap-2 px-3 pt-3 pb-2 text-sm font-medium">
-              {column.label}
-              <span className="rounded-full bg-background px-2 text-xs font-normal text-muted-foreground">{items.length}</span>
-              <span className="flex-1" />
-              {column.value === "done" && items.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onRemoveDone}
-                  title="完了したタスクをまとめて削除"
-                  className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-normal text-muted-foreground hover:bg-accent hover:text-foreground"
-                >
-                  <Trash2 size={12} />
-                  まとめて削除
-                </button>
-              )}
-            </header>
-            <ul className="min-h-16 flex-1 space-y-2 overflow-y-auto px-3 pb-3">
-              {items.map((task, index) => (
-                <li key={task.taskId} data-task={task.taskId}>
-                  {over && target?.index === index && <div className="mb-2 h-0.5 rounded bg-brand" />}
-                  <button
-                    type="button"
-                    draggable
-                    onDragStart={(e) => {
-                      dragging.current = task.taskId;
-                      e.dataTransfer.setData(DRAG_TYPE, task.taskId);
-                      e.dataTransfer.effectAllowed = "move";
-                    }}
-                    onDragEnd={() => {
-                      dragging.current = null;
-                      setTarget(null);
-                    }}
-                    onDragOver={(e) => {
-                      if (!e.dataTransfer.types.includes(DRAG_TYPE)) {
-                        return;
-                      }
-                      e.preventDefault();
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const after = e.clientY > rect.top + rect.height / 2;
-                      setTarget({ status: column.value, index: index + (after ? 1 : 0) });
-                    }}
-                    onClick={() => onOpen(task)}
-                    onKeyDown={(e) => {
-                      // キーで動かす（FN0602-BR04）。Alt+←→ で隣の列の一番上へ、Alt+↑↓ で列の中の並び
-                      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
-                        return;
-                      }
-                      const columnIndex = STATUSES.findIndex((item) => item.value === column.value);
-                      let next: { status: TaskStatus; index: number } | null = null;
-                      if (e.key === "ArrowLeft" && columnIndex > 0) {
-                        next = { status: STATUSES[columnIndex - 1].value, index: 0 };
-                      } else if (e.key === "ArrowRight" && columnIndex < STATUSES.length - 1) {
-                        next = { status: STATUSES[columnIndex + 1].value, index: 0 };
-                      } else if (e.key === "ArrowUp" && index > 0) {
-                        next = { status: column.value, index: index - 1 };
-                      } else if (e.key === "ArrowDown" && index < items.length - 1) {
-                        next = { status: column.value, index: index + 1 };
-                      }
-                      if (!next) {
-                        return;
-                      }
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onMove(task.taskId, next.status, next.index);
-                      // 動かした先のカードにフォーカスを残す
-                      requestAnimationFrame(() =>
-                        document.querySelector<HTMLElement>(`[data-task="${task.taskId}"] button`)?.focus(),
-                      );
-                    }}
-                    title="押すと詳細。ドラッグか Alt+矢印で動かせます"
-                    className={twMerge(
-                      "block w-full cursor-grab rounded-lg border border-border bg-background p-3 text-left shadow-sm transition hover:border-brand/60 active:cursor-grabbing",
-                      task.status === "done" && "opacity-70",
-                    )}
-                  >
-                    <span className="flex items-start gap-2">
-                      <PriorityBadge value={task.priority} />
-                      <span className={twMerge("min-w-0 flex-1 text-sm break-words", task.status === "done" && "line-through")}>
-                        {task.title}
-                      </span>
-                    </span>
-                    {(task.dueDate || task.description || task.repeat) && (
-                      <span className="mt-2 flex items-center gap-2">
-                        <DueLabel task={task} />
-                        <MemoSummary text={task.description} />
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-              {over && target?.index === items.length && <li className="h-0.5 rounded bg-brand" />}
-              {items.length === 0 && !over && (
-                <li className="py-6 text-center text-xs text-muted-foreground">
-                  {tasks.length === 0 && column.value === "todo" ? "上の欄に入力して Enter で追加できます" : "ここへドラッグ"}
-                </li>
-              )}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-// 一覧。期限・優先度・状態・追加で並べ替える（同じものをもう一度押すと逆順）。チェックで完了・未着手を切り替える
-function TaskList({
-  tasks,
-  hideDone,
-  onHideDoneChange,
-  sort,
-  onSortChange,
-  onOpen,
-  onStatus,
-  onRemoveDone,
-}: {
-  tasks: TaskItem[];
-  hideDone: boolean;
-  onHideDoneChange: (value: boolean) => void;
-  sort: ListSort;
-  onSortChange: (sort: ListSort) => void;
-  onOpen: (task: TaskItem) => void;
-  onStatus: (task: TaskItem, status: TaskStatus) => void;
-  onRemoveDone: () => void;
-}) {
-  const shown = tasks.filter((task) => !hideDone || task.status !== "done").sort(compareForList(sort));
-  const current = LIST_SORTS.find((item) => item.value === sort.key) ?? LIST_SORTS[0];
-  const SortArrow = sort.desc ? ArrowUp : ArrowDown;
-  return (
-    <div className="mx-auto max-w-4xl p-4">
-      <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-        <div role="radiogroup" aria-label="並べ方" className="flex items-center gap-1">
-          <span>並び</span>
-          {LIST_SORTS.map((item) => {
-            const active = item.value === sort.key;
-            const label = active ? (sort.desc ? item.desc : item.asc) : item.asc;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                title={active ? `${label}（押すと逆順）` : label}
-                onClick={() => onSortChange(active ? { key: item.value, desc: !sort.desc } : { key: item.value, desc: false })}
-                className={twMerge(
-                  "flex items-center gap-0.5 rounded-md border px-2 py-1",
-                  active ? "border-border bg-accent font-medium text-foreground" : "border-transparent hover:text-foreground",
-                )}
-              >
-                {item.label}
-                {active && <SortArrow size={12} />}
-              </button>
-            );
-          })}
-          <span className="ml-1 mr-3">{sort.desc ? current.desc : current.asc}</span>
-        </div>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={hideDone} onChange={(e) => onHideDoneChange(e.target.checked)} className="accent-brand" />
-          完了を隠す
-        </label>
-        <span className="flex-1" />
-        <button type="button" onClick={onRemoveDone} className="flex items-center gap-1 hover:text-foreground">
-          <Trash2 size={12} />
-          完了をまとめて削除
-        </button>
-      </div>
-      {shown.length === 0 ? (
-        <EmptyState icon={ListTodo} title="タスクはありません" description="上の欄に入力して Enter で追加できます" />
-      ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border">
-          {shown.map((task) => {
-            const status = STATUSES.find((item) => item.value === task.status);
-            return (
-              <li key={task.taskId} className="flex items-center gap-3 px-3 py-2 hover:bg-accent/50">
-                <input
-                  type="checkbox"
-                  aria-label={task.status === "done" ? "未着手に戻す" : "完了にする"}
-                  title={task.status === "done" ? "未着手に戻す" : "完了にする"}
-                  checked={task.status === "done"}
-                  onChange={() => onStatus(task, task.status === "done" ? "todo" : "done")}
-                  className="size-4 shrink-0 cursor-pointer accent-brand"
-                />
-                <button type="button" onClick={() => onOpen(task)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                  <PriorityBadge value={task.priority} />
-                  <span className={twMerge("min-w-0 flex-1 truncate text-sm", task.status === "done" && "text-muted-foreground line-through")}>
-                    {task.title}
-                  </span>
-                  {findAriLinks(task.description).length > 0 && (
-                    <Link2 size={13} className="shrink-0 text-brand" aria-label="リンクあり" />
-                  )}
-                  <DueLabel task={task} />
-                  <span className="w-14 shrink-0 text-right text-xs text-muted-foreground">{status?.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </div>
   );
 }
