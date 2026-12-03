@@ -1,43 +1,14 @@
-// 比べる（docs の FN0304）。WinMerge のように、2 つのファイル・フォルダの違いを、非エンジニアにもわかる形で返す。
-// - Excel など: シートごとに行をそろえ、変わったセルの場所を返す（画面は表で並べて色を付ける）
-// - Word・PowerPoint・PDF・テキスト: 文字を取り出して返す（行・文字の違いは画面で出す。front の lib/lineDiff.ts）
-// - そのほか（画像など）: 同じか違うかと大きさだけ
-// - フォルダ: 中のファイルを、同じ・違う・片方だけに分ける
+// 表計算（Excel など）を比べる。シートごとに行をそろえ、変わったセルと数式の違いを返す（FN0304-BR07）
 use calamine::{Reader, open_workbook_auto};
 use serde::Serialize;
-use std::collections::BTreeMap;
-use std::fs;
-use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use crate::search::extract;
+use super::diff::{Op, diff};
 
 // 表の大きさの上限（画面に出せる量に抑える）。超えた分は出さず truncated にする
-pub const MAX_ROWS: usize = 3000;
-pub const MAX_COLUMNS: usize = 100;
+const MAX_ROWS: usize = 3000;
+const MAX_COLUMNS: usize = 100;
 const MAX_CELL_CHARS: usize = 200;
-// フォルダの中のファイルの数の上限
-pub const MAX_ENTRIES: usize = 5000;
-// これより違いが多い表は、細かく行をそろえない（計算を抑えるため）
-const MAX_EDITS: usize = 2000;
-
-#[derive(Serialize, Debug)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum FileCompare {
-    // 文字のファイル（Word・PowerPoint・PDF・テキスト）
-    #[serde(rename_all = "camelCase")]
-    Text { left: String, right: String },
-    // 表計算（Excel など）
-    #[serde(rename_all = "camelCase")]
-    Sheets { sheets: Vec<SheetCompare> },
-    // そのほか。中身が同じか
-    #[serde(rename_all = "camelCase")]
-    Binary {
-        same: bool,
-        left_size: u64,
-        right_size: u64,
-    },
-}
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -78,49 +49,6 @@ pub struct FormulaChange {
     pub right: String,
 }
 
-#[derive(Serialize, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct FolderEntry {
-    // 比べたフォルダからの相対パス（/ 区切り）
-    pub path: String,
-    // same / changed / onlyLeft / onlyRight
-    pub status: &'static str,
-    pub is_dir: bool,
-    pub left_size: Option<u64>,
-    pub right_size: Option<u64>,
-}
-
-#[derive(Serialize, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct FolderCompare {
-    pub entries: Vec<FolderEntry>,
-    pub truncated: bool,
-}
-
-// 2 つのファイルを比べる
-pub fn compare_files(left: &Path, right: &Path) -> Result<FileCompare, String> {
-    if extract::is_spreadsheet(left) && extract::is_spreadsheet(right) {
-        return Ok(FileCompare::Sheets {
-            sheets: compare_workbooks(left, right)?,
-        });
-    }
-    if let (Some(left_text), Some(right_text)) = (
-        extract::extract_for_compare(left)?,
-        extract::extract_for_compare(right)?,
-    ) {
-        return Ok(FileCompare::Text {
-            left: left_text,
-            right: right_text,
-        });
-    }
-    let size = |path: &Path| fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
-    Ok(FileCompare::Binary {
-        same: same_content(left, right).map_err(|e| e.to_string())?,
-        left_size: size(left),
-        right_size: size(right),
-    })
-}
-
 type Grid = Vec<Vec<String>>;
 
 // 1 つのシートの値と数式（数式は値と同じ行・列の位置。数式の無いセルは空）
@@ -131,7 +59,7 @@ struct SheetData {
 }
 
 // ブックのシートを名前で組にして比べる。並びは左のシートの順、右にだけあるものは後ろ
-fn compare_workbooks(left: &Path, right: &Path) -> Result<Vec<SheetCompare>, String> {
+pub(super) fn compare_workbooks(left: &Path, right: &Path) -> Result<Vec<SheetCompare>, String> {
     let left = read_workbook(left)?;
     let right = read_workbook(right)?;
     let mut sheets = Vec::new();
@@ -386,248 +314,6 @@ fn changed_cells(left: &[String], right: &[String]) -> Vec<usize> {
         .collect()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Op {
-    Same(usize, usize),
-    Remove(usize),
-    Add(usize),
-}
-
-// 違いの少ない並び（Myers の方法）。違いが MAX_EDITS を超えたら、そろえずに左を全部消して右を全部足す
-fn diff<T: PartialEq>(a: &[T], b: &[T]) -> Vec<Op> {
-    // 先頭と末尾の同じものは先に除く
-    let mut start = 0;
-    while start < a.len() && start < b.len() && a[start] == b[start] {
-        start += 1;
-    }
-    let (mut end_a, mut end_b) = (a.len(), b.len());
-    while end_a > start && end_b > start && a[end_a - 1] == b[end_b - 1] {
-        end_a -= 1;
-        end_b -= 1;
-    }
-    let mut ops: Vec<Op> = (0..start).map(|i| Op::Same(i, i)).collect();
-    ops.extend(
-        middle(&a[start..end_a], &b[start..end_b])
-            .into_iter()
-            .map(|op| match op {
-                Op::Same(x, y) => Op::Same(x + start, y + start),
-                Op::Remove(x) => Op::Remove(x + start),
-                Op::Add(y) => Op::Add(y + start),
-            }),
-    );
-    ops.extend((0..a.len() - end_a).map(|i| Op::Same(end_a + i, end_b + i)));
-    ops
-}
-
-fn middle<T: PartialEq>(a: &[T], b: &[T]) -> Vec<Op> {
-    let (n, m) = (a.len() as isize, b.len() as isize);
-    let all = || {
-        (0..a.len())
-            .map(Op::Remove)
-            .chain((0..b.len()).map(Op::Add))
-            .collect::<Vec<_>>()
-    };
-    if n == 0 || m == 0 {
-        return all();
-    }
-    let limit = ((n + m) as usize).min(MAX_EDITS) as isize;
-    let offset = limit + 1;
-    let mut v = vec![0isize; (2 * limit + 3) as usize];
-    let mut trace: Vec<Vec<isize>> = Vec::new();
-    for d in 0..=limit {
-        trace.push(v.clone());
-        let mut k = -d;
-        while k <= d {
-            let down =
-                k == -d || (k != d && v[(k - 1 + offset) as usize] < v[(k + 1 + offset) as usize]);
-            let mut x = if down {
-                v[(k + 1 + offset) as usize]
-            } else {
-                v[(k - 1 + offset) as usize] + 1
-            };
-            let mut y = x - k;
-            while x < n && y < m && a[x as usize] == b[y as usize] {
-                x += 1;
-                y += 1;
-            }
-            v[(k + offset) as usize] = x;
-            if x >= n && y >= m {
-                return backtrack(&trace, n, m, offset);
-            }
-            k += 2;
-        }
-    }
-    all()
-}
-
-fn backtrack(trace: &[Vec<isize>], n: isize, m: isize, offset: isize) -> Vec<Op> {
-    let mut ops = Vec::new();
-    let (mut x, mut y) = (n, m);
-    for d in (0..trace.len()).rev() {
-        let v = &trace[d];
-        let d = d as isize;
-        let k = x - y;
-        let down =
-            k == -d || (k != d && v[(k - 1 + offset) as usize] < v[(k + 1 + offset) as usize]);
-        let prev_k = if down { k + 1 } else { k - 1 };
-        let prev_x = v[(prev_k + offset) as usize];
-        let prev_y = prev_x - prev_k;
-        while x > prev_x && y > prev_y {
-            ops.push(Op::Same((x - 1) as usize, (y - 1) as usize));
-            x -= 1;
-            y -= 1;
-        }
-        if d > 0 {
-            if x == prev_x {
-                ops.push(Op::Add(prev_y as usize));
-            } else {
-                ops.push(Op::Remove(prev_x as usize));
-            }
-        }
-        x = prev_x;
-        y = prev_y;
-    }
-    ops.reverse();
-    ops
-}
-
-// 中身が同じか（大きさが違えば読まない）。少しずつ読んで比べ、違うところがあればそこでやめる
-fn same_content(left: &Path, right: &Path) -> io::Result<bool> {
-    if fs::metadata(left)?.len() != fs::metadata(right)?.len() {
-        return Ok(false);
-    }
-    let (mut a, mut b) = (fs::File::open(left)?, fs::File::open(right)?);
-    let (mut buf_a, mut buf_b) = (vec![0u8; 64 * 1024], vec![0u8; 64 * 1024]);
-    loop {
-        let read = read_full(&mut a, &mut buf_a)?;
-        if read != read_full(&mut b, &mut buf_b)? || buf_a[..read] != buf_b[..read] {
-            return Ok(false);
-        }
-        if read == 0 {
-            return Ok(true);
-        }
-    }
-}
-
-// buffer がいっぱいになるか、終わりまで読む
-fn read_full(file: &mut fs::File, buffer: &mut [u8]) -> io::Result<usize> {
-    let mut total = 0;
-    while total < buffer.len() {
-        let read = file.read(&mut buffer[total..])?;
-        if read == 0 {
-            break;
-        }
-        total += read;
-    }
-    Ok(total)
-}
-
-// 2 つのフォルダを比べる。中のファイル・フォルダを相対パスで組にし、パスの順に返す
-pub fn compare_folders(left: &Path, right: &Path) -> io::Result<FolderCompare> {
-    let mut truncated = false;
-    let left_items = walk(left, &mut truncated)?;
-    let right_items = walk(right, &mut truncated)?;
-    let mut paths: Vec<&String> = left_items.keys().chain(right_items.keys()).collect();
-    paths.sort();
-    paths.dedup();
-    let mut entries = Vec::new();
-    for path in paths {
-        let entry = match (left_items.get(path), right_items.get(path)) {
-            (Some(l), Some(r)) if l.is_dir && r.is_dir => FolderEntry {
-                path: path.clone(),
-                status: "same",
-                is_dir: true,
-                left_size: None,
-                right_size: None,
-            },
-            (Some(l), Some(r)) if !l.is_dir && !r.is_dir => FolderEntry {
-                path: path.clone(),
-                status: if same_content(&l.full, &r.full)? {
-                    "same"
-                } else {
-                    "changed"
-                },
-                is_dir: false,
-                left_size: Some(l.size),
-                right_size: Some(r.size),
-            },
-            // 片方はフォルダ、片方はファイル
-            (Some(l), Some(r)) => FolderEntry {
-                path: path.clone(),
-                status: "changed",
-                is_dir: l.is_dir && r.is_dir,
-                left_size: (!l.is_dir).then_some(l.size),
-                right_size: (!r.is_dir).then_some(r.size),
-            },
-            (Some(l), None) => FolderEntry {
-                path: path.clone(),
-                status: "onlyLeft",
-                is_dir: l.is_dir,
-                left_size: (!l.is_dir).then_some(l.size),
-                right_size: None,
-            },
-            (None, Some(r)) => FolderEntry {
-                path: path.clone(),
-                status: "onlyRight",
-                is_dir: r.is_dir,
-                left_size: None,
-                right_size: (!r.is_dir).then_some(r.size),
-            },
-            (None, None) => continue,
-        };
-        entries.push(entry);
-    }
-    // 片方にだけあるフォルダの中身は、フォルダの行だけにする（同じことを何行も並べないため）
-    let only: Vec<String> = entries
-        .iter()
-        .filter(|entry| entry.is_dir && entry.status.starts_with("only"))
-        .map(|entry| format!("{}/", entry.path))
-        .collect();
-    entries.retain(|entry| !only.iter().any(|dir| entry.path.starts_with(dir.as_str())));
-    Ok(FolderCompare { entries, truncated })
-}
-
-struct Item {
-    full: PathBuf,
-    is_dir: bool,
-    size: u64,
-}
-
-fn walk(root: &Path, truncated: &mut bool) -> io::Result<BTreeMap<String, Item>> {
-    let mut items = BTreeMap::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        for entry in fs::read_dir(&dir)? {
-            let entry = entry?;
-            if items.len() >= MAX_ENTRIES {
-                *truncated = true;
-                return Ok(items);
-            }
-            let full = entry.path();
-            // シンボリックリンクはたどらない（フォルダの外を読まないため）
-            let meta = fs::symlink_metadata(&full)?;
-            if meta.file_type().is_symlink() {
-                continue;
-            }
-            let Some(relative) = crate::common::fs_util::relative_slash_path(root, &full) else {
-                continue;
-            };
-            if meta.is_dir() {
-                stack.push(full.clone());
-            }
-            items.insert(
-                relative,
-                Item {
-                    full,
-                    is_dir: meta.is_dir(),
-                    size: meta.len(),
-                },
-            );
-        }
-    }
-    Ok(items)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -681,54 +367,5 @@ mod tests {
                 right: "=5+5".to_string()
             }]
         );
-    }
-
-    #[test]
-    fn diff_matches_simple_cases() {
-        assert_eq!(diff::<u8>(&[], &[]), []);
-        assert_eq!(
-            diff(&[1, 2, 3], &[1, 3]),
-            [Op::Same(0, 0), Op::Remove(1), Op::Same(2, 1)]
-        );
-        assert_eq!(diff(&[1], &[2]), [Op::Remove(0), Op::Add(0)]);
-    }
-
-    #[test]
-    fn folders_are_compared_by_content() {
-        let dir = std::env::temp_dir().join(format!("ari-compare-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let (left, right) = (dir.join("left"), dir.join("right"));
-        fs::create_dir_all(left.join("sub/deep")).unwrap();
-        fs::create_dir_all(right.join("other")).unwrap();
-        fs::write(left.join("same.txt"), "a").unwrap();
-        fs::write(right.join("same.txt"), "a").unwrap();
-        fs::write(left.join("diff.txt"), "a").unwrap();
-        fs::write(right.join("diff.txt"), "b").unwrap();
-        fs::write(left.join("sub/deep/x.txt"), "x").unwrap();
-        fs::write(right.join("other/y.txt"), "y").unwrap();
-        let result = compare_folders(&left, &right).unwrap();
-        let list: Vec<(&str, &str)> = result
-            .entries
-            .iter()
-            .map(|entry| (entry.path.as_str(), entry.status))
-            .collect();
-        assert_eq!(
-            list,
-            [
-                ("diff.txt", "changed"),
-                ("other", "onlyRight"),
-                ("same.txt", "same"),
-                ("sub", "onlyLeft"),
-            ]
-        );
-        assert!(!result.truncated);
-        // 文字のファイル・そのほか
-        let text = compare_files(&left.join("diff.txt"), &right.join("diff.txt")).unwrap();
-        assert!(matches!(text, FileCompare::Text { .. }));
-        fs::write(left.join("a.bin"), [0u8, 1]).unwrap();
-        fs::write(right.join("a.bin"), [0u8, 1]).unwrap();
-        let binary = compare_files(&left.join("a.bin"), &right.join("a.bin")).unwrap();
-        assert!(matches!(binary, FileCompare::Binary { same: true, .. }));
-        fs::remove_dir_all(&dir).unwrap();
     }
 }
