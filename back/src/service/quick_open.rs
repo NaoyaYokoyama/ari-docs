@@ -40,59 +40,17 @@ pub fn search(
         return Ok(QuickOpenResponse { items: Vec::new() });
     };
     let mut candidates = Vec::new();
-
+    let notes = note_repo::find_by_user_id(conn, user_id)?
+        .into_iter()
+        .map(|note| (note.note_id, note.title));
     let note_places = places(conn, "note", Some(user_id))?;
-    for note in note_repo::find_by_user_id(conn, user_id)? {
-        let location = note_places.get(&note.note_id).cloned().unwrap_or_default();
-        if let Some(score) = query.score(&location, &note.title) {
-            candidates.push(Candidate {
-                kind: "note",
-                id: note.note_id,
-                name: note.title,
-                location,
-                path: String::new(),
-                score,
-            });
-        }
-    }
-
+    push_contents(&mut candidates, &query, "note", &note_places, notes);
+    let wikis = wiki_repo::find_all(conn)?
+        .into_iter()
+        .map(|wiki| (wiki.wiki_id, wiki.title));
     let wiki_places = places(conn, "wiki", None)?;
-    for wiki in wiki_repo::find_all(conn)? {
-        let location = wiki_places.get(&wiki.wiki_id).cloned().unwrap_or_default();
-        if let Some(score) = query.score(&location, &wiki.title) {
-            candidates.push(Candidate {
-                kind: "wiki",
-                id: wiki.wiki_id,
-                name: wiki.title,
-                location,
-                path: String::new(),
-                score,
-            });
-        }
-    }
-
-    // 検索の対象外（全員の分と本人の分。FN0202-BR16・BR17）
-    let exclusions = search_exclusion::load(conn, Some(user_id))?;
-    for (node_id, path) in node_repo::find_all(conn)? {
-        // 隠しファイル（「.」で始まる名前）と、その中のものは、出す設定のときだけ（FN0701）
-        if path.is_empty()
-            || (!show_hidden && path.split('/').any(|part| part.starts_with('.')))
-            || exclusions.excludes(&path)
-        {
-            continue;
-        }
-        let (location, name) = path.rsplit_once('/').unwrap_or(("", &path));
-        if let Some(score) = query.score(location, name) {
-            candidates.push(Candidate {
-                kind: "file",
-                id: node_id,
-                name: name.to_string(),
-                location: location.to_string(),
-                path: path.clone(),
-                score,
-            });
-        }
-    }
+    push_contents(&mut candidates, &query, "wiki", &wiki_places, wikis);
+    push_nodes(&mut candidates, conn, &query, user_id, show_hidden)?;
 
     // 点数の高い順。同じなら名前・場所の短い順（打った文字に近いもの）
     candidates.sort_by(|a, b| {
@@ -128,6 +86,62 @@ pub fn search(
         }
     }
     Ok(QuickOpenResponse { items })
+}
+
+// Note・Wiki（ID とタイトル）のうち、場所とタイトルが打った文字に合うもの
+fn push_contents(
+    candidates: &mut Vec<Candidate>,
+    query: &Query,
+    kind: &'static str,
+    places: &HashMap<String, String>,
+    rows: impl Iterator<Item = (String, String)>,
+) {
+    for (id, title) in rows {
+        let location = places.get(&id).cloned().unwrap_or_default();
+        if let Some(score) = query.score(&location, &title) {
+            candidates.push(Candidate {
+                kind,
+                id,
+                name: title,
+                location,
+                path: String::new(),
+                score,
+            });
+        }
+    }
+}
+
+// ファイル・フォルダのうち、名前と場所が打った文字に合うもの。フォルダかどうかは返すときに実体で決める
+fn push_nodes(
+    candidates: &mut Vec<Candidate>,
+    conn: &Connection,
+    query: &Query,
+    user_id: &str,
+    show_hidden: bool,
+) -> rusqlite::Result<()> {
+    // 検索の対象外（全員の分と本人の分。FN0202-BR16・BR17）
+    let exclusions = search_exclusion::load(conn, Some(user_id))?;
+    for (node_id, path) in node_repo::find_all(conn)? {
+        // 隠しファイル（「.」で始まる名前）と、その中のものは、出す設定のときだけ（FN0701）
+        if path.is_empty()
+            || (!show_hidden && path.split('/').any(|part| part.starts_with('.')))
+            || exclusions.excludes(&path)
+        {
+            continue;
+        }
+        let (location, name) = path.rsplit_once('/').unwrap_or(("", &path));
+        if let Some(score) = query.score(location, name) {
+            candidates.push(Candidate {
+                kind: "file",
+                id: node_id,
+                name: name.to_string(),
+                location: location.to_string(),
+                path: path.clone(),
+                score,
+            });
+        }
+    }
+    Ok(())
 }
 
 // Note・Wiki の ID -> 入っているフォルダの場所（フォルダの名前を "/" でつないだもの。FN0403）
