@@ -25,8 +25,3 @@ pub use service::node::validate_new_name;
 pub fn enable_self_update() {
     service::server_update::enable();
 }
-
-// エラーのログに書く（デスクトップアプリの起動エラーなど。バックエンドを起動したあとだけ書く）
-pub fn log_error(message: &str) {
-    common::error_log::write(message);
-}
