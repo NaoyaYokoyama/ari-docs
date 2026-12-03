@@ -1,4 +1,4 @@
-import { Download, Smartphone, TriangleAlert } from "lucide-react";
+import { Download, FolderInput, Smartphone, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -7,9 +7,9 @@ import { useApp } from "@/app/AppContext";
 import { useDesktop } from "@/app/DesktopContext";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
-import { saveBlob } from "@/lib/download";
 import { errorMessage } from "@/lib/format";
 import { isLoopback, QR_MARGIN, qrModules, qrPng } from "@/pages/tool/qrCode";
+import { useToolSave } from "@/pages/tool/useToolSave";
 
 // QR にできる長さの上限（QR の決まりで、日本語なら 800 文字ほどまで入る。読み取りやすさのため短めにする）
 const MAX_LENGTH = 1000;
@@ -40,6 +40,7 @@ export default function QrTool() {
   const [source, setSource] = useState<"mobile" | "text">("mobile");
   const [urlIndex, setUrlIndex] = useState(0);
   const [text, setText] = useState("");
+  const { toFolder, toPc, dialogs, notice } = useToolSave();
   const value = source === "mobile" ? (mobileUrls[urlIndex] ?? "") : text.trim();
 
   const modules = useMemo(() => {
@@ -53,12 +54,16 @@ export default function QrTool() {
     }
   }, [value]);
 
-  const save = async () => {
+  // 画像（PNG）にして保存する（基本は Folder。PC にも保存できる）
+  const save = async (target: "folder" | "pc") => {
     if (!modules) {
       return;
     }
     try {
-      if (await saveBlob("QR.png", await qrPng(modules))) {
+      const blob = await qrPng(modules);
+      if (target === "folder") {
+        await toFolder("QR.png", blob);
+      } else if (await toPc("QR.png", blob)) {
         showMessage("info", "QR コードの画像を保存しました");
       }
     } catch (error) {
@@ -70,6 +75,7 @@ export default function QrTool() {
 
   return (
     <div className="flex flex-col gap-5">
+      {dialogs}
       <div role="radiogroup" aria-label="QR にするもの" className="flex flex-wrap gap-1.5">
         {(
           [
@@ -155,10 +161,17 @@ export default function QrTool() {
             <Smartphone size={14} className="shrink-0" />
             {value}
           </p>
-          <Button variant="secondary" size="sm" onClick={() => void save()}>
-            <Download size={14} />
-            画像（PNG）で保存
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => void save("folder")}>
+              <FolderInput size={14} />
+              画像（PNG）で Folder に保存
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => void save("pc")}>
+              <Download size={14} />
+              PC に保存
+            </Button>
+          </div>
+          {notice}
         </div>
       )}
     </div>

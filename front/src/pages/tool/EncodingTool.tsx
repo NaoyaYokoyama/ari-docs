@@ -1,10 +1,9 @@
-import { Download, FileSearch, FileText, Monitor } from "lucide-react";
+import { Download, FileSearch, FileText, FolderInput, Monitor } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { useApp } from "@/app/AppContext";
 import Button from "@/components/common/Button";
-import { saveBlob } from "@/lib/download";
 import { formatSize } from "@/lib/fileType";
 import { errorMessage } from "@/lib/format";
 import {
@@ -20,6 +19,7 @@ import {
   toUtf8WithBom,
 } from "@/pages/tool/encoding";
 import FolderFileDialog from "@/pages/tool/FolderFileDialog";
+import { useToolSave } from "@/pages/tool/useToolSave";
 
 type Item = {
   id: number;
@@ -48,6 +48,7 @@ export default function EncodingTool() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [picking, setPicking] = useState(false);
+  const { toFolder, toPc, dialogs, notice } = useToolSave();
   const [items, setItems] = useState<Item[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   // 選んだファイルを読む文字コード（手で選び直したとき。null なら判定したもの）
@@ -93,7 +94,8 @@ export default function EncodingTool() {
     }
   };
 
-  const saveAsUtf8 = async () => {
+  // UTF-8（BOM 付き）にして保存する（基本は Folder。PC にも保存できる）
+  const saveAsUtf8 = async (target: "folder" | "pc") => {
     if (!selected || !decoder) {
       return;
     }
@@ -104,7 +106,10 @@ export default function EncodingTool() {
     try {
       const text = decodeText(new Uint8Array(await selected.file.arrayBuffer()), decoder);
       const name = selected.file.name.replace(/(\.[^.]*)?$/, (ext) => `（UTF-8）${ext}`);
-      if (await saveBlob(name, new Blob([toUtf8WithBom(text) as BlobPart], { type: "text/plain" }))) {
+      const blob = new Blob([toUtf8WithBom(text) as BlobPart], { type: "text/plain" });
+      if (target === "folder") {
+        await toFolder(name, blob);
+      } else if (await toPc(name, blob)) {
         showMessage("info", `「${name}」を UTF-8（BOM 付き）で保存しました`);
       }
     } catch (error) {
@@ -123,8 +128,9 @@ export default function EncodingTool() {
         onClose={() => setPicking(false)}
         onChoose={(files) => void add(files)}
       />
+      {dialogs}
       <p className="text-xs text-muted-foreground">
-        ファイルの文字コード（UTF-8・Shift_JIS など）と改行を調べます。この画面の中だけで調べ、サーバーや外のサイトには送りません
+        ファイルの文字コード（UTF-8・Shift_JIS など）と改行を調べます。この画面の中で調べ、外のサイトには送りません（Folder に保存したものだけ ari-works に入ります）
       </p>
 
       <div
@@ -226,11 +232,16 @@ export default function EncodingTool() {
               </select>
             </label>
             {override && <span className="text-xs text-muted-foreground">判定とは違う文字コードで読んでいます</span>}
-            <Button variant="secondary" size="sm" className="ml-auto" disabled={!decoder} onClick={() => void saveAsUtf8()}>
+            <Button variant="secondary" size="sm" className="ml-auto" disabled={!decoder} onClick={() => void saveAsUtf8("folder")}>
+              <FolderInput size={14} />
+              UTF-8（BOM 付き）で Folder に保存
+            </Button>
+            <Button variant="ghost" size="sm" disabled={!decoder} onClick={() => void saveAsUtf8("pc")}>
               <Download size={14} />
-              UTF-8（BOM 付き）で保存
+              PC に保存
             </Button>
           </div>
+          {notice}
           <p className="text-xs text-muted-foreground">
             Excel で開くと文字化けする CSV は、UTF-8（BOM 付き）で保存し直すと読めます。元のファイルは変えません
           </p>

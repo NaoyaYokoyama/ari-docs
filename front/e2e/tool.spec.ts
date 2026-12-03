@@ -47,7 +47,7 @@ test("PDF をまとめる", async ({ page }) => {
   await page.getByRole("combobox", { name: "「請求.pdf」を回す" }).selectOption("90");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "1 つの PDF にして保存" }).click(),
+    page.getByRole("button", { name: "PC に保存" }).click(),
   ]);
   const saved = await PDFDocument.load(fs.readFileSync(await download.path()));
   expect(saved.getPageCount()).toBe(4);
@@ -119,4 +119,18 @@ test("Folder のファイルの文字コードを調べる", async ({ page }) =>
   const list = page.getByRole("list", { name: "調べたファイル" });
   await expect(list.getByRole("button", { name: /取引先一覧\.csv.*Shift_JIS/ })).toBeVisible();
   await expect(page.getByLabel("中身")).toHaveText("日本語テスト");
+
+  // 作ったものは、はじめは Folder に保存する。同じ名前があれば「両方残す」で (2) を付ける
+  for (const name of ["取引先一覧（UTF-8）.csv", "取引先一覧（UTF-8） (2).csv"]) {
+    await page.getByRole("button", { name: "UTF-8（BOM 付き）で Folder に保存" }).click();
+    const saveDialog = page.getByRole("dialog").filter({ hasText: "ここに保存" });
+    await saveDialog.getByRole("button", { name: "ここに保存" }).click();
+    if (name.includes("(2)")) {
+      await page.getByRole("dialog").filter({ hasText: "同じ名前の項目があります" }).getByRole("button", { name: "両方残す" }).click();
+    }
+    await expect(page.getByText(`folder/${name} に保存しました`).first()).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Folder で開く" }).click();
+  await expect(page.getByRole("row", { name: /取引先一覧（UTF-8） \(2\)\.csv/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /取引先一覧（UTF-8）\.csv/ })).toBeVisible();
 });

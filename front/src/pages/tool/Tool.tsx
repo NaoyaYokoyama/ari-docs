@@ -24,7 +24,7 @@ const TOOLS = [
     id: "pdf",
     label: "PDF をまとめる",
     icon: FileStack,
-    description: "PDF を合わせる・ページを抜き出す・回す。サーバーや外のサイトには送りません",
+    description: "PDF を合わせる・ページを抜き出す・回す。外のサイトには送りません",
   },
   {
     id: "scan",

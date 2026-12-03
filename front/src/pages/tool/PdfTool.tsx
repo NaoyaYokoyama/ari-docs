@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, FileText, FileUp, Monitor, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, FileUp, FolderInput, Monitor, Trash2 } from "lucide-react";
 import { degrees, PDFDocument } from "pdf-lib";
 import { useRef, useState } from "react";
 
@@ -6,11 +6,11 @@ import { useApp } from "@/app/AppContext";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import Input from "@/components/common/Input";
-import { saveBlob } from "@/lib/download";
 import { formatSize } from "@/lib/fileType";
 import { errorMessage } from "@/lib/format";
 import FolderFileDialog from "@/pages/tool/FolderFileDialog";
 import { parsePageRange } from "@/pages/tool/pdfPages";
+import { useToolSave } from "@/pages/tool/useToolSave";
 
 type Item = {
   id: string;
@@ -48,6 +48,7 @@ export default function PdfTool() {
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [picking, setPicking] = useState(false);
+  const { toFolder, toPc, dialogs, notice } = useToolSave();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const add = async (files: File[]) => {
@@ -102,8 +103,8 @@ export default function PdfTool() {
       return next;
     });
 
-  // 選んだページ（と回す角度）をつないで、1 つの PDF にして保存する
-  const save = async () => {
+  // 選んだページ（と回す角度）をつないで、1 つの PDF にして保存する（基本は Folder。PC にも保存できる）
+  const save = async (target: "folder" | "pc") => {
     if (items.length === 0 || busy) {
       return;
     }
@@ -130,8 +131,12 @@ export default function PdfTool() {
       }
       const bytes = await output.save();
       const fileName = /\.pdf$/i.test(name.trim()) ? name.trim() : `${name.trim() || "まとめた"}.pdf`;
-      if (await saveBlob(fileName, new Blob([bytes as BlobPart], { type: "application/pdf" }))) {
+      const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+      if (target === "pc" && (await toPc(fileName, blob))) {
         showMessage("info", `${pageTotal} ページの PDF にして保存しました（${formatSize(bytes.length)}）`);
+      } else if (target === "folder") {
+        setBusy(false);
+        await toFolder(fileName, blob);
       }
     } catch (error) {
       console.error(error);
@@ -151,8 +156,9 @@ export default function PdfTool() {
         onClose={() => setPicking(false)}
         onChoose={(files) => void add(files)}
       />
+      {dialogs}
       <p className="text-xs text-muted-foreground">
-        PDF を合わせる・ページを抜き出す・回すことができます。この画面の中だけで作り、サーバーや外のサイトには送りません
+        PDF を合わせる・ページを抜き出す・回すことができます。この画面の中で作り、外のサイトには送りません（Folder に保存したものだけ ari-works に入ります）
       </p>
 
       <div
@@ -268,10 +274,16 @@ export default function PdfTool() {
               aria-label="保存するファイルの名前"
               className="min-w-48 flex-1"
             />
-            <Button onClick={() => void save()} disabled={busy}>
-              {busy ? "作っています…" : "1 つの PDF にして保存"}
+            <Button onClick={() => void save("folder")} disabled={busy}>
+              <FolderInput size={16} />
+              {busy ? "作っています…" : "1 つの PDF にして Folder に保存"}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => void save("pc")} disabled={busy}>
+              <Monitor size={14} />
+              PC に保存
             </Button>
           </div>
+          {notice}
           <p className="text-xs text-muted-foreground">
             上から順につなぎます。1 つだけ入れてページを指定すれば、ページを抜き出す・回すだけにも使えます
           </p>

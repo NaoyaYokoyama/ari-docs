@@ -20,7 +20,11 @@ type Props = {
   accept?: RegExp;
   multiple?: boolean;
   onClose: () => void;
-  onChoose: (files: File[]) => void;
+  // ファイルを選ぶとき: 選んだファイルを読み込んで渡す
+  onChoose?: (files: File[]) => void;
+  // 保存先を選ぶとき（saveName を渡す）: 開いているフォルダ（folder/ からのパス。一番上は空）を渡す
+  saveName?: string;
+  onChooseFolder?: (path: string) => void;
 };
 
 // 前に開いたフォルダを場所ごとに覚える（この PC の中だけ）
@@ -42,11 +46,21 @@ function writeLast(key: string, path: string) {
   }
 }
 
-// Tool で使うファイルを ari-works の Folder から選ぶ（FN1001-BR04）。選んだファイルを読み込んで渡す
-export default function FolderFileDialog({ open, title, accept, multiple = false, onClose, onChoose }: Props) {
+// Tool で使うファイルを ari-works の Folder から選ぶ・作ったものの保存先を選ぶ（FN1001-BR04）
+export default function FolderFileDialog({
+  open,
+  title,
+  accept,
+  multiple = false,
+  onClose,
+  onChoose,
+  saveName,
+  onChooseFolder,
+}: Props) {
   const { showMessage } = useApp();
   const desktop = useDesktop();
   const key = `${KEY}:${desktop?.place.id ?? "browser"}`;
+  const saving = saveName !== undefined;
   const [current, setCurrent] = useState("");
   const [nodes, setNodes] = useState<Node[] | null>(null);
   const [selected, setSelected] = useState<Node[]>([]);
@@ -117,7 +131,7 @@ export default function FolderFileDialog({ open, title, accept, multiple = false
         files.push(new File([blob], node.name, { type: blob.type }));
       }
       onClose();
-      onChoose(files);
+      onChoose?.(files);
     } catch (error) {
       console.error(error);
       showMessage("error", errorMessage(error, "ファイルを読み込めませんでした"));
@@ -127,22 +141,35 @@ export default function FolderFileDialog({ open, title, accept, multiple = false
   };
 
   const crumbs = current ? current.split("/") : [];
+  const where = current ? `folder/${current}` : "folder";
 
   return (
     <Dialog
       open={open}
       title={title}
-      description={multiple ? "ari-works の Folder から選びます。いくつでも選べます" : "ari-works の Folder から選びます"}
+      description={
+        saving
+          ? `「${saveName}」を保存するフォルダを開いて、「ここに保存」を押します`
+          : multiple
+            ? "ari-works の Folder から選びます。いくつでも選べます"
+            : "ari-works の Folder から選びます"
+      }
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             キャンセル
           </Button>
-          <Button disabled={selected.length === 0 || loading} onClick={() => void choose(selected)}>
-            {loading ? <Spinner /> : null}
-            {multiple && selected.length > 0 ? `${selected.length} 件を使う` : "使う"}
-          </Button>
+          {saving ? (
+            <Button disabled={nodes === null} onClick={() => onChooseFolder?.(current)}>
+              ここに保存
+            </Button>
+          ) : (
+            <Button disabled={selected.length === 0 || loading} onClick={() => void choose(selected)}>
+              {loading ? <Spinner /> : null}
+              {multiple && selected.length > 0 ? `${selected.length} 件を使う` : "使う"}
+            </Button>
+          )}
         </>
       }
     >
@@ -173,11 +200,22 @@ export default function FolderFileDialog({ open, title, accept, multiple = false
           {nodes === null ? (
             <li className="px-2 py-1.5 text-xs text-muted-foreground">読み込んでいます…</li>
           ) : nodes.length === 0 ? (
-            <li className="px-2 py-1.5 text-xs text-muted-foreground">使えるファイルはありません</li>
+            <li className="px-2 py-1.5 text-xs text-muted-foreground">
+              {saving ? "空のフォルダです" : "使えるファイルはありません"}
+            </li>
           ) : (
             nodes.map((node) => {
               const folder = node.nodeType === NodeType.Folder;
               const checked = selected.some((item) => item.path === node.path);
+              // 保存先を選ぶときのファイルは、同じ名前が無いか見るためだけに出す
+              if (saving && !folder) {
+                return (
+                  <li key={node.path} className="flex h-8 items-center gap-2 px-2 text-muted-foreground">
+                    <FileText size={15} className="shrink-0" />
+                    <span className="truncate">{node.name}</span>
+                  </li>
+                );
+              }
               return (
                 <li key={node.path}>
                   <button
@@ -210,6 +248,7 @@ export default function FolderFileDialog({ open, title, accept, multiple = false
           )}
         </ul>
       </div>
+      {saving && <p className="mt-2 truncate text-xs text-muted-foreground">保存先: {where}</p>}
     </Dialog>
   );
 }
