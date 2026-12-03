@@ -181,7 +181,7 @@ export function AboutSetting() {
 }
 
 // 作成者への問い合わせ（FN0903-BR06）。ブラウザで開く（デスクトップアプリは OS のブラウザ。tabs.rs の on_new_window）
-const INQUIRY_FORM_URL = "https://docs.google.com/forms/d/1uBuxFGl_Wpq2ZA24k0kNUNWfuFpkBjGv-w_VlrtwMPI/viewform";
+const INQUIRY_FORM_URL = "https://forms.gle/R6VQzcBziYAHXz3w7";
 
 // アプリの更新（FN0904）。共有サーバーならそのサーバー、自分の PC なら GitHub を、押したときに調べる
 function UpdateCard({ serverUrl }: { serverUrl: string }) {
