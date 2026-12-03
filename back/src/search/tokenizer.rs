@@ -51,7 +51,8 @@ impl Tokenizer {
 
     // ファイルの中身の単語（索引に登録するもの）。普通の区切りと細かい区切りの両方を集め、重複をまとめる
     pub fn index_words(&self, text: &str) -> BTreeSet<String> {
-        let text = normalize(text);
+        // 旧字体・簡体字（文字認識の読み違い）は日本の字にそろえる（variants.rs）
+        let text = super::variants::fold(&normalize(text));
         let mut words = BTreeSet::new();
         // 長い文章を一度に区切ると時間とメモリがかかるため、行ごとに区切る
         for line in text.lines() {
@@ -63,7 +64,8 @@ impl Tokenizer {
 
     // 検索のキーワードの単語。すべてを含むファイルを探す（AND）
     pub fn query_words(&self, keyword: &str) -> BTreeSet<String> {
-        let text = normalize(keyword);
+        // 取り込んだ単語と同じく、旧字体・簡体字を日本の字にそろえる
+        let text = super::variants::fold(&normalize(keyword));
         let mut words = BTreeSet::new();
         for part in text.split_whitespace() {
             collect(&self.normal, part, &mut words);
@@ -194,6 +196,16 @@ mod tests {
         assert_ne!(a, b);
         assert_eq!(a, dictionary_version(&["ab".to_string(), "c".to_string()]));
         assert_eq!(get(&[]).unwrap().version, dictionary_version(&[]));
+    }
+
+    // 文字認識が「録」を「錄」、「費」を「费」と読んでも、日本の字で探せる（2026-12-02）
+    #[test]
+    fn ocr_variants_match_japanese_query() {
+        let tokenizer = Tokenizer::new(&[]).unwrap();
+        let words = tokenizer.index_words("登錄番号：T9011001029597 消费稅");
+        for word in tokenizer.query_words("登録番号 消費税") {
+            assert!(words.contains(&word), "{word}: {words:?}");
+        }
     }
 
     #[test]

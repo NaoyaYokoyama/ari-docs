@@ -10,3 +10,4 @@ pub mod legacy_office;
 pub mod ocr;
 pub mod pdf_ocr;
 pub mod tokenizer;
+pub mod variants;

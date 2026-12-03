@@ -129,7 +129,7 @@
 ### ファイルの中身の検索（docs の FN0202）
 
 - 取り込みバッチ（`batch/content_index.rs`、毎分 30 秒）が、変わったファイル（更新日時・サイズ・辞書の版で判断）だけを取り込む。時間差は許容する
-- 文字の取り出しは `search/extract.rs`（Excel・Word・PowerPoint・PDF・テキスト。古い `.doc`・`.ppt` は `search/legacy_office.rs` で文字だけ。FN0202-BR18）、単語の区切りは `search/tokenizer.rs`（lindera + IPADIC。普通と細かい区切りの両方）。同じ単語は `keyword` の 1 行にまとめ、`node_keyword` で結ぶ。文章そのものは保存しない（抜粋は出さない）。検索語の各単語は、登録した単語との部分一致（`LIKE '%単語%'`）で探す（区切り目のずれで見落とさないため。完全に一致した単語の多いファイルを先に並べる。`repository/search.rs` の `find_nodes_by_words`）
+- 文字の取り出しは `search/extract.rs`（Excel・Word・PowerPoint・PDF・テキスト。古い `.doc`・`.ppt` は `search/legacy_office.rs` で文字だけ。FN0202-BR18）、単語の区切りは `search/tokenizer.rs`（lindera + IPADIC。普通と細かい区切りの両方。文字認識が読んだ旧字体・簡体字は `search/variants.rs` で日本の字にそろえる。取り込みと検索語の両方）。同じ単語は `keyword` の 1 行にまとめ、`node_keyword` で結ぶ。文章そのものは保存しない（抜粋は出さない）。検索語の各単語は、登録した単語との部分一致（`LIKE '%単語%'`）で探す（区切り目のずれで見落とさないため。完全に一致した単語の多いファイルを先に並べる。`repository/search.rs` の `find_nodes_by_words`）
 - 画像の中の文字は、アプリに組み込んだ文字認識（PaddleOCR PP-OCRv6 small + ONNX Runtime。`oar-ocr`）で読む（`search/ocr.rs`・PDF はページを `hayro` で描く `search/pdf_ocr.rs`。docs の FN0202-BR14・BR15）。対象は PDF の文字の無いページ・PDF と Excel・Word・PowerPoint に貼り付けた画像・画像ファイル。モデルは `back/models/`（git に入れない。ビルドのとき `back/build_models.rs` が公式の配布元から取得し SHA-256 で確認）、配布物は exe の横の `models/`（`config.toml` の `ocr_models_dir`）。無ければ文字認識だけ飛ばす。文字認識の要るファイルは後に回して小さい順。開発用のビルドも外部の部品は最適化する（`Cargo.toml` の `profile.dev.package`）
 - Excel は セル・シート名に加えて、図形・テキストボックス・コメント（`xl/drawings`・`xl/comments`・`xl/threadedComments`）も読む。取り出し方を変えたら `search/index.rs` の `EXTRACTOR_SALT` を変える（すべてのファイルを取り込み直す）
 - 対応する形式は `search/extract.rs` の `FORMAT_GROUPS`（プレビューは `front/src/lib/previewFormats.ts`）。一覧は設定画面の「対応するファイル」（`/api/search/formats`）と docs の `10_要件定義/0030_対応するファイル.md`。形式を増やしたら docs も直す

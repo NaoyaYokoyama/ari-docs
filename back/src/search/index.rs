@@ -20,7 +20,8 @@ const TIME_BUDGET: Duration = Duration::from_secs(45);
 
 // 取り出し方の版。取り出し方を変えたら値を変える（すべてのファイルを取り込み直す）。
 // 2026-11-08: Excel の図形・コメント、文字認識（FN0202-BR14）を加えた。画像のある PDF のページを描いて読むようにした
-const EXTRACTOR_SALT: i64 = 0x4B3E_0F21_9D6A_7C59;
+// 2026-12-02: 旧字体・簡体字を日本の字にそろえるようにした（variants.rs）
+const EXTRACTOR_SALT: i64 = 0x4B3E_0F21_9D6A_7C5A;
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static LAST_RUN: RwLock<Option<RunSummary>> = RwLock::new(None);
