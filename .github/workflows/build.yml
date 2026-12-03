@@ -322,7 +322,7 @@ jobs:
         run: |
           version="${TAG#v}"
           # 利用規約（LICENSE）も同じく、この版のものに置き換える
-          for pair in "利用の手引き.pdf:dist/00_ari-works_user-guide_${version}.pdf" "導入と運用の手引き.pdf:dist/01_ari-works_admin-guide_${version}.pdf" "LICENSE:LICENSE"; do
+          for pair in "利用の手引き.pdf:dist/00_ari-works_user-guide_${version}.pdf" "導入と運用の手引き.pdf:dist/01_ari-works_admin-guide_${version}.pdf" "LICENSE:repo/LICENSE"; do
             src="${pair#*:}"
             if [ ! -f "$src" ]; then
               echo "::warning::$src がありません（トップの ${pair%%:*} を置き換えません）"
