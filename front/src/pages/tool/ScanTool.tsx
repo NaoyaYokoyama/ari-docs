@@ -1,4 +1,4 @@
-import { Check, ClipboardPaste, Copy, NotebookPen, ScanText } from "lucide-react";
+import { Check, ClipboardPaste, Copy, Monitor, NotebookPen, ScanText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -11,6 +11,7 @@ import Spinner from "@/components/common/Spinner";
 import { formatSize } from "@/lib/fileType";
 import { errorMessage } from "@/lib/format";
 import { fillTemplate } from "@/pages/content/contentTemplates";
+import FolderFileDialog from "@/pages/tool/FolderFileDialog";
 
 // 読み取れるファイル（サーバーの search/ocr.rs の IMAGE_EXTENSIONS と PDF）
 const ACCEPT = ".png,.jpg,.jpeg,.bmp,.gif,.tif,.tiff,.webp,.pdf,image/*,application/pdf";
@@ -27,6 +28,7 @@ export default function ScanTool() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState("");
   const [text, setText] = useState<string | null>(null);
@@ -108,6 +110,13 @@ export default function ScanTool() {
 
   return (
     <div className="flex flex-col gap-5">
+      <FolderFileDialog
+        open={picking}
+        title="読み取るファイルを選ぶ"
+        accept={EXTENSIONS}
+        onClose={() => setPicking(false)}
+        onChoose={([file]) => file && void read(file, file.name)}
+      />
       <p className="text-xs text-muted-foreground">
         スキャンした書類・写真・画面の写し・PDF の文字を読み取ります。読むのは ari-works のサーバー（個人用ならこの
         PC）で、外のサイトには送りません。読み取ったものはどこにも残しません
@@ -117,11 +126,11 @@ export default function ScanTool() {
         role="button"
         tabIndex={0}
         aria-label="読み取るファイルを選ぶ"
-        onClick={() => inputRef.current?.click()}
+        onClick={() => setPicking(true)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
+          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault();
-            inputRef.current?.click();
+            setPicking(true);
           }
         }}
         onDragOver={(event) => {
@@ -145,11 +154,22 @@ export default function ScanTool() {
         }
       >
         <ScanText size={24} />
-        画像か PDF をここに落とすか、押して選びます（{formatSize(MAX_BYTES)} まで）
+        押して ari-works の Folder から選ぶか、画像か PDF をここに落とします（{formatSize(MAX_BYTES)} まで）
         <span className="flex items-center gap-1 text-xs">
           <ClipboardPaste size={13} />
           画面の写しは、この画面で Ctrl+V を押すと読み取ります
         </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            inputRef.current?.click();
+          }}
+        >
+          <Monitor size={14} />
+          PC から選ぶ
+        </Button>
         <input
           ref={inputRef}
           type="file"

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, FileText, FileUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, FileUp, Monitor, Trash2 } from "lucide-react";
 import { degrees, PDFDocument } from "pdf-lib";
 import { useRef, useState } from "react";
 
@@ -9,6 +9,7 @@ import Input from "@/components/common/Input";
 import { saveBlob } from "@/lib/download";
 import { formatSize } from "@/lib/fileType";
 import { errorMessage } from "@/lib/format";
+import FolderFileDialog from "@/pages/tool/FolderFileDialog";
 import { parsePageRange } from "@/pages/tool/pdfPages";
 
 type Item = {
@@ -35,6 +36,9 @@ const MAX_TOTAL_BYTES = 500 * 1024 * 1024;
 
 let nextId = 0;
 
+// Folder から選べる PDF
+const PDF_NAME = /\.pdf$/i;
+
 // PDF をまとめる（FN1005）。PDF を並べ、使うページと回す角度を決めて、1 つの PDF にして保存する。
 // 画面の中（pdf-lib）だけで作り、サーバー・外のサイトには送らない
 export default function PdfTool() {
@@ -43,6 +47,7 @@ export default function PdfTool() {
   const [name, setName] = useState("まとめた.pdf");
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [picking, setPicking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const add = async (files: File[]) => {
@@ -138,6 +143,14 @@ export default function PdfTool() {
 
   return (
     <div className="flex flex-col gap-5">
+      <FolderFileDialog
+        open={picking}
+        title="まとめる PDF を選ぶ"
+        accept={PDF_NAME}
+        multiple
+        onClose={() => setPicking(false)}
+        onChoose={(files) => void add(files)}
+      />
       <p className="text-xs text-muted-foreground">
         PDF を合わせる・ページを抜き出す・回すことができます。この画面の中だけで作り、サーバーや外のサイトには送りません
       </p>
@@ -145,11 +158,11 @@ export default function PdfTool() {
       <div
         role="button"
         tabIndex={0}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => setPicking(true)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
+          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault();
-            inputRef.current?.click();
+            setPicking(true);
           }
         }}
         onDragOver={(event) => {
@@ -170,7 +183,18 @@ export default function PdfTool() {
         }
       >
         <FileUp size={24} />
-        PDF をここに落とすか、押して選びます（いくつでも）
+        押して ari-works の Folder から選ぶか、PDF をここに落とします（いくつでも）
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            inputRef.current?.click();
+          }}
+        >
+          <Monitor size={14} />
+          PC から選ぶ
+        </Button>
         <input
           ref={inputRef}
           type="file"

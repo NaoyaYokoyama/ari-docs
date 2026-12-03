@@ -1,4 +1,4 @@
-import { Download, FileSearch, FileText } from "lucide-react";
+import { Download, FileSearch, FileText, Monitor } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -19,6 +19,7 @@ import {
   SAMPLE_BYTES,
   toUtf8WithBom,
 } from "@/pages/tool/encoding";
+import FolderFileDialog from "@/pages/tool/FolderFileDialog";
 
 type Item = {
   id: number;
@@ -46,6 +47,7 @@ export default function EncodingTool() {
   const { showMessage } = useApp();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   // 選んだファイルを読む文字コード（手で選び直したとき。null なら判定したもの）
@@ -114,6 +116,13 @@ export default function EncodingTool() {
 
   return (
     <div className="flex flex-col gap-5">
+      <FolderFileDialog
+        open={picking}
+        title="調べるファイルを選ぶ"
+        multiple
+        onClose={() => setPicking(false)}
+        onChoose={(files) => void add(files)}
+      />
       <p className="text-xs text-muted-foreground">
         ファイルの文字コード（UTF-8・Shift_JIS など）と改行を調べます。この画面の中だけで調べ、サーバーや外のサイトには送りません
       </p>
@@ -122,11 +131,11 @@ export default function EncodingTool() {
         role="button"
         tabIndex={0}
         aria-label="調べるファイルを選ぶ"
-        onClick={() => inputRef.current?.click()}
+        onClick={() => setPicking(true)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
+          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault();
-            inputRef.current?.click();
+            setPicking(true);
           }
         }}
         onDragOver={(event) => {
@@ -147,7 +156,18 @@ export default function EncodingTool() {
         }
       >
         <FileSearch size={24} />
-        ファイルをここに落とすか、押して選びます（いくつでも）
+        押して ari-works の Folder から選ぶか、ファイルをここに落とします（いくつでも）
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            inputRef.current?.click();
+          }}
+        >
+          <Monitor size={14} />
+          PC から選ぶ
+        </Button>
         <input
           ref={inputRef}
           type="file"

@@ -102,3 +102,21 @@ test("文字コードを調べる", async ({ page }) => {
   await list.getByRole("button", { name: /新しい\.csv/ }).click();
   await expect(page.getByLabel("中身")).toContainText("りんご,3");
 });
+
+// Tool のファイルは、はじめは ari-works の Folder から選ぶ（FN1001-BR04）
+test("Folder のファイルの文字コードを調べる", async ({ page }) => {
+  await page.goto("/folder");
+  const sjis = Buffer.from([0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea, 0x83, 0x65, 0x83, 0x58, 0x83, 0x67]);
+  await page.locator("input[type=file]").first().setInputFiles({ name: "取引先一覧.csv", mimeType: "text/csv", buffer: sjis });
+  await expect(page.getByRole("row", { name: /取引先一覧\.csv/ })).toBeVisible();
+
+  await page.goto("/tool?tool=encoding");
+  await page.getByRole("button", { name: "調べるファイルを選ぶ" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /取引先一覧\.csv/ }).click();
+  await dialog.getByRole("button", { name: "1 件を使う" }).click();
+  await expect(dialog).toHaveCount(0);
+  const list = page.getByRole("list", { name: "調べたファイル" });
+  await expect(list.getByRole("button", { name: /取引先一覧\.csv.*Shift_JIS/ })).toBeVisible();
+  await expect(page.getByLabel("中身")).toHaveText("日本語テスト");
+});
