@@ -17,7 +17,6 @@ import Button from "@/components/common/Button";
 import EmptyState from "@/components/common/EmptyState";
 import Kbd from "@/components/common/Kbd";
 import Spinner from "@/components/common/Spinner";
-import { type AriLink, parseAriLink } from "@/lib/ariLink";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import Backlinks from "@/pages/content/Backlinks";
 import ContentHeader from "@/pages/content/ContentHeader";
@@ -32,18 +31,18 @@ import EditingNoticeBar from "@/pages/content/EditingNoticeBar";
 import ExportView from "@/pages/content/ExportView";
 import FolderNameDialog from "@/pages/content/FolderNameDialog";
 import HistoryDialog from "@/pages/content/HistoryDialog";
-import { DIAGRAM_GUIDE_EVENT, type MarkdownCommandId } from "@/pages/content/markdown/commands";
+import { DIAGRAM_GUIDE_EVENT } from "@/pages/content/markdown/commands";
 import type { MarkdownEditorHandle } from "@/pages/content/markdown/editorHandle";
 import { resizeImage } from "@/pages/content/markdown/imageSize";
 import MarkdownToolbar from "@/pages/content/MarkdownToolbar";
 import MoveDialog from "@/pages/content/MoveDialog";
 import { todayNoteId } from "@/pages/content/todayNote";
-import { isImageFile, useContentEditor } from "@/pages/content/useContentEditor";
+import { useContentEditor } from "@/pages/content/useContentEditor";
 import { useContentExport } from "@/pages/content/useContentExport";
 import { useContentFolders } from "@/pages/content/useContentFolders";
 import { useEditingNotice } from "@/pages/content/useEditingNotice";
 import { rememberOpened, syncRecent } from "@/quickOpen/recent";
-import { isShortcut, SHORTCUT, type Shortcut } from "@/shortcut/shortcut";
+import { SHORTCUT } from "@/shortcut/shortcut";
 import { useFocusNavigation } from "@/shortcut/useFocusNavigation";
 import { usePageShortcuts } from "@/shortcut/usePageShortcuts";
 import type { ContentFolder } from "@/types/contentFolder";
@@ -55,18 +54,6 @@ const VimEditor = lazy(() => import("@/vim/VimEditor"));
 const VisualEditor = lazy(() => import("@/pages/content/visual/VisualEditor"));
 
 type Mode = EditorMode;
-
-
-// 本文の書式のキー（FN0404-BR04）
-const FORMAT_SHORTCUTS: [Shortcut, MarkdownCommandId][] = [
-  [SHORTCUT.MD_BOLD, "bold"],
-  [SHORTCUT.MD_ITALIC, "italic"],
-  [SHORTCUT.MD_STRIKE, "strike"],
-  [SHORTCUT.MD_CODE, "code"],
-  [SHORTCUT.MD_LINK, "link"],
-  [SHORTCUT.MD_FORMAT_TABLE, "formatTable"],
-];
-
 
 type Props = {
   kind: ContentKind;
@@ -386,7 +373,7 @@ export default function ContentPage({ kind }: Props) {
 
 
   // 本文の書き換え（書式のボタン・キー・画像・ari:// のリンク。FN0404）
-  const { editorHandle, runCommand, insertDiagramCode, addImages, pasteAriLinks } = useContentEditor({
+  const { runCommand, insertDiagramCode, addImages, editorAreaHandlers } = useContentEditor({
     kind,
     enabled: !!selected && mode !== "preview",
     codeMirrorEditor: vimEditor || visualEditor,
@@ -593,56 +580,8 @@ export default function ContentPage({ kind }: Props) {
               data-color-mode={colorMode}
               // Vim モードの i（書き始める）で本文に移る
               data-vim-insert
-              // 書式のキー（Ctrl+B など）。本文のエディタより先に受ける
-              onKeyDownCapture={(event) => {
-                if (mode === "preview" || event.nativeEvent.isComposing || !editorHandle()?.acceptsShortcuts()) {
-                  return;
-                }
-                const found = FORMAT_SHORTCUTS.find(([shortcut]) => isShortcut(event.nativeEvent, shortcut));
-                if (found) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  runCommand(found[1]);
-                }
-              }}
-              // 画像の貼り付け。文字も一緒に入っているとき（Excel のセルの写しなど）は文字を貼る
-              onPasteCapture={(event) => {
-                // ari-works の中のリンクだけを貼ったとき（1 行に 1 つ）
-                const lines = event.clipboardData
-                  .getData("text/plain")
-                  .split(/\r?\n/)
-                  .map((line) => line.trim())
-                  .filter(Boolean);
-                const links = lines.map(parseAriLink);
-                if (mode !== "preview" && lines.length > 0 && links.every((link) => link !== null)) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  void pasteAriLinks(links as AriLink[]);
-                  return;
-                }
-                const files = [...event.clipboardData.files].filter(isImageFile);
-                if (mode === "preview" || files.length === 0 || event.clipboardData.getData("text/plain")) {
-                  return;
-                }
-                event.preventDefault();
-                event.stopPropagation();
-                void addImages(files, "画像");
-              }}
-              onDragOverCapture={(event) => {
-                if (mode !== "preview" && event.dataTransfer.types.includes("Files")) {
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "copy";
-                }
-              }}
-              onDropCapture={(event) => {
-                const files = [...event.dataTransfer.files];
-                if (mode === "preview" || files.length === 0) {
-                  return;
-                }
-                event.preventDefault();
-                event.stopPropagation();
-                void addImages(files);
-              }}
+              // 書式のキー・画像やリンクの貼り付け・画像のドロップ（FN0404）
+              {...editorAreaHandlers}
             >
               <ImageResizeContext.Provider value={resizeImageTo}>
               {vimEditor && mode !== "preview" ? (

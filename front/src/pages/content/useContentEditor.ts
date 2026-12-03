@@ -1,19 +1,30 @@
-import type { RefObject } from "react";
+import type { ClipboardEvent, DragEvent, KeyboardEvent, RefObject } from "react";
 
 import { uploadContentImage } from "@/api/contentImage";
 import { getNote } from "@/api/note";
 import { getWiki } from "@/api/wiki";
 import { useApp } from "@/app/AppContext";
-import { type AriLink, ariLinkLabel, toAriLink } from "@/lib/ariLink";
+import { type AriLink, ariLinkLabel, parseAriLink, toAriLink } from "@/lib/ariLink";
 import { formatSize } from "@/lib/fileType";
 import { errorMessage } from "@/lib/format";
 import { compressImage, DEFAULT_COMPRESS } from "@/lib/imageCompress";
 import type { ContentKind } from "@/pages/content/contentKinds";
 import { insertImages, insertMermaid, type MarkdownCommandId, runMarkdownCommand } from "@/pages/content/markdown/commands";
 import { type MarkdownEditorHandle, textareaHandle } from "@/pages/content/markdown/editorHandle";
+import { isShortcut, SHORTCUT, type Shortcut } from "@/shortcut/shortcut";
+
+// 本文の書式のキー（FN0404-BR04）
+const FORMAT_SHORTCUTS: [Shortcut, MarkdownCommandId][] = [
+  [SHORTCUT.MD_BOLD, "bold"],
+  [SHORTCUT.MD_ITALIC, "italic"],
+  [SHORTCUT.MD_STRIKE, "strike"],
+  [SHORTCUT.MD_CODE, "code"],
+  [SHORTCUT.MD_LINK, "link"],
+  [SHORTCUT.MD_FORMAT_TABLE, "formatTable"],
+];
 
 // 画像のファイルだけ（SVG は受け取らない）
-export const isImageFile = (file: File) => /^image\/(png|jpeg|gif|webp|bmp)$/.test(file.type);
+const isImageFile = (file: File) => /^image\/(png|jpeg|gif|webp|bmp)$/.test(file.type);
 
 type Options = {
   kind: ContentKind;
@@ -123,5 +134,62 @@ export function useContentEditor({ kind, enabled, codeMirrorEditor, codeMirrorHa
     handle.apply({ from, to, insert: text, selectFrom: from + text.length, selectTo: from + text.length });
   };
 
-  return { editorHandle, runCommand, insertDiagramCode, addImages, pasteAriLinks };
+  // 本文の枠に付ける受け取り（本文のエディタより先に受ける）。書けないとき（プレビュー）は何もしない
+  const editorAreaHandlers = {
+    // 書式のキー（Ctrl+B など）
+    onKeyDownCapture: (event: KeyboardEvent) => {
+      if (!enabled || event.nativeEvent.isComposing || !editorHandle()?.acceptsShortcuts()) {
+        return;
+      }
+      const found = FORMAT_SHORTCUTS.find(([shortcut]) => isShortcut(event.nativeEvent, shortcut));
+      if (found) {
+        event.preventDefault();
+        event.stopPropagation();
+        runCommand(found[1]);
+      }
+    },
+    // ari-works の中のリンクだけ（1 行に 1 つ）なら名前付きのリンクに、画像だけなら画像にする。
+    // 文字も一緒に入っているとき（Excel のセルの写しなど）は文字を貼る（エディタに任せる）
+    onPasteCapture: (event: ClipboardEvent) => {
+      if (!enabled) {
+        return;
+      }
+      const lines = event.clipboardData
+        .getData("text/plain")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const links = lines.map(parseAriLink);
+      if (lines.length > 0 && links.every((link) => link !== null)) {
+        event.preventDefault();
+        event.stopPropagation();
+        void pasteAriLinks(links as AriLink[]);
+        return;
+      }
+      const files = [...event.clipboardData.files].filter(isImageFile);
+      if (files.length === 0 || event.clipboardData.getData("text/plain")) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      void addImages(files, "画像");
+    },
+    onDragOverCapture: (event: DragEvent) => {
+      if (enabled && event.dataTransfer.types.includes("Files")) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+      }
+    },
+    onDropCapture: (event: DragEvent) => {
+      const files = [...event.dataTransfer.files];
+      if (!enabled || files.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      void addImages(files);
+    },
+  };
+
+  return { runCommand, insertDiagramCode, addImages, editorAreaHandlers };
 }
