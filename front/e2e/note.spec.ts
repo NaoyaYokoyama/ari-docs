@@ -85,3 +85,25 @@ test("テンプレートから Note を作る", async ({ page }) => {
   await expect(page.getByText("Noteを作成しました")).toBeVisible();
   await expect(page.getByRole("main")).toContainText("わかったこと");
 });
+
+// 図の書き方の手引き（FN0404-BR12）: 書式の「図」から開き、種類を選んで例を本文に入れる
+test("図の書き方を見て、例を入れる", async ({ page }) => {
+  await page.goto("/note");
+  await page.getByRole("button", { name: "新しいNote", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "タイトル" }).fill("図の練習");
+  await dialog.getByRole("button", { name: "作成" }).click();
+  await expect(page.getByText("Noteを作成しました")).toBeVisible();
+
+  await page.getByRole("textbox", { name: "本文" }).click();
+  await page.getByRole("button", { name: "図", exact: true }).click();
+  await page.getByRole("menuitem", { name: "図の書き方を見る" }).click();
+  const guide = page.getByRole("dialog");
+  await guide.getByRole("button", { name: /^シーケンス図/ }).click();
+  await expect(guide.getByRole("table", { name: "よく使う書き方" })).toContainText("participant");
+  await expect(guide.getByLabel("図の見本").locator("svg")).toBeVisible();
+  await guide.getByRole("button", { name: "この例を入れる" }).click();
+  await expect(guide).toHaveCount(0);
+  // 見たまま書くエディタでは図として描かれるので、図の中の文字で確かめる
+  await expect(page.getByRole("textbox", { name: "本文" })).toContainText("請求書の発行を頼む");
+});

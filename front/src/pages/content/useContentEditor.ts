@@ -9,7 +9,7 @@ import { formatSize } from "@/lib/fileType";
 import { errorMessage } from "@/lib/format";
 import { compressImage, DEFAULT_COMPRESS } from "@/lib/imageCompress";
 import type { ContentKind } from "@/pages/content/contentKinds";
-import { insertImages, type MarkdownCommandId, runMarkdownCommand } from "@/pages/content/markdown/commands";
+import { insertImages, insertMermaid, type MarkdownCommandId, runMarkdownCommand } from "@/pages/content/markdown/commands";
 import { type MarkdownEditorHandle, textareaHandle } from "@/pages/content/markdown/editorHandle";
 
 // 画像のファイルだけ（SVG は受け取らない）
@@ -50,6 +50,14 @@ export function useContentEditor({ kind, enabled, codeMirrorEditor, codeMirrorHa
       return;
     }
     handle.apply(change);
+  };
+
+  // 図の書き方の手引き（FN0404-BR12）の例を、カーソルの所に入れる
+  const insertDiagramCode = (code: string) => {
+    const handle = enabled ? editorHandle() : null;
+    if (handle) {
+      handle.apply(insertMermaid(handle.read(), code));
+    }
   };
 
   // 画像を縮小して保存し、カーソルの所に ![説明](URL) を入れる（FN0404-BR02）
@@ -115,5 +123,5 @@ export function useContentEditor({ kind, enabled, codeMirrorEditor, codeMirrorHa
     handle.apply({ from, to, insert: text, selectFrom: from + text.length, selectTo: from + text.length });
   };
 
-  return { editorHandle, runCommand, addImages, pasteAriLinks };
+  return { editorHandle, runCommand, insertDiagramCode, addImages, pasteAriLinks };
 }

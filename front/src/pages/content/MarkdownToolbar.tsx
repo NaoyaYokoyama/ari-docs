@@ -1,5 +1,6 @@
 import {
   Bold,
+  BookOpen,
   Code,
   GitBranch,
   Heading,
@@ -61,9 +62,11 @@ const BUTTON =
 type Props = {
   onCommand: (id: MarkdownCommandId) => void;
   onImages: (files: File[]) => void;
+  // 図の書き方の手引きを開く（FN0404-BR12）
+  onDiagramGuide: () => void;
 };
 
-export default function MarkdownToolbar({ onCommand, onImages }: Props) {
+export default function MarkdownToolbar({ onCommand, onImages, onDiagramGuide }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const hints = useHintsEnabled();
   // 図のテンプレートのメニューを開く位置（FN0404-BR09）
@@ -130,11 +133,15 @@ export default function MarkdownToolbar({ onCommand, onImages }: Props) {
       <ContextMenu
         position={diagramMenu}
         onClose={() => setDiagramMenu(null)}
-        items={(Object.keys(DIAGRAMS) as DiagramKind[]).map((kind) => ({
-          label: `${DIAGRAMS[kind].label}（${DIAGRAMS[kind].hint}）`,
-          icon: GitBranch,
-          onSelect: () => onCommand(`diagram:${kind}`),
-        }))}
+        items={[
+          ...(Object.keys(DIAGRAMS) as DiagramKind[]).map((kind) => ({
+            label: `${DIAGRAMS[kind].label}（${DIAGRAMS[kind].hint}）`,
+            icon: GitBranch,
+            onSelect: () => onCommand(`diagram:${kind}`),
+          })),
+          "separator",
+          { label: "図の書き方を見る", icon: BookOpen, onSelect: onDiagramGuide },
+        ]}
       />
       <input
         ref={fileRef}

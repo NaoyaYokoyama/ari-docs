@@ -27,11 +27,12 @@ import ContentSidebar, { type MoveTarget } from "@/pages/content/ContentSidebar"
 import { TEMPLATE_FOLDER } from "@/pages/content/contentTemplates";
 import { folderPath } from "@/pages/content/contentTree";
 import CreateContentDialog from "@/pages/content/CreateContentDialog";
+import DiagramGuideDialog from "@/pages/content/DiagramGuideDialog";
 import EditingNoticeBar from "@/pages/content/EditingNoticeBar";
 import ExportView from "@/pages/content/ExportView";
 import FolderNameDialog from "@/pages/content/FolderNameDialog";
 import HistoryDialog from "@/pages/content/HistoryDialog";
-import type { MarkdownCommandId } from "@/pages/content/markdown/commands";
+import { DIAGRAM_GUIDE_EVENT, type MarkdownCommandId } from "@/pages/content/markdown/commands";
 import type { MarkdownEditorHandle } from "@/pages/content/markdown/editorHandle";
 import { resizeImage } from "@/pages/content/markdown/imageSize";
 import MarkdownToolbar from "@/pages/content/MarkdownToolbar";
@@ -77,6 +78,8 @@ export default function ContentPage({ kind }: Props) {
   const { user, showMessage, showConfirm, isDirty, setIsDirty } = useApp();
   // 変更履歴を開いている（FN0402）
   const [historyOpen, setHistoryOpen] = useState(false);
+  // 図の書き方の手引き（FN0404-BR12）
+  const [diagramGuideOpen, setDiagramGuideOpen] = useState(false);
   const { resolved: colorMode } = useTheme();
   // Vim モードで「本文も Vim で編集する」なら、本文を Vim のエディタにする（FN0702-BR07）
   const vimSettings = useVimSettings();
@@ -174,6 +177,13 @@ export default function ContentPage({ kind }: Props) {
       setLoadingId("");
     }
   };
+
+  // 見たまま書くエディタの / のメニューの「図の書き方を見る」（FN0404-BR12）
+  useEffect(() => {
+    const openGuide = () => setDiagramGuideOpen(true);
+    window.addEventListener(DIAGRAM_GUIDE_EVENT, openGuide);
+    return () => window.removeEventListener(DIAGRAM_GUIDE_EVENT, openGuide);
+  }, []);
 
   // 初期表示と、ホーム・お気に入りから開いたとき
   useEffect(() => {
@@ -376,7 +386,7 @@ export default function ContentPage({ kind }: Props) {
 
 
   // 本文の書き換え（書式のボタン・キー・画像・ari:// のリンク。FN0404）
-  const { editorHandle, runCommand, addImages, pasteAriLinks } = useContentEditor({
+  const { editorHandle, runCommand, insertDiagramCode, addImages, pasteAriLinks } = useContentEditor({
     kind,
     enabled: !!selected && mode !== "preview",
     codeMirrorEditor: vimEditor || visualEditor,
@@ -567,7 +577,13 @@ export default function ContentPage({ kind }: Props) {
             {exporting && <ExportView content={selected.content} onReady={exportReady} />}
             <EditingNoticeBar notice={editingNotice} isDirty={isDirty} />
 
-            {mode !== "preview" && <MarkdownToolbar onCommand={runCommand} onImages={(files) => void addImages(files)} />}
+            {mode !== "preview" && (
+              <MarkdownToolbar
+                onCommand={runCommand}
+                onImages={(files) => void addImages(files)}
+                onDiagramGuide={() => setDiagramGuideOpen(true)}
+              />
+            )}
 
             <div
               ref={editorRef}
@@ -708,6 +724,11 @@ export default function ContentPage({ kind }: Props) {
         )}
       </main>
 
+      <DiagramGuideDialog
+        open={diagramGuideOpen}
+        onClose={() => setDiagramGuideOpen(false)}
+        onInsert={selected && mode !== "preview" ? insertDiagramCode : null}
+      />
       <HistoryDialog
         kind={kind.kind}
         contentId={historyOpen && selected ? selected.id : null}

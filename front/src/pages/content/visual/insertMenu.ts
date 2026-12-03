@@ -6,6 +6,7 @@ import { getPreferences } from "@/app/preferences";
 import { type AriLink, toAriLink } from "@/lib/ariLink";
 import {
   type Change,
+  DIAGRAM_GUIDE_EVENT,
   type DiagramKind,
   DIAGRAMS,
   insertBlock,
@@ -122,6 +123,16 @@ const SLASH_ITEMS: SlashItem[] = [
     section: "図",
     insert: command(`diagram:${kind}`),
   })),
+  {
+    label: "図の書き方を見る",
+    detail: "手引き",
+    keywords: "diagram mermaid zu guide help kakikata tebiki",
+    section: "図",
+    insert: () => {
+      window.dispatchEvent(new Event(DIAGRAM_GUIDE_EVENT));
+      return null;
+    },
+  },
 ];
 
 const SECTIONS = { 書式: { name: "書式", rank: 0 }, 部品: { name: "部品", rank: 1 }, 図: { name: "図", rank: 2 } };

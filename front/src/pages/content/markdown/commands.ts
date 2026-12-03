@@ -96,6 +96,15 @@ export const DIAGRAMS: Record<DiagramKind, { label: string; hint: string; templa
   },
 };
 
+// 図の書き方の手引き（FN0404-BR12）を開く合図。見たまま書くエディタの / のメニューから送り、ContentPage が受ける
+export const DIAGRAM_GUIDE_EVENT = "ari:diagram-guide";
+
+// 書いた図（mermaid）を ```mermaid の囲みごと入れる。入れた後は図の後ろにカーソルを置く
+export function insertMermaid(selection: Selection, code: string): Change {
+  const block = "```mermaid\n" + code.replace(/\n+$/, "") + "\n```";
+  return insertBlock(selection, block, [block.length, block.length]);
+}
+
 function insertDiagram(selection: Selection, kind: DiagramKind): Change {
   const diagram = DIAGRAMS[kind];
   const block = "```mermaid\n" + diagram.template() + "\n```";
