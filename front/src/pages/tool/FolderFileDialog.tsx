@@ -5,6 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { downloadNode, getNodes } from "@/api/node";
 import { useApp } from "@/app/AppContext";
 import { useDesktop } from "@/app/DesktopContext";
+import { personalSettingsChanged } from "@/app/personalSettings";
 import Button from "@/components/common/Button";
 import Dialog from "@/components/common/Dialog";
 import Spinner from "@/components/common/Spinner";
@@ -37,6 +38,7 @@ function readLast(key: string) {
 
 function writeLast(key: string, path: string) {
   writeStorage(key, path);
+  personalSettingsChanged();
 }
 
 // Tool で使うファイルを ari-works の Folder から選ぶ・作ったものの保存先を選ぶ（FN1001-BR04）

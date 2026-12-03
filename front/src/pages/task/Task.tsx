@@ -14,6 +14,7 @@ import {
   updateTask,
 } from "@/api/task";
 import { useApp } from "@/app/AppContext";
+import { personalSettingsChanged } from "@/app/personalSettings";
 import { usePreferences } from "@/app/preferences";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
@@ -104,11 +105,13 @@ export default function Task() {
   const changeView = (next: View) => {
     setView(next);
     writeStorage(VIEW_KEY, next);
+    personalSettingsChanged();
   };
 
   const changeSort = (next: ListSort) => {
     setSort(next);
     writeStorageJson(SORT_KEY, next);
+    personalSettingsChanged();
   };
 
   // Ctrl+N で追加の欄へ

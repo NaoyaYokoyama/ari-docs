@@ -2,6 +2,7 @@ import { CircleCheck, DatabaseBackup, FolderUp, Laptop, Users, X } from "lucide-
 import { useState } from "react";
 
 import { useApp } from "@/app/AppContext";
+import { personalSettingsChanged } from "@/app/personalSettings";
 import { linkHandlers } from "@/app/tabs";
 import { useGuardedNavigate } from "@/app/useGuardedNavigate";
 import { readStorage, writeStorage } from "@/lib/storage";
@@ -22,6 +23,7 @@ export default function HomeGettingStarted() {
   }
   const close = () => {
     writeStorage(DISMISS_KEY, "1");
+    personalSettingsChanged();
     setHidden(true);
   };
   const steps = [
