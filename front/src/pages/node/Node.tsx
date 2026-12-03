@@ -69,7 +69,7 @@ function Node() {
   const filesHere = !shared;
 
   const [createOpen, setCreateOpen] = useState(false);
-  // フォルダのひな形から作る（FN0301-BR43）
+  // フォルダのテンプレートから作る（FN0301-BR43）
   const [templateOpen, setTemplateOpen] = useState(false);
   const [nodeOpen, setNodeOpen] = useState(false);
   const [path, setPath] = useState(parentPath(initialNodePath));

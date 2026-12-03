@@ -12,7 +12,8 @@ import { errorMessage } from "@/lib/format";
 import type { Node } from "@/types/node";
 import { NodeType } from "@/types/nodeType";
 
-// フォルダのひな形（FN0301-BR43）。一番上の「ひな形」フォルダの中のフォルダを、中のフォルダ・ファイルごと今のフォルダへ写す
+// フォルダのテンプレート（FN0301-BR43）。一番上の「ひな形」フォルダの中のフォルダを、中のフォルダ・ファイルごと今のフォルダへ写す。
+// フォルダの名前は、前の版から使っている人のフォルダをそのまま使えるよう「ひな形」のまま
 export const FOLDER_TEMPLATE_ROOT = "ひな形";
 
 type Props = {
@@ -66,30 +67,30 @@ export default function FolderTemplateDialog({ open, currentPath, onClose, onCre
       if (copied && copied !== target) {
         await renameNode(currentPath, copied, target);
       }
-      showMessage("info", `ひな形「${chosen.name}」から「${target}」を作りました`);
+      showMessage("info", `テンプレート「${chosen.name}」から「${target}」を作りました`);
       onCreated(target);
     } catch (error) {
-      showMessage("error", errorMessage(error, "ひな形から作れませんでした"));
+      showMessage("error", errorMessage(error, "テンプレートから作れませんでした"));
     } finally {
       setBusy(false);
     }
   };
 
-  // 「ひな形」フォルダが無ければ作る
+  // テンプレートを置くフォルダが無ければ作る
   const createRoot = async () => {
     try {
       await createNode("", NodeType.Folder, FOLDER_TEMPLATE_ROOT);
-      showMessage("info", "一番上に「ひな形」フォルダを作りました。中に、ひな形にしたいフォルダを作ってください");
+      showMessage("info", `一番上に「${FOLDER_TEMPLATE_ROOT}」フォルダを作りました。中に、テンプレートにしたいフォルダを作ってください`);
       onClose();
     } catch (error) {
-      showMessage("error", errorMessage(error, "「ひな形」フォルダを作れませんでした"));
+      showMessage("error", errorMessage(error, `「${FOLDER_TEMPLATE_ROOT}」フォルダを作れませんでした`));
     }
   };
 
   return (
     <Dialog
       open={open}
-      title="ひな形から作る"
+      title="テンプレートから作る"
       description={`一番上の「${FOLDER_TEMPLATE_ROOT}」フォルダの中のフォルダを、中のフォルダ・ファイルごと「folder/${currentPath}」へ写します`}
       onClose={onClose}
       footer={
@@ -112,7 +113,7 @@ export default function FolderTemplateDialog({ open, currentPath, onClose, onCre
             {missing
               ? `一番上に「${FOLDER_TEMPLATE_ROOT}」フォルダがありません。`
               : `「${FOLDER_TEMPLATE_ROOT}」フォルダの中にフォルダがありません。`}
-            「{FOLDER_TEMPLATE_ROOT}」の中に、ひな形にしたいフォルダ（例: 案件/見積・契約・納品）を作ると、ここに出ます。
+            「{FOLDER_TEMPLATE_ROOT}」の中に、テンプレートにしたいフォルダ（例: 案件/見積・契約・納品）を作ると、ここに出ます。
           </p>
           {missing && (
             <Button variant="secondary" size="sm" onClick={() => void createRoot()}>
@@ -122,7 +123,7 @@ export default function FolderTemplateDialog({ open, currentPath, onClose, onCre
         </div>
       ) : (
         <div className="space-y-3">
-          <ul className="max-h-60 space-y-1 overflow-y-auto" role="listbox" aria-label="ひな形">
+          <ul className="max-h-60 space-y-1 overflow-y-auto" role="listbox" aria-label="テンプレート">
             {templates.map((node) => (
               <li key={node.path}>
                 <button

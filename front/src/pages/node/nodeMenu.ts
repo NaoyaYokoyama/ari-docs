@@ -64,7 +64,7 @@ type MenuContext = {
   redo: () => void;
   redoLabel: string;
   create: (type: NodeType) => void;
-  // フォルダのひな形から作る（FN0301-BR43）
+  // フォルダのテンプレートから作る（FN0301-BR43）
   createFromTemplate: () => void;
   uploadFiles: () => void;
   uploadFolder: () => void;
@@ -193,7 +193,7 @@ export function backgroundMenu(context: MenuContext): ContextMenuItem[] {
   return [
     { label: "新しいフォルダ", icon: FolderPlus, shortcut: shortcutLabel(SHORTCUT.CREATE), onSelect: () => context.create(NodeType.Folder) },
     { label: "新しいファイル", icon: FilePlus, onSelect: () => context.create(NodeType.File) },
-    { label: "ひな形から作る...", icon: LayoutTemplate, onSelect: context.createFromTemplate },
+    { label: "テンプレートから作る...", icon: LayoutTemplate, onSelect: context.createFromTemplate },
     { label: "ファイルをアップロード", icon: Upload, onSelect: context.uploadFiles },
     { label: "フォルダをアップロード", icon: FolderUp, onSelect: context.uploadFolder },
     "separator",
