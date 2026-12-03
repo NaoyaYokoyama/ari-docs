@@ -37,11 +37,13 @@ import TrashView from "@/pages/node/TrashView";
 import UploadConflictDialog from "@/pages/node/UploadConflictDialog";
 import { useNodeActions } from "@/pages/node/useNodeActions";
 import { useNodeShortcuts } from "@/pages/node/useNodeShortcuts";
+import { useNodeTarget } from "@/pages/node/useNodeTarget";
 import { useNodeUpload } from "@/pages/node/useNodeUpload";
+import { useVisualKeys } from "@/pages/node/useVisualKeys";
 import VersionsDialog from "@/pages/node/VersionsDialog";
 import { useMakeTask } from "@/pages/task/useMakeTask";
-import { forgetOpened, rememberOpened } from "@/quickOpen/recent";
-import { isTyping, SHORTCUT } from "@/shortcut/shortcut";
+import { rememberOpened } from "@/quickOpen/recent";
+import { SHORTCUT } from "@/shortcut/shortcut";
 import { usePageShortcuts } from "@/shortcut/usePageShortcuts";
 import type { Node as NodeItem } from "@/types/node";
 import { NodeType } from "@/types/nodeType";
@@ -49,11 +51,6 @@ import { inSidebar } from "@/vim/panes";
 import { useVimHandlers } from "@/vim/vimHandlers";
 
 type Menu = { position: { x: number; y: number }; node: NodeItem | null };
-
-// 探して開く（FN0003）から来たときの動き。open: フォルダは中を開き、ファイルはアプリで開く。select: 選ぶだけ（場所を示す）。
-// 無ければ（お気に入り・検索から）フォルダは中を開き、ファイルは詳細を開く
-// go: 場所の入力（FN0301-BR40）。フォルダは中へ、ファイルは選ぶ
-type NodeAction = "open" | "select" | "go";
 
 // フォルダ画面（SCR0301）。一覧・ツリー・ゴミ箱と、各ダイアログ・メニューをまとめる
 function Node() {
@@ -78,8 +75,6 @@ function Node() {
   const [selected, setSelected] = useState<Set<string>>(
     new Set(initialNodePath ? [initialNodePath] : []),
   );
-  const [targetPath, setTargetPath] = useState(initialNodePath);
-  const [targetAction, setTargetAction] = useState<NodeAction | undefined>(location.state?.nodeAction);
   // Vim モードの範囲選択（V。FN0702）
   const [visual, setVisual] = useState(false);
   const [renamingPath, setRenamingPath] = useState("");
@@ -168,6 +163,42 @@ function Node() {
     setRenamingPath("");
   }, [desktop?.place.id]);
 
+  const actions = useNodeActions({ currentPath, remote: !filesHere, setSelected, refresh, navigateTo });
+
+  // 開く。ファイルは探して開く（FN0003）の「最近開いたもの」に残す
+  const openNode = (node: NodeItem) => {
+    if (node.nodeType !== NodeType.Folder) {
+      rememberOpened(user?.userId, {
+        kind: "file",
+        id: "",
+        name: node.name,
+        location: parentPath(node.path),
+        path: node.path,
+      });
+    }
+    void actions.open(node);
+  };
+  const { progress, conflict, upload } = useNodeUpload({ currentPath, nodes, refresh });
+
+  const openDetails = useCallback((node: NodeItem) => {
+    setSelected(new Set([node.path]));
+    setDetailNode(node);
+    setNodeOpen(true);
+  }, []);
+
+  // 探して開く・お気に入り・検索・場所の入力から来たものを、親フォルダを読み込んだあとに開く・選ぶ
+  const goTo = useNodeTarget({
+    initialPath: initialNodePath,
+    initialAction: location.state?.nodeAction,
+    nodes,
+    loading,
+    currentPath,
+    navigateTo,
+    setSelected,
+    open: openNode,
+    openDetails,
+  });
+
   // 場所の入力（FN0301-BR40）。ari:// のリンクか、folder からのパス（先頭の folder/ は無くてもよい）
   const [addressRequest, setAddressRequest] = useState(0);
   const openAriLink = useOpenAriLink();
@@ -199,83 +230,9 @@ function Node() {
       return true;
     }
     // 親フォルダを開き、読み込んだらフォルダは中へ・ファイルは選ぶ（無ければお知らせ）
-    navigateTo(parentPath(path));
-    setSelected(new Set([path]));
-    setTargetPath(path);
-    setTargetAction("go");
+    goTo(path, "go");
     return true;
   };
-
-  const actions = useNodeActions({ currentPath, remote: !filesHere, setSelected, refresh, navigateTo });
-
-  // 開く。ファイルは探して開く（FN0003）の「最近開いたもの」に残す
-  const openNode = (node: NodeItem) => {
-    if (node.nodeType !== NodeType.Folder) {
-      rememberOpened(user?.userId, {
-        kind: "file",
-        id: "",
-        name: node.name,
-        location: parentPath(node.path),
-        path: node.path,
-      });
-    }
-    void actions.open(node);
-  };
-  const { progress, conflict, upload } = useNodeUpload({ currentPath, nodes, refresh });
-
-  const openDetails = useCallback((node: NodeItem) => {
-    setSelected(new Set([node.path]));
-    setDetailNode(node);
-    setNodeOpen(true);
-  }, []);
-
-  // 同じ画面のまま、探して開く（FN0003）などからほかのものを開いたとき。最初に開いたときは上の初期値で済んでいる
-  const firstKey = useRef(location.key);
-  useEffect(() => {
-    const nodePath = location.state?.nodePath;
-    if (location.key === firstKey.current || typeof nodePath !== "string") {
-      return;
-    }
-    // folder の先頭へのリンク（FN0004）
-    if (!nodePath) {
-      navigateTo("");
-      return;
-    }
-    navigateTo(parentPath(nodePath));
-    setSelected(new Set([nodePath]));
-    setTargetPath(nodePath);
-    setTargetAction(location.state?.nodeAction);
-  }, [location.key]);
-
-  // 親フォルダの読み込み後、フォルダなら中を開き、ファイルなら選んで詳細を開く（FN0201 の 5.2）。
-  // 探して開くから来たときは targetAction に従う
-  useEffect(() => {
-    // 親フォルダを読み終わるまで待つ（前のフォルダの一覧で探さない）
-    if (!targetPath || loading || currentPath !== parentPath(targetPath)) {
-      return;
-    }
-    const target = nodes.find((node) => node.path === targetPath);
-    setTargetPath("");
-    if (!target) {
-      if (targetAction) {
-        showMessage("error", `「${baseName(targetPath)}」が見つかりません（移動・削除された可能性があります）`);
-        forgetOpened(user?.userId, { kind: "file", id: "", path: targetPath });
-        setSelected(new Set());
-      }
-      return;
-    }
-    if (targetAction === "select" || (targetAction === "go" && target.nodeType !== NodeType.Folder)) {
-      requestAnimationFrame(() =>
-        document.querySelector(`[data-path="${CSS.escape(target.path)}"]`)?.scrollIntoView({ block: "center" }),
-      );
-    } else if (target.nodeType === NodeType.Folder) {
-      navigateTo(target.path);
-    } else if (targetAction === "open") {
-      openNode(target);
-    } else {
-      openDetails(target);
-    }
-  }, [nodes, targetPath, loading, currentPath, navigateTo, openDetails]);
 
   // 共有サーバーで開いたファイルの変更を戻したら、一覧を読み込み直す
   useEffect(() => {
@@ -452,43 +409,7 @@ function Node() {
     listKeys,
   );
 
-  // 範囲選択の間は y・d・x・D をそのまま操作にする（Vim のビジュアルモードと同じ。yy などを待たない）。
-  // Esc・V で範囲選択だけやめる（選んだものは残すので、続けて yy・メニューなどを使える）
-  const visualState = useRef({ selectedNodes, actions });
-  visualState.current = { selectedNodes, actions };
-  useEffect(() => {
-    if (!visual || !listKeys) {
-      if (!listKeys) {
-        setVisual(false);
-      }
-      return;
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event) || inSidebar()) {
-        return;
-      }
-      const { selectedNodes: targets, actions: current } = visualState.current;
-      const run: Record<string, () => void> = {
-        y: () => current.copyToClipboard("copy", targets),
-        d: () => current.copyToClipboard("cut", targets),
-        x: () => current.copyToClipboard("cut", targets),
-        D: () => void current.remove(targets),
-        Escape: () => undefined,
-        V: () => undefined,
-        v: () => undefined,
-      };
-      const action = run[event.key];
-      if (!action) {
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      setVisual(false);
-      action();
-    };
-    window.addEventListener("keydown", handleKeyDown, true);
-    return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [visual, listKeys]);
+  useVisualKeys(visual, setVisual, listKeys, selectedNodes, actions);
 
   usePageShortcuts([
     {
