@@ -32,6 +32,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev
+          # AppImage から libwayland を抜いて作り直すのに使う（scripts/strip-appimage-wayland.sh）
+          sudo apt-get install -y squashfs-tools
           # 説明書の PDF（manual/build.mjs）に使う pandoc と日本語の字体。Chrome は Actions の Ubuntu に入っている
           sudo apt-get install -y pandoc fonts-noto-cjk
 
@@ -138,6 +140,22 @@ jobs:
             echo "::warning::署名の鍵が無いため、更新用の署名（.sig）を作りません"
           fi
           cargo tauri build "${args[@]}"
+
+      # AppImage から同梱の libwayland を抜く（Fedora などの Wayland の PC で EGL_BAD_PARAMETER で起動しないため）。
+      # 中身が変わるので、更新用の署名（.sig）は作り直す
+      - name: AppImage から libwayland を抜く
+        if: runner.os == 'Linux'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for appimage in desktop/src-tauri/target/release/bundle/appimage/*.AppImage; do
+            scripts/strip-appimage-wayland.sh "$appimage"
+            if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+              rm -f "$appimage.sig"
+              cargo tauri signer sign "$appimage"
+            fi
+          done
 
       # Linux の共有サーバー一式（back・文字認識のモデル・ライセンス）。管理者が画面から更新するときに使う（FN0904-BR14・OP0007）。
       # アプリと同じ鍵で署名する（サーバーは tauri.conf.json の公開鍵で確かめる）
