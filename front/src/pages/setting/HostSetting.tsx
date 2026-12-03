@@ -8,6 +8,7 @@ import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import Input from "@/components/common/Input";
 import { errorMessage } from "@/lib/format";
+import HostSecurityGuide from "@/pages/setting/HostSecurityGuide";
 import { Field, SettingCard, SettingPanel } from "@/pages/setting/SettingPanel";
 
 // この PC を共有サーバーとして公開する（docs の FN0005）。共有 PC で設定し、ほかの PC の ari-works から場所として登録してつなぐ。
@@ -89,6 +90,12 @@ function PublishForm() {
             </li>
           ))}
         </ul>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            何が守られていて、何に気をつければよいかを、くわしい知識が無くてもわかるようにまとめています
+          </p>
+          <HostSecurityGuide />
+        </div>
       </SettingCard>
 
       <SettingCard
@@ -279,7 +286,8 @@ function PublishedState({ published, urls, port }: { published: boolean; urls: s
         <li>・ファイアウォールでは「プライベート ネットワーク」だけを許可してください</li>
         <li>・ほかの人のアカウントは、設定の「ユーザー管理」で登録します</li>
       </ul>
-      <div className="flex justify-end">
+      <div className="flex justify-between gap-2">
+        <HostSecurityGuide />
         <Button variant={published ? "secondary" : "primary"} disabled={saving} onClick={() => void toggle()}>
           {saving ? "切り替えています..." : published ? "公開をやめる（再起動します）" : "また公開する（再起動します）"}
         </Button>
