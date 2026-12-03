@@ -4,16 +4,13 @@ import { useState } from "react";
 import { useApp } from "@/app/AppContext";
 import { linkHandlers } from "@/app/tabs";
 import { useGuardedNavigate } from "@/app/useGuardedNavigate";
+import { readStorage, writeStorage } from "@/lib/storage";
 
 // はじめにすること（FN0201-BR13）。共有サーバーの管理者に、最初に何をすればよいかをホームに出す。「閉じる」で出さない（この PC）
 const DISMISS_KEY = "getting-started-dismissed";
 
 function dismissed() {
-  try {
-    return localStorage.getItem(DISMISS_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return readStorage(DISMISS_KEY) === "1";
 }
 
 export default function HomeGettingStarted() {
@@ -24,11 +21,7 @@ export default function HomeGettingStarted() {
     return null;
   }
   const close = () => {
-    try {
-      localStorage.setItem(DISMISS_KEY, "1");
-    } catch {
-      // 覚えられなくても今は閉じる
-    }
+    writeStorage(DISMISS_KEY, "1");
     setHidden(true);
   };
   const steps = [

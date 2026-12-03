@@ -1,4 +1,5 @@
 import { getPlaceScope } from "@/api/client";
+import { readStorageJson, writeStorageJson } from "@/lib/storage";
 
 // 最近開いたもの（探して開く。FN0003）。この PC（localStorage）に、利用者ごとに新しい順で残す。サーバーには送らない
 type RecentKind = "note" | "wiki" | "folder" | "file";
@@ -28,31 +29,24 @@ export function recentKey(entry: Pick<RecentEntry, "kind" | "id" | "path">) {
 }
 
 export function readRecent(userId: string): RecentEntry[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(storageKey(userId)) ?? "[]");
-    if (!Array.isArray(value)) {
-      return [];
-    }
-    // 壊れた行は使わない（手で直した場合など）
-    return value
-      .filter(
-        (entry): entry is RecentEntry =>
-          entry &&
-          KINDS.includes(entry.kind) &&
-          ["id", "name", "location", "path"].every((key) => typeof entry[key] === "string"),
-      )
-      .slice(0, MAX);
-  } catch {
+  const value = readStorageJson(storageKey(userId));
+  if (!Array.isArray(value)) {
     return [];
   }
+  // 壊れた行は使わない（手で直した場合など）
+  return value
+    .filter(
+      (entry): entry is RecentEntry =>
+        entry &&
+        KINDS.includes(entry.kind) &&
+        ["id", "name", "location", "path"].every((key) => typeof entry[key] === "string"),
+    )
+    .slice(0, MAX);
 }
 
+// 保存できなくても開くことはできる
 function write(userId: string, entries: RecentEntry[]) {
-  try {
-    localStorage.setItem(storageKey(userId), JSON.stringify(entries.slice(0, MAX)));
-  } catch {
-    // 保存できなくても開くことはできる
-  }
+  writeStorageJson(storageKey(userId), entries.slice(0, MAX));
 }
 
 // 開いたものを先頭にする（同じものは 1 つにまとめる）

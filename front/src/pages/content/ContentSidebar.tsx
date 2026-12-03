@@ -30,6 +30,7 @@ import IconButton from "@/components/common/IconButton";
 import PageSidebar from "@/components/common/PageSidebar";
 import Spinner from "@/components/common/Spinner";
 import { formatDateTime, formatRelative, normalizeText, staleDays } from "@/lib/format";
+import { readStorage, readStorageJson, writeStorage, writeStorageJson } from "@/lib/storage";
 import type { ContentItem, ContentKind } from "@/pages/content/contentKinds";
 import {
   ancestors,
@@ -53,11 +54,7 @@ const SORT_KEY = "content-sort";
 const DRAG_TYPE = "application/x-ari-content";
 
 function readSort(): Sort {
-  try {
-    return localStorage.getItem(SORT_KEY) === "title" ? "title" : "updated";
-  } catch {
-    return "updated";
-  }
+  return readStorage(SORT_KEY) === "title" ? "title" : "updated";
 }
 
 // 開いているフォルダはこの PC に覚える（FN0403-BR04）
@@ -66,12 +63,8 @@ function openKey(kind: ContentKind) {
 }
 
 function readOpen(kind: ContentKind): Set<string> {
-  try {
-    const value = JSON.parse(localStorage.getItem(openKey(kind)) ?? "[]");
-    return new Set(Array.isArray(value) ? value.filter((id) => typeof id === "string") : []);
-  } catch {
-    return new Set();
-  }
+  const value = readStorageJson(openKey(kind));
+  return new Set(Array.isArray(value) ? value.filter((id) => typeof id === "string") : []);
 }
 
 export type MoveTarget = {
@@ -157,11 +150,7 @@ const ContentSidebar = forwardRef<HTMLElement, Props>(function ContentSidebar(
     setOpen((current) => {
       const next = new Set(current);
       update(next);
-      try {
-        localStorage.setItem(openKey(kind), JSON.stringify([...next]));
-      } catch {
-        // 覚えられなくても開け閉めはする
-      }
+      writeStorageJson(openKey(kind), [...next]);
       personalSettingsChanged();
       return next;
     });
@@ -197,11 +186,7 @@ const ContentSidebar = forwardRef<HTMLElement, Props>(function ContentSidebar(
 
   const changeSort = (next: Sort) => {
     setSort(next);
-    try {
-      localStorage.setItem(SORT_KEY, next);
-    } catch {
-      // 保存できなくても並べ替えはする
-    }
+    writeStorage(SORT_KEY, next);
     personalSettingsChanged();
   };
 

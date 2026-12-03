@@ -4,6 +4,7 @@ import { getPlaceScope } from "@/api/client";
 import { getTasks } from "@/api/task";
 import { getPreferences } from "@/app/preferences";
 import { today } from "@/lib/date";
+import { readStorage, writeStorage } from "@/lib/storage";
 
 // タスクの期限を OS の通知で知らせる（FN0602-BR13）。デスクトップアプリの最初の窓だけ。
 // 起動したとき（ログインしたあと）と、開いたまま日が変わって朝 8 時を過ぎたときに、場所ごとに 1 日 1 回
@@ -18,19 +19,12 @@ function notifiedKey() {
 }
 
 function readNotified() {
-  try {
-    return localStorage.getItem(notifiedKey()) ?? "";
-  } catch {
-    return "";
-  }
+  return readStorage(notifiedKey()) ?? "";
 }
 
+// 覚えられなくても通知は出す（次に起動したときにもう一度出るだけ）
 function writeNotified(date: string) {
-  try {
-    localStorage.setItem(notifiedKey(), date);
-  } catch {
-    // 覚えられなくても通知は出す（次に起動したときにもう一度出るだけ）
-  }
+  writeStorage(notifiedKey(), date);
 }
 
 // 期限が今日のものと過ぎたもの（未完了）を通知の文にする。無ければ null

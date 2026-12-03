@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { personalSettingsChanged } from "@/app/personalSettings";
 import { setThemePreference, type ThemePreference } from "@/app/theme";
 import { SEARCH_AREAS, type SearchArea } from "@/lib/searchArea";
+import { readStorage, writeStorage, writeStorageJson } from "@/lib/storage";
 import { getShortcutOverrides, replaceShortcutOverrides } from "@/shortcut/shortcut";
 import { DEFAULT_VIM_SETTINGS, getVimSettings, replaceVimSettings, type VimSettings } from "@/vim/vimSettings";
 
@@ -330,11 +331,7 @@ motionMedia.addEventListener("change", apply);
 apply();
 
 function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
-  } catch {
-    // 保存できなくても、開いている間は使う
-  }
+  writeStorageJson(STORAGE_KEY, preferences);
   personalSettingsChanged();
   apply();
 }
@@ -372,24 +369,8 @@ export function usePreferences() {
   return useSyncExternalStore(subscribe, () => preferences);
 }
 
-function readKey(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 function writeKey(key: string, value: string | null) {
-  try {
-    if (value === null) {
-      localStorage.removeItem(key);
-    } else {
-      localStorage.setItem(key, value);
-    }
-  } catch {
-    // 保存できない環境では何もしない
-  }
+  writeStorage(key, value);
   personalSettingsChanged();
 }
 
@@ -406,7 +387,7 @@ export function rememberLastPage(pathname: string, search: string) {
 // 起動したときに開く画面。前回の画面が無いとき・Docs を使わない設定で Docs のときは Home
 export function startPath(docsEnabled: boolean) {
   const page = START_PAGES.find((item) => item.value === preferences.startPage);
-  const last = readKey(LAST_PAGE_KEY) ?? "";
+  const last = readStorage(LAST_PAGE_KEY) ?? "";
   const path = page?.path ?? (LAST_PAGES.includes(last.split("?")[0]) ? last : "/");
   return !docsEnabled && path === "/docs" ? "/" : path;
 }
@@ -415,7 +396,7 @@ export function startPath(docsEnabled: boolean) {
 export type EditorMode = "edit" | "live" | "preview";
 
 export function getEditorMode(): EditorMode {
-  const value = readKey(EDITOR_MODE_KEY);
+  const value = readStorage(EDITOR_MODE_KEY);
   return value === "edit" || value === "live" ? value : "preview";
 }
 
@@ -444,7 +425,7 @@ export function exportSettings(theme: ThemePreference): string {
     preferences,
     theme,
     editorMode: getEditorMode(),
-    contentSort: readKey(CONTENT_SORT_KEY) === "title" ? "title" : "updated",
+    contentSort: readStorage(CONTENT_SORT_KEY) === "title" ? "title" : "updated",
     vim: getVimSettings(),
     shortcuts: getShortcutOverrides(),
   };

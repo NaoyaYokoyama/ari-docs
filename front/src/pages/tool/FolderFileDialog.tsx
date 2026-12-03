@@ -10,6 +10,7 @@ import Dialog from "@/components/common/Dialog";
 import Spinner from "@/components/common/Spinner";
 import { formatSize } from "@/lib/fileType";
 import { errorMessage } from "@/lib/format";
+import { readStorage, writeStorage } from "@/lib/storage";
 import type { Node } from "@/types/node";
 import { NodeType } from "@/types/nodeType";
 
@@ -31,19 +32,11 @@ type Props = {
 const KEY = "ari-works-tool-folder";
 
 function readLast(key: string) {
-  try {
-    return localStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
+  return readStorage(key) ?? "";
 }
 
 function writeLast(key: string, path: string) {
-  try {
-    localStorage.setItem(key, path);
-  } catch {
-    // 覚えられなくても選べる
-  }
+  writeStorage(key, path);
 }
 
 // Tool で使うファイルを ari-works の Folder から選ぶ・作ったものの保存先を選ぶ（FN1001-BR04）

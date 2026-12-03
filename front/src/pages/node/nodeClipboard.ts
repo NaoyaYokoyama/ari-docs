@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useDesktop } from "@/app/DesktopContext";
+import { readStorageJson, writeStorage } from "@/lib/storage";
 
 export type Clipboard = { mode: "copy" | "cut"; paths: string[] };
 
@@ -9,26 +10,13 @@ export type Clipboard = { mode: "copy" | "cut"; paths: string[] };
 const KEY = "ari-works-node-clipboard";
 
 function read(key: string): Clipboard | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "null") as Clipboard | null;
-    return value && (value.mode === "copy" || value.mode === "cut") && Array.isArray(value.paths)
-      ? value
-      : null;
-  } catch {
-    return null;
-  }
+  const value = readStorageJson(key) as Clipboard | null;
+  return value && (value.mode === "copy" || value.mode === "cut") && Array.isArray(value.paths) ? value : null;
 }
 
+// 保存できなければ、このウィンドウの中だけで使う
 function write(key: string, value: Clipboard | null) {
-  try {
-    if (value) {
-      localStorage.setItem(key, JSON.stringify(value));
-    } else {
-      localStorage.removeItem(key);
-    }
-  } catch {
-    // 保存できなければ、このウィンドウの中だけで使う
-  }
+  writeStorage(key, value ? JSON.stringify(value) : null);
 }
 
 export function useNodeClipboard() {

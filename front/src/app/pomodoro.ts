@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { showNotice } from "@/app/chime";
 import { getPreferences, type PomodoroSettings } from "@/app/preferences";
 import { today } from "@/lib/date";
+import { readStorageJson, writeStorageJson } from "@/lib/storage";
 
 // ポモドーロタイマー（FN1004）。集中と休憩を交互に計り、時間が来たら画面の右下（OS の通知）へ知らせる。
 // 動いている状態は localStorage に置く（ほかの画面へ移っても・ほかのタブでも同じタイマーを見る。アプリを閉じても終わる時刻は残る）
@@ -36,21 +37,18 @@ function initial(): PomodoroState {
   return { phase: "work", endsAt: null, remainingMs: phaseMs("work"), round: 0, doneDate: today(), doneCount: 0 };
 }
 
+// 読めなければ初めから
 function read(): PomodoroState {
-  try {
-    const value = JSON.parse(localStorage.getItem(STATE_KEY) ?? "null") as Partial<PomodoroState> | null;
-    if (value && (value.phase === "work" || value.phase === "short" || value.phase === "long")) {
-      return {
-        phase: value.phase,
-        endsAt: typeof value.endsAt === "number" ? value.endsAt : null,
-        remainingMs: typeof value.remainingMs === "number" ? value.remainingMs : phaseMs(value.phase),
-        round: typeof value.round === "number" ? value.round : 0,
-        doneDate: typeof value.doneDate === "string" ? value.doneDate : today(),
-        doneCount: typeof value.doneCount === "number" ? value.doneCount : 0,
-      };
-    }
-  } catch {
-    // 読めなければ初めから
+  const value = readStorageJson(STATE_KEY) as Partial<PomodoroState> | null;
+  if (value && (value.phase === "work" || value.phase === "short" || value.phase === "long")) {
+    return {
+      phase: value.phase,
+      endsAt: typeof value.endsAt === "number" ? value.endsAt : null,
+      remainingMs: typeof value.remainingMs === "number" ? value.remainingMs : phaseMs(value.phase),
+      round: typeof value.round === "number" ? value.round : 0,
+      doneDate: typeof value.doneDate === "string" ? value.doneDate : today(),
+      doneCount: typeof value.doneCount === "number" ? value.doneCount : 0,
+    };
   }
   return initial();
 }
@@ -64,11 +62,8 @@ function emit() {
 
 function write(next: PomodoroState) {
   state = next;
-  try {
-    localStorage.setItem(STATE_KEY, JSON.stringify(next));
-  } catch {
-    // 残せなくても、この画面の中では動かす
-  }
+  // 残せなくても、この画面の中では動かす
+  writeStorageJson(STATE_KEY, next);
   emit();
 }
 

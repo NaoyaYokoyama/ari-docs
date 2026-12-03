@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 
 import { personalSettingsChanged } from "@/app/personalSettings";
 import { tabKeyOf } from "@/app/tabs";
+import { readStorageJson, writeStorage } from "@/lib/storage";
 
 type ShortcutPage =
   | "dashboard"
@@ -308,12 +309,7 @@ function sanitizeOverrides(value: unknown): Partial<Record<CustomShortcutId, Key
 }
 
 function readOverrides() {
-  try {
-    const value = localStorage.getItem(KEYS_STORAGE);
-    return value ? sanitizeOverrides(JSON.parse(value)) : {};
-  } catch {
-    return {};
-  }
+  return sanitizeOverrides(readStorageJson(KEYS_STORAGE));
 }
 
 let overrides = readOverrides();
@@ -337,15 +333,7 @@ function apply() {
 apply();
 
 function save() {
-  try {
-    if (Object.keys(overrides).length === 0) {
-      localStorage.removeItem(KEYS_STORAGE);
-    } else {
-      localStorage.setItem(KEYS_STORAGE, JSON.stringify(overrides));
-    }
-  } catch {
-    // 保存できなくても、開いている間は使う
-  }
+  writeStorage(KEYS_STORAGE, Object.keys(overrides).length === 0 ? null : JSON.stringify(overrides));
   personalSettingsChanged();
   apply();
 }

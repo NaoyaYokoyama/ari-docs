@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import { personalSettingsChanged } from "@/app/personalSettings";
+import { readStorageJson, writeStorageJson } from "@/lib/storage";
 import { DEFAULT_VIM_KEYS, VIM_ACTIONS, type VimActionId } from "@/vim/actions";
 
 // Vim モードの設定（FN0702）。この PC（localStorage）だけに保存する（ほかの画面の設定と同じ。FN0701）
@@ -68,26 +69,16 @@ export function uniqueChars(text: string) {
   return [...new Set([...text].filter((char) => char.trim() !== ""))].join("");
 }
 
+// 読めなければ既定の値
 function read(): VimSettings {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    if (value) {
-      return sanitizeVimSettings(JSON.parse(value));
-    }
-  } catch {
-    // 読めなければ既定の値
-  }
-  return DEFAULT_VIM_SETTINGS;
+  const value = readStorageJson(STORAGE_KEY);
+  return value === null ? DEFAULT_VIM_SETTINGS : sanitizeVimSettings(value);
 }
 
 let settings = read();
 
 function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // 保存できなくても、開いている間は使う
-  }
+  writeStorageJson(STORAGE_KEY, settings);
   personalSettingsChanged();
   listeners.forEach((listener) => listener());
 }

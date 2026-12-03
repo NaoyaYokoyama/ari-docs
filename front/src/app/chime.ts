@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 
 import { type Chime, getPreferences } from "@/app/preferences";
 import { dateText } from "@/lib/date";
+import { readStorageJson, writeStorageJson } from "@/lib/storage";
 
 // 時報（FN1003）。決めた時刻・曜日に、画面の右下（OS の通知）へ知らせる。音を鳴らすかは時報ごとに決める。
 // デスクトップアプリはアプリで 1 つのタブ（tabs.rs の is_primary_tab）だけが出す。ブラウザはブラウザの通知を許可したときだけ
@@ -21,20 +22,13 @@ function firedKey(chime: Chime, date: string) {
 }
 
 function readFired(date: string): string[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(FIRED_KEY) ?? "null") as { date?: string; keys?: unknown } | null;
-    return value?.date === date && Array.isArray(value.keys) ? value.keys.filter((key) => typeof key === "string") : [];
-  } catch {
-    return [];
-  }
+  const value = readStorageJson(FIRED_KEY) as { date?: string; keys?: unknown } | null;
+  return value?.date === date && Array.isArray(value.keys) ? value.keys.filter((key) => typeof key === "string") : [];
 }
 
+// 覚えられなくても知らせは出す（同じ分の間にもう一度出ることがあるだけ）
 function writeFired(date: string, keys: string[]) {
-  try {
-    localStorage.setItem(FIRED_KEY, JSON.stringify({ date, keys }));
-  } catch {
-    // 覚えられなくても知らせは出す（同じ分の間にもう一度出ることがあるだけ）
-  }
+  writeStorageJson(FIRED_KEY, { date, keys });
 }
 
 // 今知らせるもの

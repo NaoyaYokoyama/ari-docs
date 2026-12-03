@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 
 import { personalSettingsChanged } from "@/app/personalSettings";
+import { readStorage, writeStorage } from "@/lib/storage";
 
 // 画面の配色。system は OS の設定に合わせる。選んだ値はこのブラウザ（PC）の localStorage に保存する
 export type ThemePreference = "system" | "light" | "dark";
@@ -11,15 +12,8 @@ const media = window.matchMedia("(prefers-color-scheme: dark)");
 const listeners = new Set<() => void>();
 
 function readPreference(): ThemePreference {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    if (value === "light" || value === "dark") {
-      return value;
-    }
-  } catch {
-    // 保存できない環境では system とする
-  }
-  return "system";
+  const value = readStorage(STORAGE_KEY);
+  return value === "light" || value === "dark" ? value : "system";
 }
 
 let preference = readPreference();
@@ -46,15 +40,7 @@ apply();
 
 export function setThemePreference(value: ThemePreference) {
   preference = value;
-  try {
-    if (value === "system") {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, value);
-    }
-  } catch {
-    // 保存できなくても、開いている間は切り替える
-  }
+  writeStorage(STORAGE_KEY, value === "system" ? null : value);
   personalSettingsChanged();
   apply();
 }

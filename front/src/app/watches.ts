@@ -5,6 +5,7 @@ import { type AuditItem, getWatchChanges, getWatches, setWatch, type WatchItem, 
 import { getPlaceScope } from "@/api/client";
 import { getPreferences } from "@/app/preferences";
 import { auditActionLabel } from "@/lib/auditActions";
+import { readStorage, writeStorage } from "@/lib/storage";
 
 // 見張り（FN0603。共有サーバーだけ）。見張っている Wiki・フォルダの一覧を画面の中で 1 つ持つ（Wiki・Folder・ホームで使う）
 
@@ -71,19 +72,12 @@ function notifiedKey() {
 }
 
 function readNotified() {
-  try {
-    return Number(localStorage.getItem(notifiedKey()) ?? "0") || 0;
-  } catch {
-    return 0;
-  }
+  return Number(readStorage(notifiedKey()) ?? "0") || 0;
 }
 
+// 覚えられなくても通知は出す
 function writeNotified(id: number) {
-  try {
-    localStorage.setItem(notifiedKey(), String(id));
-  } catch {
-    // 覚えられなくても通知は出す
-  }
+  writeStorage(notifiedKey(), String(id));
 }
 
 async function check() {
