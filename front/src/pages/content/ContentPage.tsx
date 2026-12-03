@@ -264,7 +264,7 @@ export default function ContentPage({ kind }: Props) {
     }
   };
 
-  const create = async (title: string, body: string) => {
+  const create = async (title: string, body: string, folderId: string) => {
     try {
       let created = await kind.create(title);
       // テンプレートの本文を入れる（FN0401-BR16）
@@ -273,15 +273,15 @@ export default function ContentPage({ kind }: Props) {
         created = { ...created, content: body, updatedAt: saved.data.updatedAt };
       }
       // フォルダの中に作るときは、作ってから入れる
-      if (createFolderId) {
+      if (folderId) {
         try {
-          await moveToContentFolder(kind.kind, [], [created.id], createFolderId);
+          await moveToContentFolder(kind.kind, [], [created.id], folderId);
         } catch (error) {
           showMessage("error", errorMessage(error, "フォルダに入れられませんでした（一番上に作りました）"));
         }
         await folders.reload();
       }
-      setCurrentFolderId(createFolderId);
+      setCurrentFolderId(folderId);
       setCreateOpen(false);
       setSelected(created);
       setIsDirty(false);
@@ -682,7 +682,8 @@ export default function ContentPage({ kind }: Props) {
       <CreateContentDialog
         kind={kind}
         open={createOpen}
-        place={createFolderId ? folderPath(folders.tree, createFolderId) : ""}
+        tree={folders.tree}
+        folderId={createFolderId}
         onClose={() => setCreateOpen(false)}
         onCreate={create}
       />

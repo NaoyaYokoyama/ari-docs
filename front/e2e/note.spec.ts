@@ -107,3 +107,27 @@ test("図の書き方を見て、例を入れる", async ({ page }) => {
   // 見たまま書くエディタでは図として描かれるので、図の中の文字で確かめる
   await expect(page.getByRole("textbox", { name: "本文" })).toContainText("請求書の発行を頼む");
 });
+
+// 作る場所（FN0401-BR19）: 作成のダイアログで場所を選ぶと、そのフォルダに入る
+test("作る場所を選んで Note を作る", async ({ page }) => {
+  await page.goto("/note");
+  await page.getByRole("button", { name: /^新しいフォルダ/ }).first().click();
+  const folderDialog = page.getByRole("dialog");
+  await folderDialog.getByLabel("フォルダの名前").fill("会議メモ");
+  await folderDialog.getByRole("button", { name: "作成" }).click();
+  await expect(folderDialog).toHaveCount(0);
+
+  await page.getByRole("button", { name: "新しいNote", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "変更" }).click();
+  await dialog.getByRole("navigation", { name: "選んでいる場所" }).getByRole("button", { name: "一番上" }).click();
+  await dialog.getByRole("list", { name: "中のフォルダ" }).getByRole("button", { name: /会議メモ/ }).click();
+  await dialog.getByRole("button", { name: "ここに作る" }).click();
+  await expect(dialog.getByText("一番上 › 会議メモ")).toBeVisible();
+  await dialog.getByRole("textbox", { name: "タイトル" }).fill("定例の振り返り");
+  await dialog.getByRole("button", { name: "作成" }).click();
+  await expect(page.getByText("Noteを作成しました")).toBeVisible();
+
+  // 左の一覧で、そのフォルダが開いて 1 件入っている
+  await expect(page.getByRole("button", { name: /会議メモ\s*1/ })).toHaveAttribute("aria-expanded", "true");
+});
