@@ -210,7 +210,7 @@ const settingSections = [
     label: "情報",
     icon: Info,
     group: "その他",
-    keywords: "バージョン 情報 問い合わせ 容量 DB 件数 場所",
+    keywords: "バージョン 情報 問い合わせ フォーム 不具合 要望 容量 DB 件数 場所",
   },
   {
     id: "credit",

@@ -3,6 +3,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import {
   Copy,
   Download,
+  ExternalLink,
   LoaderCircle,
   RefreshCw,
   RotateCcw,
@@ -154,9 +155,33 @@ export function AboutSetting() {
           情報をコピー
         </Button>
       </div>
+      <SettingCard title="作成者への問い合わせ">
+        <p className="text-sm">
+          {"ari-works の不具合の報告・要望・質問は、作成者の問い合わせフォーム（Google フォーム）で受け付けています。" +
+            "会社の中の使い方・アカウント・共有サーバーのことは、まず管理者に相談してください。"}
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {"フォームは外のサービスに送られます。会社の秘密・個人の情報・ファイルの中身は書かないでください。" +
+            "「情報をコピー」で写したものを貼るときも、場所の名前やパスが入っていないか確かめてください。返事はお約束できません（利用規約の 7）。"}
+        </p>
+        <div className="mt-3 flex justify-end">
+          <a
+            href={INQUIRY_FORM_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-accent"
+          >
+            <ExternalLink size={16} />
+            問い合わせフォームを開く
+          </a>
+        </div>
+      </SettingCard>
     </SettingPanel>
   );
 }
+
+// 作成者への問い合わせ（FN0903-BR06）。ブラウザで開く（デスクトップアプリは OS のブラウザ。tabs.rs の on_new_window）
+const INQUIRY_FORM_URL = "https://docs.google.com/forms/d/1uBuxFGl_Wpq2ZA24k0kNUNWfuFpkBjGv-w_VlrtwMPI/viewform";
 
 // アプリの更新（FN0904）。共有サーバーならそのサーバー、自分の PC なら GitHub を、押したときに調べる
 function UpdateCard({ serverUrl }: { serverUrl: string }) {
