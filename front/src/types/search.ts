@@ -1,4 +1,4 @@
-export interface DictionaryWord {
+interface DictionaryWord {
   word: string;
   // 登録したユーザーの表示名
   createdBy: string;

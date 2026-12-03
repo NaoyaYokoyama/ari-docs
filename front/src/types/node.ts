@@ -33,7 +33,7 @@ export interface NodeLockItem {
   expiresAt: string;
 }
 
-export interface NodeLock {
+interface NodeLock {
   // ロックした人の表示名と、自分か
   userName: string;
   mine: boolean;

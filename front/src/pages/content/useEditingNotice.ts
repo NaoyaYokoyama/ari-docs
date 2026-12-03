@@ -10,7 +10,7 @@ import { type EditingStatus, reportEditing } from "@/api/wiki";
 const CHECK_MS = 60 * 1000;
 const EDIT_MS = 2 * 60 * 1000;
 
-export type EditingNotice = {
+type EditingNotice = {
   // ほかに書いている人の表示名
   editors: string[];
   // 開いたあとにほかの人が保存していれば、その人の表示名

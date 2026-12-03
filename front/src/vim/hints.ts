@@ -52,7 +52,7 @@ function isReachable(element: HTMLElement, rect: DOMRect) {
 }
 
 // labels: 文字の組み合わせを同じ長さで作る（どれもほかの先頭にならないので、打ち切った時点で決まる）
-export function makeLabels(count: number, chars: string) {
+function makeLabels(count: number, chars: string) {
   const letters = [...chars];
   let length = 1;
   while (letters.length ** length < count) {

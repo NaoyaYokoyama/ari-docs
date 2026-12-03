@@ -11,7 +11,7 @@ export const SEARCH_AREAS: { value: SearchArea; label: string }[] = [
 ];
 
 // 場所が Folder のときに探す種類（ファイルとフォルダ。サーバーの back/src/search/kind.rs と同じ名前）
-export const FILE_TYPES: SearchType[] = ["excel", "word", "powerpoint", "pdf", "text", "image", "other", "folder"];
+const FILE_TYPES: SearchType[] = ["excel", "word", "powerpoint", "pdf", "text", "image", "other", "folder"];
 
 // 場所と種類から、サーバーに送る種類（空ならすべて）。Folder で種類を選んでいなければファイルとフォルダの全部
 export function searchTypesFor(area: SearchArea, types: SearchType[]): SearchType[] {

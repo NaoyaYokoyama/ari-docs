@@ -10,7 +10,7 @@ import type { UploadFile } from "@/types/uploadFile";
 // フォルダ画面のドラッグ＆ドロップ（OS のファイルのアップロードと、一覧の行の移動・コピー。FN0301-BR06・BR19・BR20）
 
 // 一覧の行をドラッグするときのデータの種類（OS のファイルのドロップと見分けるため）
-export const NODE_DRAG_TYPE = "application/x-ari-nodes";
+const NODE_DRAG_TYPE = "application/x-ari-nodes";
 
 async function readEntry(entry: FileSystemEntry, path = ""): Promise<UploadFile[]> {
   if (entry.isFile) {
@@ -92,7 +92,7 @@ if (isTauri()) {
 }
 
 // 共有サーバーのファイルを外へ運ぶときの大きさの上限（ダウンロードしてから運ぶため。FN0301-BR45）
-export const DRAG_OUT_MAX_BYTES = 100 * 1024 * 1024;
+const DRAG_OUT_MAX_BYTES = 100 * 1024 * 1024;
 
 // 外のアプリへも運べるか。自分の PC はフォルダも運べる。共有サーバーはファイルだけで、合わせて 100 MB まで
 export function canDragOut(nodes: Node[]) {

@@ -5,7 +5,7 @@ import type { VimActionId } from "@/vim/actions";
 // 画面ごとの Vim の操作（FN0702）。例: Folder では j で一覧の次の行へ動く。
 // 登録が無い操作は VimLayer の既定の動き（スクロールなど）になる。後から登録したものを優先する。
 // false を返すと「今は使わない」として、次の登録・既定の動きに回す（一覧にフォーカスがないときなど）
-export type VimHandlers = Partial<Record<VimActionId, (count: number) => boolean | void>>;
+type VimHandlers = Partial<Record<VimActionId, (count: number) => boolean | void>>;
 
 type Entry = { handlers: { current: VimHandlers }; enabled: { current: boolean } };
 

@@ -9,7 +9,7 @@ import { beginTask } from "@/lib/runningTasks";
 
 // デスクトップアプリの更新（docs の FN0904）。お知らせ（UpdateNotice）と設定の「情報」で同じ状態を使う
 
-export type UpdateState =
+type UpdateState =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "latest" }

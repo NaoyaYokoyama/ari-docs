@@ -1,17 +1,17 @@
 // 行ごとの差分（変更履歴の「前の版との違い」FN0402-BR07、比べる FN0304）。Myers の方法で、変えた行の少ない並びを求める。
 // 違いがとても多いときは（計算とメモリを抑えるため）前の版をすべて消し、新しい版をすべて足した形にする
 
-export type DiffLine = { kind: "same" | "add" | "remove"; text: string };
+type DiffLine = { kind: "same" | "add" | "remove"; text: string };
 
 // これより多く違うときは、細かく求めない
 const MAX_EDITS = 1000;
 
-export function diffLines(before: string, after: string): DiffLine[] {
+function diffLines(before: string, after: string): DiffLine[] {
   return diffSequence(before.split("\n"), after.split("\n"));
 }
 
 // 並び（行・文字）の差分。same は両方にある、remove は前にだけ、add は後にだけ
-export function diffSequence(a: string[], b: string[], maxEdits = MAX_EDITS): DiffLine[] {
+function diffSequence(a: string[], b: string[], maxEdits = MAX_EDITS): DiffLine[] {
   // 先頭と末尾の同じものは先に除く（ふつうの変更はここで小さくなる）
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) {

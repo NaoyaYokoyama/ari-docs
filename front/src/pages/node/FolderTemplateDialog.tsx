@@ -14,7 +14,7 @@ import { NodeType } from "@/types/nodeType";
 
 // フォルダのテンプレート（FN0301-BR43）。一番上の「ひな形」フォルダの中のフォルダを、中のフォルダ・ファイルごと今のフォルダへ写す。
 // フォルダの名前は、前の版から使っている人のフォルダをそのまま使えるよう「ひな形」のまま
-export const FOLDER_TEMPLATE_ROOT = "ひな形";
+const FOLDER_TEMPLATE_ROOT = "ひな形";
 
 type Props = {
   open: boolean;

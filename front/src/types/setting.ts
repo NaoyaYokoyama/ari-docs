@@ -10,7 +10,7 @@ export interface UpdateDocsRootResponse {
   data: DocsRootResponse;
 }
 
-export interface SessionItem {
+interface SessionItem {
   key: number;
   // ログインしたときの User-Agent
   client: string;

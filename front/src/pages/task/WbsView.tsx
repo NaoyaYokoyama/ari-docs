@@ -7,7 +7,7 @@ import { parseTaskText, priorityOf, today } from "@/pages/task/taskView";
 import type { Task, TaskInput, TaskStatus } from "@/types/task";
 
 // WBS の深さの上限（サーバーの WBS_DEPTH_MAX と同じ）
-export const WBS_DEPTH_MAX = 5;
+const WBS_DEPTH_MAX = 5;
 // ガントチャートの 1 日の幅（px）
 const DAY_WIDTH = 24;
 const ROW_HEIGHT = 36;

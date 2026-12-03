@@ -28,7 +28,7 @@ export function formatDateTime(value: string) {
 }
 
 // 今日まで何日たったか（読めなければ 0）
-export function daysSince(value: string, now = new Date()) {
+function daysSince(value: string, now = new Date()) {
   const date = parseDateTime(value);
   return date ? Math.floor((now.getTime() - date.getTime()) / 86_400_000) : 0;
 }

@@ -42,7 +42,7 @@ function writeFired(date: string, keys: string[]) {
 }
 
 // 今知らせるもの
-export function dueChimes(chimes: Chime[], now: Date, fired: string[]) {
+function dueChimes(chimes: Chime[], now: Date, fired: string[]) {
   const date = localDate(now);
   const minutes = now.getHours() * 60 + now.getMinutes();
   return chimes.filter((chime) => {
@@ -57,7 +57,7 @@ export function dueChimes(chimes: Chime[], now: Date, fired: string[]) {
   });
 }
 
-export function chimeText(chime: Pick<Chime, "label" | "time">) {
+function chimeText(chime: Pick<Chime, "label" | "time">) {
   return { title: chime.label.trim() || "時報", body: `${chime.time} になりました（ari-works の時報）` };
 }
 

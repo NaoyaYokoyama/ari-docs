@@ -25,7 +25,7 @@ export function getFavorites() {
   });
 }
 
-export interface RecentContent {
+interface RecentContent {
   id: string;
   title: string;
   // UTC の "YYYY-MM-DD HH:MM:SS"

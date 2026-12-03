@@ -13,7 +13,7 @@ import type { Task } from "@/types/task";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 // 1 つの週に出す帯の段の数。多い日は「ほか N 件」から一覧で見る
-export const MAX_LANES = 3;
+const MAX_LANES = 3;
 const DRAG_TYPE = "application/x-ari-calendar-task";
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 
@@ -27,13 +27,13 @@ function toDate(text: string) {
   return new Date(y, m - 1, d);
 }
 
-export function shiftDate(text: string, days: number) {
+function shiftDate(text: string, days: number) {
   const date = toDate(text);
   date.setDate(date.getDate() + days);
   return toText(date);
 }
 
-export function daysBetween(from: string, to: string) {
+function daysBetween(from: string, to: string) {
   return Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000);
 }
 
@@ -45,7 +45,7 @@ function shortDate(text: string) {
 type Span = { task: Task; start: string; end: string };
 
 // タスクがカレンダーに占める日。開始日だけ・期限だけならその日。逆に書いてあれば入れ替える
-export function spanOf(task: Task): Span | null {
+function spanOf(task: Task): Span | null {
   const start = task.startDate || task.dueDate;
   const end = task.dueDate || task.startDate;
   if (!start) {
@@ -54,7 +54,7 @@ export function spanOf(task: Task): Span | null {
   return start <= end ? { task, start, end } : { task, start: end, end: start };
 }
 
-export type Segment = {
+type Segment = {
   span: Span;
   // 週の中の列（0 = 日曜）
   from: number;
@@ -66,7 +66,7 @@ export type Segment = {
 };
 
 // 1 つの週の帯。長いもの・優先度の高いものから、重ならないよう上の段に詰める
-export function layoutWeek(spans: Span[], weekStart: string): Segment[] {
+function layoutWeek(spans: Span[], weekStart: string): Segment[] {
   const weekEnd = shiftDate(weekStart, 6);
   const segments: Segment[] = spans
     .filter((span) => span.start <= weekEnd && span.end >= weekStart)
@@ -102,7 +102,7 @@ export function layoutWeek(spans: Span[], weekStart: string): Segment[] {
 }
 
 // 月の表の週（日曜から）。その月の日を含む週だけ
-export function monthWeeks(month: Date) {
+function monthWeeks(month: Date) {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const start = new Date(first);
   start.setDate(first.getDate() - first.getDay());

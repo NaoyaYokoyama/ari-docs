@@ -23,7 +23,7 @@ function isWide(code: number) {
   );
 }
 
-export function displayWidth(text: string) {
+function displayWidth(text: string) {
   let width = 0;
   for (const char of text) {
     width += isWide(char.codePointAt(0) ?? 0) ? 2 : 1;

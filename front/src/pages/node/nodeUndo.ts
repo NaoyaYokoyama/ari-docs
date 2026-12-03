@@ -12,7 +12,7 @@ import { NodeType } from "@/types/nodeType";
 type MovedItem = { from: string; to: string };
 
 // label は操作の名前（「移動」など。メニュー・お知らせに出す）
-export type UndoEntry =
+type UndoEntry =
   // 移動。from は元のパス、to は移した後のパス（戻すと to を from のフォルダへ移す）
   | { kind: "move"; label: string; items: MovedItem[] }
   // 名前の変更（戻すと to を from の名前にする）
@@ -132,7 +132,7 @@ export async function redoLast(): Promise<string | null> {
   return `${entry.label}をやり直しました（${what}）`;
 }
 
-export function onUndoChanged(listener: () => void) {
+function onUndoChanged(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

@@ -37,7 +37,7 @@ const STORAGE_KEY = "vim";
 const listeners = new Set<() => void>();
 
 // 知らない値・壊れた値は既定の値にする（書き出したファイルを手で直した場合など）
-export function sanitizeVimSettings(value: unknown): VimSettings {
+function sanitizeVimSettings(value: unknown): VimSettings {
   const input = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const keysInput = (input.keys && typeof input.keys === "object" ? input.keys : {}) as Record<string, unknown>;
   const keys = Object.fromEntries(

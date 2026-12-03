@@ -56,9 +56,9 @@ type Section = {
 
 // メニューのまとまり（この順に表示する）
 export const settingGroups = ["アカウント", "表示と操作", "検索", "管理", "このアプリ", "その他"] as const;
-export type SettingGroup = (typeof settingGroups)[number];
+type SettingGroup = (typeof settingGroups)[number];
 
-export const settingSections = [
+const settingSections = [
   { id: "username", label: "ユーザー名", icon: UserRound, group: "アカウント", keywords: "名前 表示名 プロフィール" },
   {
     id: "password",

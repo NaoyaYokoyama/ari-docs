@@ -2,7 +2,7 @@
 // 長い辺を上限までにし、WebP（作れない環境では JPEG）にする。元のほうが小さければ元のまま。
 // 画質・上限・縮めるかは、管理者がサーバーの設定で決める（FN0902-BR09。/api/me で受け取る）
 
-export type CompressOptions = {
+type CompressOptions = {
   // 縮める（オフなら、受け取れる形式はそのまま送る）
   compress: boolean;
   // 画質（10〜100 %）

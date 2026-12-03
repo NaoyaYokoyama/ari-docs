@@ -7,7 +7,7 @@ const ID_PATTERN =
   /\b(UT-(?:FN|SCR|API|TBL)\d{4}|FN\d{4}(?:-BR\d{2})?|SCR\d{4}|API\d{4}|TBL\d{4}|BAT\d{4}|IT\d{4}|OP\d{4}|TL\d{4})\b/g;
 
 // ファイル名から期待される id（固定ファイルは拡張子を除いた名前、個別の文書は最初の "_" より前）
-export function expectedId(name: string) {
+function expectedId(name: string) {
   const stem = name.replace(/\.md$/, "");
   return /^\d/.test(stem) ? stem : stem.split("_")[0];
 }
@@ -29,7 +29,7 @@ export function parseList(value: string | undefined) {
     .filter((item) => item !== "");
 }
 
-export function isTemplate(doc: DocEntry) {
+function isTemplate(doc: DocEntry) {
   return doc.frontMatter.type === "テンプレート";
 }
 

@@ -37,7 +37,7 @@ function visibleText(node: Node, skip: Element | null) {
   return parent.getClientRects().length > 0;
 }
 
-export function findRanges(root: Element, query: string, skip: Element | null): Range[] {
+function findRanges(root: Element, query: string, skip: Element | null): Range[] {
   const needle = query.toLowerCase();
   if (!needle) {
     return [];

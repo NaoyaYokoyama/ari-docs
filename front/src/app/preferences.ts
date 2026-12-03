@@ -10,11 +10,11 @@ import { DEFAULT_VIM_SETTINGS, getVimSettings, replaceVimSettings, type VimSetti
 
 // この PC（ブラウザの localStorage）だけに保存する、画面の使い方の設定（FN0701）。
 // サーバーには送らないため、PC ごとに変えられる（家と会社で文字の大きさを変える、など）
-export type FontSize = "small" | "normal" | "large" | "xlarge";
-export type StartPage = "home" | "folder" | "note" | "wiki" | "task" | "tool" | "docs" | "last";
+type FontSize = "small" | "normal" | "large" | "xlarge";
+type StartPage = "home" | "folder" | "note" | "wiki" | "task" | "tool" | "docs" | "last";
 // system は OS の「アニメーションを減らす」（Windows の「アニメーション効果」など）に合わせる
-export type ReduceMotion = "system" | "on" | "off";
-export type UpdateCheck = "ask" | "on" | "off";
+type ReduceMotion = "system" | "on" | "off";
+type UpdateCheck = "ask" | "on" | "off";
 // Note・Wiki の書き方（FN0404-BR11）。visual は見たまま（記号を隠して仕上がりの見た目で書く）、markdown は記号のまま書く
 export type EditorStyle = "visual" | "markdown";
 // ホームの検索で探す種類（サーバーの back/src/search/kind.rs と同じ名前。FN0201-BR09）
@@ -57,7 +57,7 @@ export type PomodoroSettings = {
   autoStart: boolean;
 };
 
-export const DEFAULT_POMODORO: PomodoroSettings = {
+const DEFAULT_POMODORO: PomodoroSettings = {
   work: 25,
   short: 5,
   long: 15,
@@ -172,7 +172,7 @@ function sanitizeChimes(value: unknown): Chime[] {
 // 拡大・縮小の段階（ブラウザと同じ刻み）
 export const ZOOM_LEVELS = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
 
-export const SEARCH_TYPES: { value: SearchType; label: string; description: string }[] = [
+const SEARCH_TYPES: { value: SearchType; label: string; description: string }[] = [
   { value: "excel", label: "Excel・CSV", description: "xlsx・xlsm・xlsb・xls・ods・csv・tsv" },
   { value: "word", label: "Word", description: "docx・docm・doc・rtf・odt" },
   { value: "powerpoint", label: "PowerPoint", description: "pptx・pptm・ppt・odp" },

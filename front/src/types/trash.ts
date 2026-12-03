@@ -1,4 +1,4 @@
-export interface TrashItem {
+interface TrashItem {
   trashId: string;
   // 元の場所（folder/ からの相対パス）
   originalPath: string;

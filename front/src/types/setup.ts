@@ -21,7 +21,7 @@ export interface SetupStatus {
 }
 
 // この PC を共有サーバーとして公開しているか（FN0005）
-export interface HostStatus {
+interface HostStatus {
   // 共有サーバーとして使っている（ログインあり）
   shared: boolean;
   // ほかの PC からつなげる

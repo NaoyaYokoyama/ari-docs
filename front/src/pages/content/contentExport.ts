@@ -25,7 +25,7 @@ function toDataUrl(blob: Blob) {
 
 // 貼り付けた画像（/api/content-image/…。ログインが要る）を、ファイルの中に埋め込む（ari-works の外で開いても画像が出るように）。
 // 読めなかった画像はそのまま残す
-export async function embedImages(markdown: string) {
+async function embedImages(markdown: string) {
   const pattern = new RegExp(`${CONTENT_IMAGE_PREFIX.replace(/\//g, "\\/")}[A-Za-z0-9_-]+`, "g");
   const sources = [...new Set(markdown.match(pattern) ?? [])];
   const urls = new Map<string, string>();

@@ -3,7 +3,7 @@ import type { DiagramKind } from "@/pages/content/markdown/commands";
 // 図（mermaid）の書き方の手引き（FN0404-BR12）。エンジニアでない人にもわかる言葉で、よく使う書き方だけを載せる。
 // 例はアプリの中の mermaid で描く（ネットにはつながない）
 
-export type DiagramGuide = {
+type DiagramGuide = {
   // 何に使うか
   use: string;
   // よく使う書き方と、その意味

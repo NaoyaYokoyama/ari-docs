@@ -11,7 +11,7 @@ import { currentPlaceId } from "@/app/places";
 //   Ctrl+クリック・中ボタンのクリック → 後ろに新しいタブ、Ctrl+Shift+クリック・Shift+中ボタン → 新しいタブを開いて選ぶ、
 //   Shift+クリック → 新しいウィンドウ
 
-export type OpenTarget = "self" | "tab" | "tab-active" | "window";
+type OpenTarget = "self" | "tab" | "tab-active" | "window";
 
 type ClickLike = Pick<MouseEvent, "button" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;
 
@@ -28,7 +28,7 @@ export function openTargetOf(event?: ClickLike | null): OpenTarget {
 }
 
 // 新しいタブ・ウィンドウで開く画面の URL。画面に渡すもの（location.state）と場所を付ける（windows.ts の applyWindowStart が読む）
-export function pageUrl(page: string, state: unknown, placeId?: string) {
+function pageUrl(page: string, state: unknown, placeId?: string) {
   const params = new URLSearchParams({ page });
   if (state !== undefined && state !== null) {
     params.set("state", JSON.stringify(state));
@@ -101,11 +101,11 @@ export function middleClickHandlers<T extends Element>(open: (event: React.Mouse
 
 // ---- デスクトップアプリのタブの帯・キー ----
 
-export type TabInfo = { label: string; title: string };
+type TabInfo = { label: string; title: string };
 // maximized はウィンドウを最大化しているか（帯の □ の絵）
-export type TabList = { tabs: TabInfo[]; active: string; canReopen: boolean; maximized: boolean };
+type TabList = { tabs: TabInfo[]; active: string; canReopen: boolean; maximized: boolean };
 
-export const TABS_EVENT = "ari-works://tabs";
+const TABS_EVENT = "ari-works://tabs";
 
 export function tabsAvailable() {
   return isTauri();
@@ -248,7 +248,7 @@ export function closeTabs(labels: string[]) {
 }
 
 // タブを開き直すキー・選ぶキー（ブラウザと同じ。設定では変えない）。入力中でも効く
-export type TabKey =
+type TabKey =
   | { kind: "new" }
   | { kind: "close" }
   | { kind: "reopen" }

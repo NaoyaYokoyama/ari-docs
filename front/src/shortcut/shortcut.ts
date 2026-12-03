@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { personalSettingsChanged } from "@/app/personalSettings";
 import { tabKeyOf } from "@/app/tabs";
 
-export type ShortcutPage =
+type ShortcutPage =
   | "dashboard"
   | "folder"
   | "note"
@@ -263,8 +263,8 @@ export function shortcutLabel(shortcut: Shortcut) {
 // SHORTCUT の値をその場で書き換えるので、isShortcut・shortcutLabel を使っているところはそのまま新しいキーで動く。
 // 画面移動（Alt+数字）は NAV_<画面> で変える。? の一覧（HELP）は変えない（配列によって Shift が要るため）
 
-export type KeyCombo = { ctrl?: boolean; alt?: boolean; shift?: boolean; key: string };
-export type ShortcutId = Exclude<keyof typeof SHORTCUT, "HELP">;
+type KeyCombo = { ctrl?: boolean; alt?: boolean; shift?: boolean; key: string };
+type ShortcutId = Exclude<keyof typeof SHORTCUT, "HELP">;
 export type CustomShortcutId = ShortcutId | `NAV_${NavigationPage}`;
 
 const KEYS_STORAGE = "shortcut-keys";
@@ -355,7 +355,7 @@ function sameCombo(a: KeyCombo, b: KeyCombo) {
 }
 
 // 変えられる操作（設定画面の一覧の順）。画面移動は今ヘッダーに出ているものだけ
-export function customShortcuts(docsEnabled: boolean): { id: CustomShortcutId; shortcut: Shortcut; changed: boolean }[] {
+function customShortcuts(docsEnabled: boolean): { id: CustomShortcutId; shortcut: Shortcut; changed: boolean }[] {
   const navigation = navigationItems(docsEnabled).map((item) => {
     const id: CustomShortcutId = `NAV_${item.page}`;
     return { id, shortcut: item.shortcut, changed: !!overrides[id] };

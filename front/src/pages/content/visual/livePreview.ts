@@ -11,7 +11,7 @@ import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "
 //   押すとカーソルが入り、Markdown に戻る
 
 // 描いた部品の置き場所。中身（React）は VisualEditor がこの要素へ描く（画面の文脈を使えるよう、portal で描く）
-export type RenderedBlock = { id: number; element: HTMLElement; source: string };
+type RenderedBlock = { id: number; element: HTMLElement; source: string };
 
 export class RenderRegistry {
   private blocks = new Map<HTMLElement, { id: number; source: string }>();
@@ -46,7 +46,7 @@ export class RenderRegistry {
   getSnapshot = () => this.snapshot;
 }
 
-export const renderRegistry = Facet.define<RenderRegistry, RenderRegistry | null>({
+const renderRegistry = Facet.define<RenderRegistry, RenderRegistry | null>({
   combine: (values) => values[0] ?? null,
 });
 

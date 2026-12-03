@@ -49,7 +49,7 @@ function largestScrollable(axis: Axis, within?: Element) {
   return best;
 }
 
-export function scrollTarget(axis: Axis) {
+function scrollTarget(axis: Axis) {
   const active = document.activeElement;
   // フォーカスしている領域（<C-h>・<C-l> で移ったサイドバー・メインなど）の中も探す
   const fromFocus =

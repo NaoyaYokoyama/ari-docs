@@ -1,7 +1,7 @@
 import type { AuditItem } from "@/api/audit";
 
 // 変更の記録（FN0905）の操作の名前（サーバーの back/src/service/audit.rs と同じ名前）
-export const AUDIT_ACTIONS: Record<string, string> = {
+const AUDIT_ACTIONS: Record<string, string> = {
   "file.create": "作成",
   "file.upload": "アップロード",
   "file.rename": "名前の変更",

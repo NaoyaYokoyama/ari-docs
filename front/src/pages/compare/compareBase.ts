@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 // 「比べる相手に選ぶ」で覚えたファイル・フォルダ（FN0304-BR01）。別のフォルダにあるものと比べるときに使う。
 // この画面を開いている間だけ覚える（保存しない）
-export type CompareBase = { path: string; isDir: boolean };
+type CompareBase = { path: string; isDir: boolean };
 
 let base: CompareBase | null = null;
 const listeners = new Set<() => void>();

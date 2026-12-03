@@ -16,7 +16,7 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
-export function loadWatches() {
+function loadWatches() {
   return getWatches()
     .then((items) => {
       watches = items;

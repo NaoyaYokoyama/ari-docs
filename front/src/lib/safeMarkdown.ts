@@ -41,7 +41,7 @@ const schema = {
 // style は文字の色・背景の色・太さなどだけを残す（位置・大きさ・画像の読み込みは消す）
 const STYLE_KEEP = new Set(["color", "background-color", "font-weight", "font-style", "text-decoration", "text-align"]);
 
-export function safeStyle(value: string) {
+function safeStyle(value: string) {
   return value
     .split(";")
     .map((declaration) => {

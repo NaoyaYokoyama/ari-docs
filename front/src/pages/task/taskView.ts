@@ -87,7 +87,7 @@ export const DUE_CLASS: Record<string, string> = {
 };
 
 // 一覧の並べ方（FN0602-BR05）。「近い順」の向きは、期限は近い順・優先度は高い順・状態は未着手から・追加は新しい順
-export type ListSortKey = "due" | "priority" | "status" | "created";
+type ListSortKey = "due" | "priority" | "status" | "created";
 export type ListSort = { key: ListSortKey; desc: boolean };
 
 export const LIST_SORTS: { value: ListSortKey; label: string; asc: string; desc: string }[] = [
@@ -146,7 +146,7 @@ function toHalfWidth(text: string) {
 }
 
 // 1 つの言葉を日付にする。読めなければ null
-export function parseDueWord(word: string, now = new Date()): string | null {
+function parseDueWord(word: string, now = new Date()): string | null {
   const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const after = (days: number) => {
     const date = new Date(base);

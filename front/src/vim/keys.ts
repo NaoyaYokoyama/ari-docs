@@ -65,7 +65,7 @@ function normalizeSpecial(token: string): string | null {
 }
 
 // "gg" → ["g", "g"]、"<C-d>" → ["<C-d>"]。読めなければ null
-export function tokenize(sequence: string): string[] | null {
+function tokenize(sequence: string): string[] | null {
   const tokens: string[] = [];
   const pattern = /<[^<>\s]+>|\S/g;
   const compact = sequence.trim();

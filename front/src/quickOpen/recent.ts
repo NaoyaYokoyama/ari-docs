@@ -1,7 +1,7 @@
 import { getPlaceScope } from "@/api/client";
 
 // 最近開いたもの（探して開く。FN0003）。この PC（localStorage）に、利用者ごとに新しい順で残す。サーバーには送らない
-export type RecentKind = "note" | "wiki" | "folder" | "file";
+type RecentKind = "note" | "wiki" | "folder" | "file";
 
 export type RecentEntry = {
   kind: RecentKind;

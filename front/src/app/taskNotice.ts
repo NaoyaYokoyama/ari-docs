@@ -34,7 +34,7 @@ function writeNotified(date: string) {
 }
 
 // 期限が今日のものと過ぎたもの（未完了）を通知の文にする。無ければ null
-export function taskNoticeText(tasks: { title: string; status: string; dueDate: string }[], day: string) {
+function taskNoticeText(tasks: { title: string; status: string; dueDate: string }[], day: string) {
   const open = tasks.filter((task) => task.status !== "done" && task.dueDate !== "" && task.dueDate <= day);
   if (open.length === 0) {
     return null;

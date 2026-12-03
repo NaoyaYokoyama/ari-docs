@@ -18,7 +18,7 @@ export function zoomDirection(event: Pick<KeyboardEvent, "ctrlKey" | "metaKey" |
 
 // Ctrl+ホイールで 1 段を動かす量。マウスのホイールは 1 目盛りで 1 段、タッチパッドの 2 本指の広げ・つまみ（細かく届く）は
 // たまってから 1 段にする。続けて回したときに飛び過ぎないよう、1 段ごとに少し間を空ける
-export const WHEEL_STEP = 50;
+const WHEEL_STEP = 50;
 export const WHEEL_INTERVAL_MS = 80;
 
 // ホイールの向き（上へ回す・広げると拡大）。Ctrl（Mac は Command）を押していなければ null

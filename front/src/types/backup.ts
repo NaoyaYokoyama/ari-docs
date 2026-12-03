@@ -13,7 +13,7 @@ export interface BackupSettings {
   trashMaxMb: number;
 }
 
-export interface BackupItem {
+interface BackupItem {
   backupId: string;
   fileName: string;
   size: number;

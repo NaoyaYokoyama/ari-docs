@@ -8,7 +8,7 @@ import { getPreferences, type PomodoroSettings } from "@/app/preferences";
 // 動いている状態は localStorage に置く（ほかの画面へ移っても・ほかのタブでも同じタイマーを見る。アプリを閉じても終わる時刻は残る）
 export type Phase = "work" | "short" | "long";
 
-export type PomodoroState = {
+type PomodoroState = {
   phase: Phase;
   // 動いているときの終わる時刻（ミリ秒）。止まっているときは null
   endsAt: number | null;
@@ -90,7 +90,7 @@ export function todayCount(current: PomodoroState) {
   return current.doneDate === today() ? current.doneCount : 0;
 }
 
-export function remainingMs(current: PomodoroState, now = Date.now()) {
+function remainingMs(current: PomodoroState, now = Date.now()) {
   return current.endsAt === null ? current.remainingMs : Math.max(0, current.endsAt - now);
 }
 

@@ -90,7 +90,7 @@ export default function Setting() {
   );
 }
 
-export function UsernameSetting() {
+function UsernameSetting() {
   const { user } = useApp();
   const [displayName, setDisplayName] = useState("");
   const trimmed = displayName.trim();
@@ -136,7 +136,7 @@ export function UsernameSetting() {
   );
 }
 
-export function PasswordSetting() {
+function PasswordSetting() {
   const [newPassword, setNewPassword] = useState("");
   const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -205,7 +205,7 @@ export function PasswordSetting() {
 }
 
 // Docs（Markdown ビューア）を開いたときに表示するフォルダ
-export function DocsRootSetting() {
+function DocsRootSetting() {
   const { showMessage } = useApp();
   const [docsRoot, setDocsRoot] = useState("");
   const [defaultRoot, setDefaultRoot] = useState("");
@@ -288,7 +288,7 @@ export function DocsRootSetting() {
 }
 
 // デスクトップアプリの自分の PC の作業フォルダ。変えると再起動して、そのフォルダのデータに切り替わる
-export function WorkspaceSetting() {
+function WorkspaceSetting() {
   const [status, setStatus] = useState<SetupStatus | null>(null);
 
   useEffect(() => {

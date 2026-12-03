@@ -4,7 +4,7 @@ import { getBlob, postBinary } from "@/api/client";
 
 export const CONTENT_IMAGE_PREFIX = "/api/content-image/";
 
-export type UploadedImage = { imageId: string; url: string };
+type UploadedImage = { imageId: string; url: string };
 
 export function uploadContentImage(kind: "note" | "wiki", image: Blob) {
   return postBinary<UploadedImage>(`${CONTENT_IMAGE_PREFIX}upload?kind=${kind}`, image);

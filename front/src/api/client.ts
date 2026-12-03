@@ -127,7 +127,7 @@ async function toError(response: Response) {
 // ファイルのダウンロード・アップロード（getBlob・postBlob・postForm など）は大きさで時間が変わるので上限を付けない
 const TIMEOUT_MS = 60_000;
 
-export type RequestOptions = {
+type RequestOptions = {
   // 時間のかかる操作（待ち時間の上限を付けない）
   long?: boolean;
 };

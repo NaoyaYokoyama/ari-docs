@@ -16,7 +16,7 @@ export type AuditItem = {
   detail: string;
 };
 
-export type AuditQuery = {
+type AuditQuery = {
   // UTC の "YYYY-MM-DD HH:MM:SS"。to は含まない
   from?: string;
   to?: string;
