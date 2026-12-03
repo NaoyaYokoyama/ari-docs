@@ -1,5 +1,6 @@
 use crate::api::node::{response::Node, response::NodeResponse};
 use crate::common::fs_util::{copy_recursive, relative_slash_path, split_extension};
+use crate::common::time::{local_minutes, local_minutes_of};
 use crate::model::node_type::NodeType;
 use crate::repository::{favorite as favorite_repo, node as node_repo};
 use rusqlite::Connection;
@@ -58,9 +59,7 @@ fn node_of_entry(folder_root: &str, full_path: &Path, entry: &fs::DirEntry) -> O
         node_type,
         description: String::new(),
         updated_by: String::new(),
-        updated_at: chrono::DateTime::<chrono::Local>::from(updated_at)
-            .format("%Y/%m/%d %H:%M")
-            .to_string(),
+        updated_at: local_minutes_of(updated_at),
         favorite_id: String::new(),
         size,
         lock: None,
@@ -92,7 +91,7 @@ fn add_records(conn: &Connection, user_id: &str, nodes: &mut [Node]) -> rusqlite
             node.lock = Some(crate::api::node::response::NodeLock {
                 user_name: lock.display_name.clone(),
                 mine: lock.user_id == user_id,
-                expires_at: crate::service::node_lock::format_time(lock.expires_at),
+                expires_at: local_minutes(lock.expires_at),
             });
         }
     }

@@ -1,8 +1,14 @@
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+
+use rusqlite::Connection;
+
 use crate::{
     api::home::response::{
         FavoriteItem, FavoriteListResponse, RecentContent, RecentFile, RecentResponse, SearchItem,
         SearchResponse,
     },
+    common::time::{local_minutes, utc_text_seconds},
     repository::favorite as favorite_repo,
     repository::node as node_repo,
     repository::note as note_repo,
@@ -30,10 +36,6 @@ pub const KEYWORD_MAX_CHARS: usize = 200;
 // 最近の更新に出すファイルの件数と、検索の対象外があるときに取り出す件数（FN0201-BR07）
 const RECENT_FILES: i64 = 10;
 const RECENT_FILES_FILTERED: i64 = 500;
-use rusqlite::Connection;
-use std::collections::{HashMap, HashSet};
-use std::path::Path;
-
 // 検索語が空で期間だけのときに出すファイル・フォルダの最大の件数（FN0201-BR11）
 const PERIOD_ONLY_LIMIT: i64 = 300;
 
@@ -80,22 +82,8 @@ impl Period {
     }
 }
 
-// Note・Wiki の updated_at（UTC の "YYYY-MM-DD HH:MM:SS"）を UNIX 秒に
-fn utc_text_seconds(text: &str) -> Option<i64> {
-    chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S")
-        .ok()
-        .map(|time| time.and_utc().timestamp())
-}
-
 fn local_text(seconds: Option<i64>) -> String {
-    seconds
-        .and_then(|seconds| chrono::DateTime::from_timestamp(seconds, 0))
-        .map(|time| {
-            time.with_timezone(&chrono::Local)
-                .format("%Y/%m/%d %H:%M")
-                .to_string()
-        })
-        .unwrap_or_default()
+    seconds.map(local_minutes).unwrap_or_default()
 }
 
 fn file_seconds(metadata: &std::fs::Metadata) -> Option<i64> {
@@ -414,13 +402,7 @@ pub fn get_recent(
         .take(RECENT_FILES as usize)
         .map(|(path, modified_at)| RecentFile {
             path,
-            updated_at: chrono::DateTime::from_timestamp(modified_at, 0)
-                .map(|time| {
-                    time.with_timezone(&chrono::Local)
-                        .format("%Y/%m/%d %H:%M")
-                        .to_string()
-                })
-                .unwrap_or_default(),
+            updated_at: local_minutes(modified_at),
         })
         .collect();
     Ok(RecentResponse {
@@ -430,7 +412,7 @@ pub fn get_recent(
     })
 }
 
-// お気に入りの一覧（FN0601）。種類によらず、登録の新しいものから並べる（FN0601-BR08）。参照先が消えたものは出さない
+// お気に入りの一覧（FN0601）。種類によらず、利用者が決めた並び（新しく登録したものは一番上。FN0601-BR08）。参照先が消えたものは出さない
 pub fn get_favorite_list(
     conn: &Connection,
     user_id: &str,

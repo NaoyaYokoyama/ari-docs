@@ -1,6 +1,7 @@
 // ファイルの以前の版（FN0301-BR39）
 
 use super::*;
+use crate::common::time::local_minutes;
 
 // ファイルの以前の版の一覧（FN0301-BR39。新しい順）
 pub async fn get_versions(
@@ -17,9 +18,9 @@ pub async fn get_versions(
             .map(|(version, replaced_by_name)| NodeVersionItem {
                 version_id: version.version_id,
                 size: version.size,
-                modified_at: format_time(version.modified_at),
+                modified_at: local_minutes(version.modified_at),
                 replaced_by: replaced_by_name,
-                replaced_at: format_time(version.replaced_at),
+                replaced_at: local_minutes(version.replaced_at),
             })
             .collect(),
     ))

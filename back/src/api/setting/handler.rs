@@ -2,13 +2,12 @@ use super::{request::*, response::*};
 use crate::{
     api::error::ApiError,
     api::response::ApiResponse,
+    common::time::local_minutes_from_utc,
     config::app_state::AppState,
     database::connection,
     repository::session as session_repo,
     service::{
-        auth,
-        content::local_time,
-        server_settings,
+        auth, server_settings,
         setting::{self, DocsRootError},
         user,
     },
@@ -174,8 +173,8 @@ pub async fn get_sessions(
             key: row.key,
             current: row.session_id == current,
             client: row.client,
-            created_at: local_time(&row.created_at),
-            last_used_at: local_time(&row.last_used_at),
+            created_at: local_minutes_from_utc(&row.created_at),
+            last_used_at: local_minutes_from_utc(&row.last_used_at),
         })
         .collect();
     Ok(Json(SessionListResponse {

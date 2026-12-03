@@ -149,10 +149,6 @@ fn require_shared(state: &AppState) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn format_time(seconds: i64) -> String {
-    node_lock::format_time(seconds)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

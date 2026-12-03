@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use std::io::{Error, ErrorKind};
 
-use crate::common::id::generate_node_id;
+use crate::common::{id::generate_node_id, time::local_minutes};
 use crate::repository::{node as node_repo, node_lock as lock_repo};
 use crate::service::{node, server_settings};
 
@@ -10,17 +10,6 @@ use crate::service::{node, server_settings};
 
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp()
-}
-
-// 画面に出す期限（この PC の時刻）
-pub fn format_time(seconds: i64) -> String {
-    chrono::DateTime::from_timestamp(seconds, 0)
-        .map(|time| {
-            time.with_timezone(&chrono::Local)
-                .format("%Y/%m/%d %H:%M")
-                .to_string()
-        })
-        .unwrap_or_default()
 }
 
 fn name_of(path: &str) -> &str {
@@ -41,7 +30,7 @@ pub fn ensure_unlocked(conn: &Connection, user_id: &str, paths: &[String]) -> st
                     "「{}」は {}さんがロックしています（{} まで）。ロックした人か管理者が外すまで、上書き・名前の変更・移動・削除はできません",
                     name_of(&lock.path),
                     lock.display_name,
-                    format_time(lock.expires_at)
+                    local_minutes(lock.expires_at)
                 ),
             ));
         }
@@ -101,7 +90,7 @@ pub fn lock(
         return Err(LockError::Busy(format!(
             "{}さんがロックしています（{} まで）",
             lock.display_name,
-            format_time(lock.expires_at)
+            local_minutes(lock.expires_at)
         )));
     }
     // 見張り・同期がまだ登録していなければ、ここで登録する

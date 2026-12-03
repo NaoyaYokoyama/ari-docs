@@ -1,6 +1,7 @@
 // ファイルのロック（FN0301-BR38）
 
 use super::*;
+use crate::common::time::local_minutes;
 
 // ファイルをロックする（期限を変えるときも。FN0301-BR38）
 pub async fn lock_node(
@@ -84,7 +85,7 @@ pub async fn get_locks(
                 mine: lock.user_id == user.user_id,
                 path: lock.path,
                 user_name: lock.display_name,
-                expires_at: node_lock::format_time(lock.expires_at),
+                expires_at: local_minutes(lock.expires_at),
             })
             .collect(),
     ))
