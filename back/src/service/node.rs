@@ -19,59 +19,66 @@ pub fn get_nodes(
         path.trim_start_matches('/')
     };
     let full_path = PathBuf::from(folder_root).join(path);
-    let entries = fs::read_dir(&full_path)?;
-    let mut nodes = Vec::new();
-    let current_path = path.trim_start_matches('/').to_string();
-    for entry in entries {
-        let Ok(entry) = entry else {
-            continue;
-        };
-        // リンクは先をたどった情報を使い、たどれなければリンク自身の情報を使う
-        let Ok(metadata) = fs::metadata(entry.path()).or_else(|_| entry.metadata()) else {
-            continue;
-        };
-        let node_type = if metadata.is_dir() {
-            NodeType::Folder
-        } else {
-            NodeType::File
-        };
-        let updated_at = metadata.modified().unwrap_or(std::time::UNIX_EPOCH);
-        let size = if metadata.is_file() {
-            metadata.len()
-        } else {
-            0
-        };
-        let relative_path = relative_path(folder_root, &full_path.join(entry.file_name()));
-        if relative_path.is_empty() {
-            continue;
-        }
-        nodes.push(Node {
-            node_id: String::new(),
-            path: relative_path,
-            name: entry.file_name().to_string_lossy().to_string(),
-            node_type,
-            description: String::new(),
-            updated_by: String::new(),
-            updated_at: chrono::DateTime::<chrono::Local>::from(updated_at)
-                .format("%Y/%m/%d %H:%M")
-                .to_string(),
-            favorite_id: String::new(),
-            size,
-            lock: None,
-        });
-    }
+    let mut nodes: Vec<Node> = fs::read_dir(&full_path)?
+        .flatten()
+        .filter_map(|entry| node_of_entry(folder_root, &full_path, &entry))
+        .collect();
+    add_records(conn, user_id, &mut nodes).map_err(std::io::Error::other)?;
+    Ok(NodeResponse {
+        current_path: path.to_string(),
+        nodes,
+    })
+}
 
+// フォルダの中の 1 つを一覧の 1 行にする（説明・更新者などは add_records で足す）。読めなければ None
+fn node_of_entry(folder_root: &str, full_path: &Path, entry: &fs::DirEntry) -> Option<Node> {
+    // リンクは先をたどった情報を使い、たどれなければリンク自身の情報を使う
+    let metadata = fs::metadata(entry.path())
+        .or_else(|_| entry.metadata())
+        .ok()?;
+    let relative_path = relative_path(folder_root, &full_path.join(entry.file_name()));
+    if relative_path.is_empty() {
+        return None;
+    }
+    let node_type = if metadata.is_dir() {
+        NodeType::Folder
+    } else {
+        NodeType::File
+    };
+    let updated_at = metadata.modified().unwrap_or(std::time::UNIX_EPOCH);
+    let size = if metadata.is_file() {
+        metadata.len()
+    } else {
+        0
+    };
+    Some(Node {
+        node_id: String::new(),
+        path: relative_path,
+        name: entry.file_name().to_string_lossy().to_string(),
+        node_type,
+        description: String::new(),
+        updated_by: String::new(),
+        updated_at: chrono::DateTime::<chrono::Local>::from(updated_at)
+            .format("%Y/%m/%d %H:%M")
+            .to_string(),
+        favorite_id: String::new(),
+        size,
+        lock: None,
+    })
+}
+
+// DB に残しているもの（お気に入り・説明・更新者・ロック）を一覧の行に足す
+fn add_records(conn: &Connection, user_id: &str, nodes: &mut [Node]) -> rusqlite::Result<()> {
     let paths: Vec<String> = nodes.iter().map(|node| node.path.clone()).collect();
-    let favorite_ids = favorite_repo::find_node_favorite_ids_by_paths(conn, user_id, &paths)
-        .map_err(std::io::Error::other)?;
-    let descriptions =
-        node_repo::find_descriptions_by_paths(conn, &paths).map_err(std::io::Error::other)?;
-    let updated_by =
-        node_repo::find_updated_by_names(conn, &paths).map_err(std::io::Error::other)?;
-    let locks =
-        crate::repository::node_lock::find_by_paths(conn, &paths, crate::service::node_lock::now())
-            .map_err(std::io::Error::other)?;
-    for node in &mut nodes {
+    let favorite_ids = favorite_repo::find_node_favorite_ids_by_paths(conn, user_id, &paths)?;
+    let descriptions = node_repo::find_descriptions_by_paths(conn, &paths)?;
+    let updated_by = node_repo::find_updated_by_names(conn, &paths)?;
+    let locks = crate::repository::node_lock::find_by_paths(
+        conn,
+        &paths,
+        crate::service::node_lock::now(),
+    )?;
+    for node in nodes {
         if let Some(favorite_id) = favorite_ids.get(&node.path) {
             node.favorite_id = favorite_id.clone();
         }
@@ -89,11 +96,7 @@ pub fn get_nodes(
             });
         }
     }
-
-    Ok(NodeResponse {
-        current_path: current_path.to_string(),
-        nodes,
-    })
+    Ok(())
 }
 
 // ari-works で作った・書いた・名前を変えた・移した・コピーしたものに、した人を記録する（FN0301-BR34）。
