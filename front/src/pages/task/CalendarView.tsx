@@ -4,8 +4,9 @@ import { twMerge } from "tailwind-merge";
 
 import Button from "@/components/common/Button";
 import Dialog from "@/components/common/Dialog";
+import { dateText, today } from "@/lib/date";
 import { isHoliday } from "@/lib/holiday";
-import { priorityOf, STATUSES, today } from "@/pages/task/taskView";
+import { priorityOf, STATUSES } from "@/pages/task/taskView";
 import type { Task } from "@/types/task";
 
 // タスクのカレンダー（FN0602-BR15）。月の表に、期限の日（開始日があれば開始日から期限までの帯）でタスクを出す。
@@ -17,11 +18,6 @@ const MAX_LANES = 3;
 const DRAG_TYPE = "application/x-ari-calendar-task";
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 
-export function toText(date: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 function toDate(text: string) {
   const [y, m, d] = text.split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -30,7 +26,7 @@ function toDate(text: string) {
 function shiftDate(text: string, days: number) {
   const date = toDate(text);
   date.setDate(date.getDate() + days);
-  return toText(date);
+  return dateText(date);
 }
 
 function daysBetween(from: string, to: string) {
@@ -111,7 +107,7 @@ function monthWeeks(month: Date) {
   return Array.from({ length: count }, (_, week) => {
     const date = new Date(start);
     date.setDate(start.getDate() + week * 7);
-    return toText(date);
+    return dateText(date);
   });
 }
 

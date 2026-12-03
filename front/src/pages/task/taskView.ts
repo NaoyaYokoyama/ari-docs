@@ -1,4 +1,5 @@
 import { type AriLink, parseAriLink } from "@/lib/ariLink";
+import { dateText, today } from "@/lib/date";
 import type { Task, TaskPriority, TaskRepeat, TaskStatus } from "@/types/task";
 
 // 表示に使う名前・色・並べ方（FN0602）
@@ -36,19 +37,6 @@ const STATUS_RANK: Record<TaskStatus, number> = { todo: 0, doing: 1, done: 2 };
 
 function pad(n: number) {
   return String(n).padStart(2, "0");
-}
-
-// 今日（この PC の日付。YYYY-MM-DD）
-export function today() {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-// 今日から days 日後（YYYY-MM-DD）
-export function dateAfter(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 // 期限をすぐ選ぶボタン
@@ -137,10 +125,6 @@ export function compareForList(sort: ListSort) {
 const WEEKDAY_WORDS = ["日", "月", "火", "水", "木", "金", "土"];
 const PRIORITY_WORDS: Record<string, TaskPriority> = { "!高": "high", "!中": "medium", "!低": "low", "！高": "high", "！中": "medium", "！低": "low" };
 
-function ymd(date: Date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 function toHalfWidth(text: string) {
   return text.replace(/[０-９／]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 }
@@ -151,7 +135,7 @@ function parseDueWord(word: string, now = new Date()): string | null {
   const after = (days: number) => {
     const date = new Date(base);
     date.setDate(date.getDate() + days);
-    return ymd(date);
+    return dateText(date);
   };
   const text = toHalfWidth(word);
   const fixed: Record<string, number> = { 今日: 0, きょう: 0, 明日: 1, あした: 1, 明後日: 2, あさって: 2, 来週: 7 };
@@ -187,7 +171,7 @@ function parseDueWord(word: string, now = new Date()): string | null {
     if (!match[1] && date < base) {
       date = new Date(year + 1, month, day);
     }
-    return ymd(date);
+    return dateText(date);
   }
   return null;
 }

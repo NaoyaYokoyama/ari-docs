@@ -4,6 +4,7 @@ import type { EditorView } from "@codemirror/view";
 import { quickOpen, type QuickOpenItem } from "@/api/quickOpen";
 import { getPreferences } from "@/app/preferences";
 import { type AriLink, toAriLink } from "@/lib/ariLink";
+import { dateAfter, dateText, today } from "@/lib/date";
 import {
   type Change,
   DIAGRAM_GUIDE_EVENT,
@@ -56,13 +57,6 @@ function block(text: string, select: string): Insert {
     const start = text.indexOf(select);
     return insertBlock(selection, text, [start, start + select.length]);
   };
-}
-
-function today(offset = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 const text = (value: () => string): Insert => ({ from, to }) => {
@@ -179,8 +173,7 @@ function typedDate(query: string) {
   if (date.getMonth() !== Number(match[2]) - 1) {
     return null;
   }
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return dateText(date);
 }
 
 const dateOption = (label: string, value: string): Completion => ({
@@ -200,9 +193,9 @@ async function mentionSource(context: CompletionContext): Promise<CompletionResu
   const lower = query.toLowerCase();
   const dates = [
     { label: "今日", value: today(), keywords: "kyou today" },
-    { label: "明日", value: today(1), keywords: "asita ashita tomorrow" },
-    { label: "あさって", value: today(2), keywords: "asatte" },
-    { label: "1 週間後", value: today(7), keywords: "isshuukan week" },
+    { label: "明日", value: dateAfter(1), keywords: "asita ashita tomorrow" },
+    { label: "あさって", value: dateAfter(2), keywords: "asatte" },
+    { label: "1 週間後", value: dateAfter(7), keywords: "isshuukan week" },
   ]
     .filter((item) => !query || item.label.includes(query) || item.keywords.split(" ").some((word) => word.startsWith(lower)))
     .map((item) => dateOption(item.label, item.value));

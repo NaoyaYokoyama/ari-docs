@@ -2,8 +2,9 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
+import { dateText, today } from "@/lib/date";
 import { isHoliday } from "@/lib/holiday";
-import { parseTaskText, priorityOf, today } from "@/pages/task/taskView";
+import { parseTaskText, priorityOf } from "@/pages/task/taskView";
 import type { Task, TaskInput, TaskStatus } from "@/types/task";
 
 // WBS の深さの上限（サーバーの WBS_DEPTH_MAX と同じ）
@@ -41,10 +42,6 @@ type Row = {
 function toDate(text: string) {
   const [y, m, d] = text.split("-").map(Number);
   return new Date(y, m - 1, d);
-}
-
-function toText(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function shortDate(text: string) {
@@ -344,7 +341,7 @@ export default function WbsView({ tasks, onOpen, onStatus, onMove, onAdd }: Prop
               <span className="w-12 shrink-0 text-right">進み</span>
             </div>
             {days.map((date, index) => {
-              const text = toText(date);
+              const text = dateText(date);
               const off = date.getDay() === 0 || date.getDay() === 6 || isHoliday(date);
               const showMonth = index === 0 || date.getDate() === 1;
               return (

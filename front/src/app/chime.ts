@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 import { type Chime, getPreferences } from "@/app/preferences";
+import { dateText } from "@/lib/date";
 
 // 時報（FN1003）。決めた時刻・曜日に、画面の右下（OS の通知）へ知らせる。音を鳴らすかは時報ごとに決める。
 // デスクトップアプリはアプリで 1 つのタブ（tabs.rs の is_primary_tab）だけが出す。ブラウザはブラウザの通知を許可したときだけ
@@ -8,11 +9,6 @@ const CHECK_MS = 15 * 1000;
 // スリープ・画面を閉じていた間などで気づくのが遅れても、5 分までなら出す（それより前のものは出さない）
 const LATE_MINUTES = 5;
 const FIRED_KEY = "chime-fired";
-
-function localDate(now: Date) {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 function minutesOf(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
@@ -43,7 +39,7 @@ function writeFired(date: string, keys: string[]) {
 
 // 今知らせるもの
 function dueChimes(chimes: Chime[], now: Date, fired: string[]) {
-  const date = localDate(now);
+  const date = dateText(now);
   const minutes = now.getHours() * 60 + now.getMinutes();
   return chimes.filter((chime) => {
     const at = minutesOf(chime.time);
@@ -96,7 +92,7 @@ async function check() {
     return;
   }
   const now = new Date();
-  const date = localDate(now);
+  const date = dateText(now);
   const fired = readFired(date);
   const due = dueChimes(chimes, now, fired);
   if (due.length === 0) {

@@ -7,7 +7,8 @@ import Button from "@/components/common/Button";
 import Dialog from "@/components/common/Dialog";
 import Input from "@/components/common/Input";
 import { type AriLink, ariLinkLabel } from "@/lib/ariLink";
-import { dateAfter, findAriLinks, PRIORITIES, QUICK_DUES, REPEATS, STATUSES } from "@/pages/task/taskView";
+import { dateAfter } from "@/lib/date";
+import { findAriLinks, PRIORITIES, QUICK_DUES, REPEATS, STATUSES } from "@/pages/task/taskView";
 import type { Task, TaskInput, TaskPriority, TaskRepeat, TaskStatus } from "@/types/task";
 
 type Props = {

@@ -1,4 +1,5 @@
 import { getContentFolders } from "@/api/contentFolder";
+import { dateText } from "@/lib/date";
 import type { ContentKind } from "@/pages/content/contentKinds";
 
 // Note・Wiki のテンプレート（FN0401-BR16）。作るときに選ぶと、タイトルと本文を入れて作る。
@@ -22,9 +23,6 @@ function pad(value: number) {
   return String(value).padStart(2, "0");
 }
 
-function ymd(date: Date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 // {{日付}}・{{曜日}}・{{時刻}}・{{今週}}（月曜〜金曜）を置き換える
 export function fillTemplate(text: string, now = new Date()) {
@@ -34,7 +32,7 @@ export function fillTemplate(text: string, now = new Date()) {
   friday.setDate(monday.getDate() + 4);
   const short = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
   return text
-    .replaceAll("{{日付}}", ymd(now))
+    .replaceAll("{{日付}}", dateText(now))
     .replaceAll("{{曜日}}", WEEKDAYS[now.getDay()])
     .replaceAll("{{時刻}}", `${pad(now.getHours())}:${pad(now.getMinutes())}`)
     .replaceAll("{{今週}}", `${short(monday)}〜${short(friday)}`);

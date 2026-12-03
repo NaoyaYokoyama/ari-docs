@@ -1,10 +1,11 @@
 import { CalendarRange, Check, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
-import { dateAfter } from "@/pages/task/taskView";
+import { dateAfter } from "@/lib/date";
+import { usePopover } from "@/pages/home/usePopover";
 
 // 更新日の期間（FN0201-BR11）。from・to は YYYY-MM-DD（両端を含む。空なら区切らない）
 export type SearchPeriod = {
@@ -58,38 +59,10 @@ type Props = {
 
 // 検索で更新日の期間を選ぶ（FN0201-BR11）。この PC に覚えない（次に開いたときは指定なし）
 export default function SearchPeriodFilter({ value, onChange }: Props) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, rootRef, buttonRef } = usePopover();
   const [from, setFrom] = useState(value.preset === "custom" ? value.from : "");
   const [to, setTo] = useState(value.preset === "custom" ? value.to : "");
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const active = value.preset !== "";
-
-  // 外を押す・Esc で閉じる
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const handlePointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    window.addEventListener("pointerdown", handlePointer);
-    window.addEventListener("keydown", handleKey, true);
-    return () => {
-      window.removeEventListener("pointerdown", handlePointer);
-      window.removeEventListener("keydown", handleKey, true);
-    };
-  }, [open]);
 
   const choose = (period: SearchPeriod) => {
     onChange(period);

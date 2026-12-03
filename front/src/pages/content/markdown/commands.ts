@@ -1,5 +1,6 @@
 // Markdown の書式の操作（FN0404）。本文・選んでいる範囲から、置き換える範囲と新しい選択を求める。
 // エディタ（textarea・Vim のエディタ）には依存しない（editorHandle.ts で当てる）
+import { today } from "@/lib/date";
 import { formatTableAt } from "@/pages/content/markdown/table";
 
 export type Selection = { text: string; from: number; to: number };
@@ -26,12 +27,6 @@ export type MarkdownCommandId =
 
 // 図（mermaid）のテンプレート（FN0404-BR09）。select はテンプレートの中で選んでおく文字（書き換えてもらう所）
 export type DiagramKind = "flowchart" | "sequence" | "mindmap" | "er" | "gantt" | "state";
-
-function today() {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 export const DIAGRAMS: Record<DiagramKind, { label: string; hint: string; template: () => string; select: string }> = {
   flowchart: {

@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { showNotice } from "@/app/chime";
 import { getPreferences, type PomodoroSettings } from "@/app/preferences";
+import { today } from "@/lib/date";
 
 // ポモドーロタイマー（FN1004）。集中と休憩を交互に計り、時間が来たら画面の右下（OS の通知）へ知らせる。
 // 動いている状態は localStorage に置く（ほかの画面へ移っても・ほかのタブでも同じタイマーを見る。アプリを閉じても終わる時刻は残る）
@@ -25,12 +26,6 @@ export const PHASE_LABELS: Record<Phase, string> = { work: "集中", short: "休
 
 const STATE_KEY = "pomodoro-state";
 const CHECK_MS = 1000;
-
-function today() {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 export function phaseMs(phase: Phase, settings: PomodoroSettings = getPreferences().pomodoro) {
   const minutes = phase === "work" ? settings.work : phase === "short" ? settings.short : settings.long;

@@ -6,8 +6,9 @@ import { getTasks, notifyTasksChanged, onTasksChanged, updateTask } from "@/api/
 import { useApp } from "@/app/AppContext";
 import { linkHandlers } from "@/app/tabs";
 import { useGuardedNavigate } from "@/app/useGuardedNavigate";
+import { today } from "@/lib/date";
 import { errorMessage } from "@/lib/format";
-import { compareForList, DUE_CLASS, dueInfo, priorityOf, today } from "@/pages/task/taskView";
+import { compareForList, DUE_CLASS, dueInfo, priorityOf } from "@/pages/task/taskView";
 import type { Task } from "@/types/task";
 
 // ホームに出す数

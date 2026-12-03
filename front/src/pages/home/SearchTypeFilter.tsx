@@ -1,8 +1,8 @@
 import { Check, ChevronDown, ListFilter } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { FILE_SEARCH_TYPES, type SearchType } from "@/app/preferences";
+import { usePopover } from "@/pages/home/usePopover";
 
 type Props = {
   // 空ならすべて
@@ -15,36 +15,8 @@ type Props = {
 
 // 場所が Folder のときに探すファイルの種類を選ぶ（複数選べる。既定はすべて。FN0201-BR09）
 export default function SearchTypeFilter({ value, onChange, nameOnly, onNameOnlyChange }: Props) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, rootRef, buttonRef } = usePopover();
   const all = value.length === 0;
-
-  // 外を押す・Esc で閉じる
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const handlePointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    window.addEventListener("pointerdown", handlePointer);
-    window.addEventListener("keydown", handleKey, true);
-    return () => {
-      window.removeEventListener("pointerdown", handlePointer);
-      window.removeEventListener("keydown", handleKey, true);
-    };
-  }, [open]);
 
   // 「すべて」のときに 1 つ押したら、それだけにする。すべて選んだ・すべて外したときは「すべて」に戻す
   const toggle = (type: SearchType) => {

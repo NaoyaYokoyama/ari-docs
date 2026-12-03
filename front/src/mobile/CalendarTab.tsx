@@ -4,16 +4,12 @@ import { twMerge } from "tailwind-merge";
 
 import { getTasks } from "@/api/task";
 import Spinner from "@/components/common/Spinner";
+import { dateText, today } from "@/lib/date";
 import { errorMessage } from "@/lib/format";
 import { useMobileToast } from "@/mobile/mobileToast";
-import { today } from "@/pages/task/taskView";
 import type { Task } from "@/types/task";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-
-function ymd(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
 
 // 月の表に出す日（日曜から 6 週）
 function monthDays(year: number, month: number) {
@@ -75,7 +71,7 @@ export default function CalendarTab() {
       </div>
       <div className="grid grid-cols-7 gap-px px-1" role="grid" aria-label="月の予定">
         {monthDays(month.year, month.month).map((date) => {
-          const key = ymd(date);
+          const key = dateText(date);
           const items = byDay.get(key) ?? [];
           const open = items.filter((task) => task.status !== "done").length;
           const outside = date.getMonth() !== month.month;

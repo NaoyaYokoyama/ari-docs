@@ -4,12 +4,12 @@ import { HttpError } from "@/api/client";
 import { getNote, getNotes, updateNote } from "@/api/note";
 import Button from "@/components/common/Button";
 import Spinner from "@/components/common/Spinner";
+import { today } from "@/lib/date";
 import { errorMessage } from "@/lib/format";
 import { LazyMarkdown } from "@/mobile/LazyMarkdown";
 import { appendMemo } from "@/mobile/memo";
 import { useMobileToast } from "@/mobile/mobileToast";
 import { todayNoteId } from "@/pages/content/todayNote";
-import { today } from "@/pages/task/taskView";
 import type { NoteDetail } from "@/types/note";
 
 // スマホ用の画面のメモ（FN1201-BR07）。書いたものを今日の Note（タイトルが今日の日付の Note）の終わりに足す

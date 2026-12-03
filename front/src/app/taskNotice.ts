@@ -3,7 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getPlaceScope } from "@/api/client";
 import { getTasks } from "@/api/task";
 import { getPreferences } from "@/app/preferences";
-import { today } from "@/pages/task/taskView";
+import { today } from "@/lib/date";
 
 // タスクの期限を OS の通知で知らせる（FN0602-BR13）。デスクトップアプリの最初の窓だけ。
 // 起動したとき（ログインしたあと）と、開いたまま日が変わって朝 8 時を過ぎたときに、場所ごとに 1 日 1 回

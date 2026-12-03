@@ -1,7 +1,7 @@
 import { createNote, getNotes, updateNote } from "@/api/note";
+import { today } from "@/lib/date";
 import { NOTE } from "@/pages/content/contentKinds";
 import { contentTemplates, fillTemplate, TODAY_TEMPLATE } from "@/pages/content/contentTemplates";
-import { today } from "@/pages/task/taskView";
 
 // 今日の Note（FN0401 の日々のメモ）。タイトルが今日の日付（YYYY-MM-DD）の Note を返し、無ければ作る。
 // 「テンプレート」フォルダに「今日の Note」があれば、その本文で作る（FN0401-BR16）
