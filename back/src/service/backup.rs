@@ -289,47 +289,18 @@ pub fn restore_backup(
     let backup = backup_repo::find_by_id(conn, backup_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "バックアップが見つかりません".to_string())?;
-    let source = file_path(&backup);
-    let file = fs::File::open(&source)
-        .map_err(|_| "バックアップのファイルが見つかりません".to_string())?;
-    let mut zip =
-        zip::ZipArchive::new(file).map_err(|e| format!("バックアップを読めません: {e}"))?;
 
     // 1. 一時フォルダに展開して確かめる
     let work = config
         .data_dir()
         .join("tmp")
         .join(format!("restore-{backup_id}"));
-    let _ = fs::remove_dir_all(&work);
-    fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let cleanup = |work: &Path| {
-        let _ = fs::remove_dir_all(work);
-    };
-    for index in 0..zip.len() {
-        if let Err(e) = archive::extract_entry(&mut zip, index, &work) {
-            cleanup(&work);
-            return Err(format!("バックアップを展開できません: {e}"));
-        }
-    }
+    extract_backup(&file_path(&backup), &work)?;
     let restored_db = work.join("ari.db");
-    let valid = Connection::open(&restored_db)
-        .and_then(|db| {
-            db.query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'node'",
-                [],
-                |row| row.get::<_, i64>(0),
-            )
-        })
-        .map(|count| count == 1)
-        .unwrap_or(false);
-    if !valid {
-        cleanup(&work);
-        return Err("ari-works のバックアップではありません".to_string());
-    }
 
     // 2. 今の状態をバックアップする（戻せるように）
     if let Err(e) = create_backup_locked(conn, config, "before_restore", "", user_id) {
-        cleanup(&work);
+        remove_work(&work);
         return Err(format!("復元の前のバックアップを作れませんでした: {e}"));
     }
 
@@ -342,46 +313,10 @@ pub fn restore_backup(
     };
 
     // 4. folder/ の中身を入れ替える（失敗したら戻す）
-    let old = work.join("old");
-    fs::create_dir_all(&old).map_err(|e| e.to_string())?;
-    let root = Path::new(&config.folder_root);
-    // 復元から folder/ に置いたものの名前（戻すときに、これだけを消す。まだ控えていない元のものは消さない）
+    let swap = FolderSwap::new(Path::new(&config.folder_root), &work).map_err(|e| e.to_string())?;
     let mut placed = Vec::new();
-    let swap = (|| -> io::Result<()> {
-        for entry in fs::read_dir(root)?.flatten() {
-            move_path(&entry.path(), &old.join(entry.file_name()))?;
-        }
-        let restored_folder = work.join("folder");
-        if restored_folder.is_dir() {
-            for entry in fs::read_dir(&restored_folder)?.flatten() {
-                move_path(&entry.path(), &root.join(entry.file_name()))?;
-                placed.push(entry.file_name());
-            }
-        }
-        Ok(())
-    })();
-    // 入れ替えたものを元に戻す（復元から置いたものを消して、控えた元のものを戻す）。
-    // 戻しきれなかった元のものがあれば、作業用のフォルダを消さずに残す（元のファイルを失わないように）
-    let put_back = || {
-        for name in &placed {
-            let _ = crate::common::fs_util::remove_path(&root.join(name));
-        }
-        if let Ok(entries) = fs::read_dir(&old) {
-            for entry in entries.flatten() {
-                let _ = move_path(&entry.path(), &root.join(entry.file_name()));
-            }
-        }
-        if fs::read_dir(&old).is_ok_and(|mut entries| entries.next().is_none()) {
-            cleanup(&work);
-        } else {
-            crate::elog!(
-                "restore: 元のファイルを戻しきれませんでした（{}）",
-                old.display()
-            );
-        }
-    };
-    if let Err(e) = swap {
-        put_back();
+    if let Err(e) = swap.swap(&mut placed) {
+        swap.put_back(&placed);
         return Err(format!(
             "ファイルを入れ替えられませんでした（元に戻しました）: {e}"
         ));
@@ -394,14 +329,115 @@ pub fn restore_backup(
         &restored_db,
         None::<fn(rusqlite::backup::Progress)>,
     ) {
-        put_back();
+        swap.put_back(&placed);
         return Err(format!("DB を復元できませんでした（元に戻しました）: {e}"));
     }
+    finish_db_restore(conn, config, user_id, &kept, restorer.as_ref())?;
+    remove_work(&work);
+    Ok(())
+}
+
+fn remove_work(work: &Path) {
+    let _ = fs::remove_dir_all(work);
+}
+
+// バックアップの zip を work に展開し、ari-works の DB が入っているかを確かめる。
+// 展開を始めてから失敗したら work を消す
+fn extract_backup(source: &Path, work: &Path) -> Result<(), String> {
+    let file =
+        fs::File::open(source).map_err(|_| "バックアップのファイルが見つかりません".to_string())?;
+    let mut zip =
+        zip::ZipArchive::new(file).map_err(|e| format!("バックアップを読めません: {e}"))?;
+    let _ = fs::remove_dir_all(work);
+    fs::create_dir_all(work).map_err(|e| e.to_string())?;
+    for index in 0..zip.len() {
+        if let Err(e) = archive::extract_entry(&mut zip, index, work) {
+            remove_work(work);
+            return Err(format!("バックアップを展開できません: {e}"));
+        }
+    }
+    let valid = Connection::open(work.join("ari.db"))
+        .and_then(|db| {
+            db.query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'node'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+        })
+        .map(|count| count == 1)
+        .unwrap_or(false);
+    if !valid {
+        remove_work(work);
+        return Err("ari-works のバックアップではありません".to_string());
+    }
+    Ok(())
+}
+
+// folder/ の中身の入れ替え。元のものは work/old/ に控え、work/folder/ のものを置く
+struct FolderSwap<'a> {
+    root: &'a Path,
+    work: &'a Path,
+    old: std::path::PathBuf,
+}
+
+impl<'a> FolderSwap<'a> {
+    fn new(root: &'a Path, work: &'a Path) -> io::Result<Self> {
+        let old = work.join("old");
+        fs::create_dir_all(&old)?;
+        Ok(FolderSwap { root, work, old })
+    }
+
+    // 元のものを控えて、復元するものを置く。placed には復元から folder/ に置いたものの名前を足していく
+    // （戻すときに、これだけを消す。まだ控えていない元のものは消さない）
+    fn swap(&self, placed: &mut Vec<std::ffi::OsString>) -> io::Result<()> {
+        for entry in fs::read_dir(self.root)?.flatten() {
+            move_path(&entry.path(), &self.old.join(entry.file_name()))?;
+        }
+        let restored_folder = self.work.join("folder");
+        if restored_folder.is_dir() {
+            for entry in fs::read_dir(&restored_folder)?.flatten() {
+                move_path(&entry.path(), &self.root.join(entry.file_name()))?;
+                placed.push(entry.file_name());
+            }
+        }
+        Ok(())
+    }
+
+    // 入れ替えたものを元に戻す（復元から置いたものを消して、控えた元のものを戻す）。
+    // 戻しきれなかった元のものがあれば、作業用のフォルダを消さずに残す（元のファイルを失わないように）
+    fn put_back(&self, placed: &[std::ffi::OsString]) {
+        for name in placed {
+            let _ = crate::common::fs_util::remove_path(&self.root.join(name));
+        }
+        if let Ok(entries) = fs::read_dir(&self.old) {
+            for entry in entries.flatten() {
+                let _ = move_path(&entry.path(), &self.root.join(entry.file_name()));
+            }
+        }
+        if fs::read_dir(&self.old).is_ok_and(|mut entries| entries.next().is_none()) {
+            remove_work(self.work);
+        } else {
+            crate::elog!(
+                "restore: 元のファイルを戻しきれませんでした（{}）",
+                self.old.display()
+            );
+        }
+    }
+}
+
+// DB を入れ替えたあとの仕上げ。今の版の形にそろえ、控えた表と管理者のアカウントを戻す
+fn finish_db_restore(
+    conn: &mut Connection,
+    config: &AppConfig,
+    user_id: &str,
+    kept: &TableRows,
+    restorer: Option<&Vec<rusqlite::types::Value>>,
+) -> Result<(), String> {
     // 古いバックアップ（WAL にする前のもの）を戻しても WAL のままにする
     crate::database::connection::use_wal(conn);
     migration::migrate(conn);
-    restore_tables(conn, &kept).map_err(|e| e.to_string())?;
-    if let Some(row) = &restorer {
+    restore_tables(conn, kept).map_err(|e| e.to_string())?;
+    if let Some(row) = restorer {
         keep_restorer(conn, user_id, row).map_err(|e| e.to_string())?;
     }
     // ローカルモードでは、共有モードで作ったバックアップを戻しても使えるよう、ユーザー local を作る（起動し直さなくてよい）
@@ -410,7 +446,6 @@ pub fn restore_backup(
     }
     // 中身の検索は、復元したファイルで取り込み直す
     let _ = conn.execute("DELETE FROM node_content", []);
-    cleanup(&work);
     Ok(())
 }
 
